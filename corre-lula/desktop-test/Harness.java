@@ -46,7 +46,7 @@ public final class Harness {
 
     static void frames(int n, boolean botOn) {
         for (int i = 0; i < n; i++) {
-            if (botOn) botStep(game.world);
+            if (botOn && game.state == Game.PLAY) botSmart(game.world);
             game.frame(1f / 30f);
         }
     }
@@ -65,6 +65,7 @@ public final class Harness {
         MemStore st = new MemStore();
         st.put("bank", 1234);
         st.put("best", 4321);
+        st.put("tut", 1);
         game = new Game(st, new NoSound());
         gfx = new SoftGfx(w, h);
         game.surfaceCreated(gfx, new AwtPainter());
@@ -76,48 +77,61 @@ public final class Harness {
 
         frames(20, false);
         shot("01_menu");
-        // loja
-        tap(0.5f - 40f / 720f, (game.VH - 330 + 160 + 48) / game.VH);
+        tap(0.5f - 120f / 720f, (game.VH - 330 + 160 + 48) / game.VH);
         frames(25, false);
         shot("02_loja");
+        float k = Math.min(1f, (game.VH - 60f) / 1030f);
+        float top = Math.max(150f * k, game.VH - 1030f * k - 20f) + 100f * k;
+        tap(0.75f, (top + 44 * k + 35 * k) / game.VH);
+        frames(5, false);
+        shot("02b_loja_visual");
+        game.input(Game.T_BACK, 0, 0);
+        frames(10, false);
+        tap(0.5f + 120f / 720f, (game.VH - 330 + 160 + 48) / game.VH);
+        frames(20, false);
+        shot("03_missoes");
         game.input(Game.T_BACK, 0, 0);
         frames(25, false);
-        // jogar
         tap(0.5f, (game.VH - 330 + 65) / game.VH);
         frames(8, true);
-        shot("03_inicio");
-        frames(60, true);
-        shot("04_corrida");
+        shot("04_inicio");
         frames(90, true);
-        shot("05_corrida2");
+        shot("05_corrida");
+        int guard = 0;
+        while (!game.world.trampJump && guard++ < 2400 && game.world.alive) frames(1, true);
+        frames(9, true);
+        shot("06_cama_elastica");
         game.world.activate(World.PW_JET);
         frames(45, true);
-        shot("06_aerolula");
-        frames(300, true);
+        shot("07_aerolula");
+        frames(280, true);
+        game.world.activate(World.PW_SHIELD);
         game.world.activate(World.PW_MULT);
-        game.world.activate(World.PW_MAGNET);
-        frames(20, true);
-        shot("07_poderes");
-        // abaixa
+        frames(12, true);
+        shot("08_escudo");
         game.input(Game.T_KEY, World.SW_DOWN, 0);
-        frames(3, false);
-        shot("08_deslize");
-        // tropeco: forca o pato
+        frames(5, false);
+        shot("09_rolamento");
+        game.tod = 0.5f;
+        frames(40, true);
+        shot("10_por_do_sol");
+        game.tod = 0.74f;
+        frames(40, true);
+        shot("11_noite");
+        game.tod = 0.2f;
         game.world.stumbleT = 3f;
         frames(30, true);
-        shot("09_pato");
-        // derrota: anda sem bot ate bater
-        int guard = 0;
+        shot("12_pato");
+        guard = 0;
         while (game.world.alive && guard++ < 3000) frames(1, false);
-        frames(70, false);
-        shot("10_derrota");
-        // pausa
-        tap(0.5f, (game.VH * 0.27f + 470 + 40 + 140 + 55) / game.VH);
+        frames(80, false);
+        shot("13_derrota");
+        tap(0.5f, (game.VH * 0.25f + 500 + 34 + 136 + 54) / game.VH);
         frames(5, false);
         frames(100, true);
         game.input(Game.T_BACK, 0, 0);
         frames(3, false);
-        shot("11_pausa");
+        shot("14_pausa");
     }
 
     static void cam(String out, String[] a) throws Exception {
@@ -238,8 +252,8 @@ public final class Harness {
         float score = t;
         if (!simW.alive) score = t * 10f - 1000f;
         score -= stumbles * 200f;
-        if (a1 >= 0) score -= 0.3f;
-        if (a2 >= 0) score -= 0.1f;
+        if (a1 >= 0) score -= 0.1f;
+        if (a2 >= 0) score -= 0.3f;
         // prefere ficar no chao/nas faixas do meio
         score -= Math.abs(simW.lane) * 0.05f;
         return score;
@@ -260,6 +274,7 @@ public final class Harness {
     }
 
     static boolean smart;
+    static final boolean NOPOW = Boolean.getBoolean("nopow");
     static float dbgT = -1;
 
     static void debugRun(long seed, float seconds) {
@@ -286,7 +301,7 @@ public final class Harness {
                         o == null ? "-" : ("tipo " + o.type + " lane " + o.lane + " g " + (o.g0 - simW.P) + ".." + (o.g1 - simW.P)));
             }
             botSmart(w);
-            if (pr.nextFloat() < 0.0015f) w.activate(pr.nextInt(4));
+            if (!NOPOW && pr.nextFloat() < 0.0015f) w.activate(pr.nextInt(World.NPOW));
             hist[hn % N] = new float[]{t, w.P, w.lane, w.px, w.py, w.speed};
             if (hn % 15 == 0) {
                 StringBuilder b = new StringBuilder();
@@ -295,7 +310,7 @@ public final class Harness {
                     if (!o.alive) continue;
                     float d0 = o.g0 - w.P, d1 = o.g1 - w.P;
                     if (d1 < -2 || d0 > 60) continue;
-                    b.append(String.format(" [%s L%d %.0f..%.0f%s]", "LHBR".charAt(o.type), o.lane, d0, d1, o.moving ? "m" : ""));
+                    b.append(String.format(" [%s L%d %.0f..%.0f%s]", "LHBRCT".charAt(o.type), o.lane, d0, d1, o.moving ? "m" : ""));
                 }
                 snaps.add(b.toString());
             }
@@ -324,7 +339,7 @@ public final class Harness {
             java.util.Random pr = new java.util.Random(r);
             while (w.alive && t < seconds) {
                 if (smart) botSmart(w); else botStep(w);
-                if (pr.nextFloat() < 0.0015f) w.activate(pr.nextInt(4));
+                if (!NOPOW && pr.nextFloat() < 0.0015f) w.activate(pr.nextInt(World.NPOW));
                 w.update(1f / 60f);
                 t += 1f / 60f;
             }

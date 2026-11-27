@@ -6,7 +6,8 @@ import java.util.Random;
 final class Synth {
     static final int RATE = 22050;
     static final int COIN = 0, JUMP = 1, SLIDE = 2, LANE = 3, LAND = 4, STUMBLE = 5, CRASH = 6, POWER = 7,
-            QUACK = 8, MILESTONE = 9, CLICK = 10, GAMEOVER = 11, BUY = 12, SUPERJUMP = 13, COUNT = 14;
+            QUACK = 8, MILESTONE = 9, CLICK = 10, GAMEOVER = 11, BUY = 12, SUPERJUMP = 13, SHIELD = 14, BREAK = 15,
+            BOING = 16, BOX = 17, LETTER = 18, FANFARE = 19, NEAR = 20, HORN = 21, COUNT = 22;
 
     private Synth() {}
 
@@ -26,6 +27,14 @@ final class Synth {
         s[CLICK] = sweep(1800, 1400, 0.03f, 0.3f, 1);
         s[GAMEOVER] = sadTrombone();
         s[BUY] = notes(new float[]{84, 88, 91, 96}, 0.06f, 0.3f, 1);
+        s[SHIELD] = mix(sweep(400, 1300, 0.35f, 0.3f, 0), notes(new float[]{76, 83, 88}, 0.08f, 0.18f, 0));
+        s[BREAK] = glass();
+        s[BOING] = boing();
+        s[BOX] = mix(notes(new float[]{72, 76, 79, 83, 86, 91}, 0.06f, 0.26f, 2), sparkle(0.6f));
+        s[LETTER] = bell(1568f, 0.45f);
+        s[FANFARE] = fanfare();
+        s[NEAR] = noise(0.32f, 0.45f, 0.75f, 0.4f);
+        s[HORN] = horn();
         return s;
     }
 
@@ -120,6 +129,106 @@ final class Synth {
                 float env = Math.min(1f, i / 40f) * (float) Math.exp(-i / (float) (RATE * 0.08f));
                 o[st + i] += wave(type, ph) * env * vol;
             }
+        }
+        return toPcm(o);
+    }
+
+    private static short[] glass() {
+        int n = (int) (RATE * 0.45f);
+        float[] o = new float[n];
+        Random r = new Random(5);
+        float prev = 0;
+        float[] fr = {2900f, 3700f, 4600f, 5300f};
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) RATE;
+            float x = r.nextFloat() * 2 - 1;
+            float hp = x - prev;
+            prev = x;
+            float v = hp * (float) Math.exp(-t * 18) * 0.5f;
+            for (int k = 0; k < fr.length; k++) v += (float) Math.sin(t * 2 * Math.PI * fr[k]) * (float) Math.exp(-t * (8 + k * 3)) * 0.12f;
+            o[i] = v;
+        }
+        return toPcm(o);
+    }
+
+    private static short[] boing() {
+        int n = (int) (RATE * 0.55f);
+        float[] o = new float[n];
+        float ph = 0;
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) RATE;
+            float f = 260f + 160f * t + 90f * (float) Math.sin(t * 2 * Math.PI * 16) * (float) Math.exp(-t * 4);
+            ph += f / RATE;
+            float env = Math.min(1f, i / 60f) * (float) Math.exp(-t * 4.5f);
+            o[i] = (wave(0, ph) * 0.8f + wave(1, ph * 2) * 0.2f) * env * 0.55f;
+        }
+        return toPcm(o);
+    }
+
+    private static short[] sparkle(float dur) {
+        int n = (int) (RATE * dur);
+        float[] o = new float[n];
+        Random r = new Random(9);
+        for (int k = 0; k < 10; k++) {
+            int st = (int) (r.nextFloat() * n * 0.7f);
+            float f = 2500f + r.nextFloat() * 3000f;
+            for (int i = 0; st + i < n && i < RATE * 0.12f; i++) {
+                float t = i / (float) RATE;
+                o[st + i] += (float) Math.sin(t * 2 * Math.PI * f) * (float) Math.exp(-t * 35) * 0.12f;
+            }
+        }
+        return toPcm(o);
+    }
+
+    private static short[] bell(float f, float dur) {
+        int n = (int) (RATE * dur);
+        float[] o = new float[n];
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) RATE;
+            float env = Math.min(1f, i / 40f) * (float) Math.exp(-t * 7);
+            o[i] = ((float) Math.sin(t * 2 * Math.PI * f) * 0.6f + (float) Math.sin(t * 2 * Math.PI * f * 1.5f) * 0.25f
+                    + (float) Math.sin(t * 2 * Math.PI * f * 2.76f) * 0.15f) * env * 0.4f;
+        }
+        return toPcm(o);
+    }
+
+    private static short[] fanfare() {
+        float[] ns = {67, 72, 76, 79, 76, 79};
+        float[] du = {0.1f, 0.1f, 0.1f, 0.22f, 0.1f, 0.55f};
+        int n = 0;
+        for (float d : du) n += (int) (RATE * d);
+        n += RATE / 5;
+        float[] o = new float[n];
+        int st = 0;
+        for (int k = 0; k < ns.length; k++) {
+            int len = (int) (RATE * du[k]);
+            float f = midi(ns[k]);
+            float ph = 0;
+            int tail = len + RATE / 10;
+            for (int i = 0; i < tail && st + i < n; i++) {
+                float t = i / (float) RATE;
+                ph += f / RATE;
+                float env = Math.min(1f, i / 60f) * (i < len ? 1f : (float) Math.exp(-(i - len) / (float) (RATE * 0.03f)));
+                env *= 0.75f + 0.25f * (float) Math.exp(-t * 6);
+                o[st + i] += (wave(2, ph) * 0.6f + wave(1, ph) * 0.4f) * env * 0.28f;
+            }
+            st += len;
+        }
+        return toPcm(o);
+    }
+
+    private static short[] horn() {
+        int n = (int) (RATE * 0.9f);
+        float[] o = new float[n];
+        float p1 = 0, p2 = 0, lp = 0;
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) RATE;
+            p1 += 311f / RATE;
+            p2 += 392f / RATE;
+            float x = wave(3, p1) + wave(3, p2) * 0.8f;
+            lp += (x - lp) * 0.12f;
+            float env = Math.min(1f, t / 0.05f) * (t > 0.75f ? (0.9f - t) / 0.15f : 1f);
+            o[i] = lp * env * 0.32f;
         }
         return toPcm(o);
     }

@@ -24,7 +24,7 @@ mkdir -p "$OUT/classes" "$OUT/dex" dist
 echo "> recursos"
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$PLAT" --manifest AndroidManifest.xml \
-  --min-sdk-version 14 --target-sdk-version 34 --version-code 1 --version-name 1.0 \
+  --min-sdk-version 14 --target-sdk-version 34 --version-code 2 --version-name 2.0 \
   "$OUT/res.zip"
 
 echo "> java"

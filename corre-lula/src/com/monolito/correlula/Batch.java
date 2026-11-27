@@ -67,6 +67,48 @@ final class Batch {
         nq++;
     }
 
+    void hgradient(float x, float y, float w, float h, int left, int right) {
+        if (nq >= MAXQ) flush();
+        char c = Font.WHITE;
+        float u = f.u0[c], v = f.v0[c];
+        int o = nq * 36;
+        float a0 = (left >>> 24) / 255f, r0 = ((left >> 16) & 255) / 255f, g0 = ((left >> 8) & 255) / 255f, b0 = (left & 255) / 255f;
+        float a1 = (right >>> 24) / 255f, r1 = ((right >> 16) & 255) / 255f, g1 = ((right >> 8) & 255) / 255f, b1 = (right & 255) / 255f;
+        o = put(o, x, y, 0, u, v, r0, g0, b0, a0);
+        o = put(o, x + w, y, 0, u, v, r1, g1, b1, a1);
+        o = put(o, x + w, y + h, 0, u, v, r1, g1, b1, a1);
+        put(o, x, y + h, 0, u, v, r0, g0, b0, a0);
+        nq++;
+    }
+
+    /** Linha grossa 2D (riscos de velocidade). */
+    void line(float x0, float y0, float x1, float y1, float w, int argb) {
+        float dx = x1 - x0, dy = y1 - y0;
+        float l = (float) Math.sqrt(dx * dx + dy * dy);
+        if (l < 1e-3f) return;
+        float nx = -dy / l * w * 0.5f, ny = dx / l * w * 0.5f;
+        char c = Font.WHITE;
+        quad(x0 + nx, y0 + ny, 0, x1 + nx, y1 + ny, 0, x1 - nx, y1 - ny, 0, x0 - nx, y0 - ny, 0,
+                f.u0[c], f.v0[c], f.u1[c], f.v1[c], argb);
+    }
+
+    /** Icone 2D girado. */
+    void iconRot(char c, float cx, float cy, float w, float h, float ang, int argb) {
+        float co = (float) Math.cos(ang), si = (float) Math.sin(ang);
+        float hx = w * 0.5f, hy = h * 0.5f;
+        float ax = -hx * co + hy * si, ay = -hx * si - hy * co;
+        float bx = hx * co + hy * si, by = hx * si - hy * co;
+        quad(cx + ax, cy + ay, 0, cx + bx, cy + by, 0, cx - ax, cy - ay, 0, cx - bx, cy - by, 0,
+                f.u0[c], f.v0[c], f.u1[c], f.v1[c], argb);
+    }
+
+    /** Sprite 3D girado no plano XY. */
+    void sprite3DRot(char c, float x, float y, float z, float size, float ang, int argb) {
+        float co = (float) Math.cos(ang) * size * 0.5f, si = (float) Math.sin(ang) * size * 0.5f;
+        quad(x - co - si, y + co - si, z, x + co - si, y + si + co, z, x + co + si, y + si - co, z, x - co + si, y - co - si, z,
+                f.u0[c], f.v0[c], f.u1[c], f.v1[c], argb);
+    }
+
     /** Icone/sprite 2D centrado. */
     void icon(char c, float cx, float cy, float size, int argb) {
         float h = size * 0.5f;

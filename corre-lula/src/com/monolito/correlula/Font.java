@@ -18,9 +18,11 @@ final class Font {
     // Icones (codigos de caractere reservados)
     static final char PICANHA = 1, MAGNET = 2, PLANE = 3, SHOE = 4, PAUSE = 5, SOUND = 6, MUTE = 7,
             STAR = 8, DUCK = 9, CIRCLE = 10, LOCK = 11, CHECK = 12, UP = 14, DOWN = 15, LEFT = 16,
-            RIGHT = 17, ROUND = 18, SOFT = 19, WHITE = 20, MULT = 21, PLAY = 22, CART = 23;
+            RIGHT = 17, ROUND = 18, SOFT = 19, WHITE = 20, MULT = 21, PLAY = 22, CART = 23,
+            SHIELD = 24, BASKET = 25, TARGET = 26, SPARK = 27, RING = 28, MOON = 29, GOLD = 30, BOLT = 31;
     private static final char[] ICONS = {PICANHA, MAGNET, PLANE, SHOE, PAUSE, SOUND, MUTE, STAR, DUCK,
-            CIRCLE, LOCK, CHECK, UP, DOWN, LEFT, RIGHT, ROUND, SOFT, WHITE, MULT, PLAY, CART};
+            CIRCLE, LOCK, CHECK, UP, DOWN, LEFT, RIGHT, ROUND, SOFT, WHITE, MULT, PLAY, CART,
+            SHIELD, BASKET, TARGET, SPARK, RING, MOON, GOLD, BOLT};
 
     static final String CHARS;
     static {
@@ -375,6 +377,53 @@ final class Font {
                 fill(new Union(two, x2), 0xFF0B6B2E, 0);
                 break;
             }
+            case SHIELD: {
+                Sh sh = new Union(new Box(0.18f, 0.12f, 0.82f, 0.5f), new And(new Ell(0.5f, 0.5f, 0.32f, 0.42f), new Box(0, 0.5f, 1, 1)));
+                shape(sh, 0xFF38BDF8);
+                fill(new Union(new Box(0.27f, 0.2f, 0.5f, 0.5f), new And(new Ell(0.5f, 0.5f, 0.23f, 0.33f), new Box(0, 0.5f, 0.5f, 1))), 0xFF0EA5E9, 0);
+                fill(new Poly(0.5f, 0.28f, 0.56f, 0.44f, 0.72f, 0.44f, 0.59f, 0.54f, 0.64f, 0.7f, 0.5f, 0.6f, 0.36f, 0.7f, 0.41f, 0.54f, 0.28f, 0.44f, 0.44f, 0.44f), 0xFFFFFFFF, 0);
+                break;
+            }
+            case BASKET: {
+                Sh body = new Poly(0.12f, 0.45f, 0.88f, 0.45f, 0.78f, 0.88f, 0.22f, 0.88f);
+                Sh handle = new And(new Minus(new Ell(0.5f, 0.45f, 0.32f, 0.32f), new Ell(0.5f, 0.45f, 0.25f, 0.25f)), new Box(0, 0, 1, 0.45f));
+                Sh goods = new Union(new Box(0.25f, 0.3f, 0.42f, 0.46f), new Ell(0.6f, 0.38f, 0.1f, 0.1f));
+                fill(new Union(body, handle, goods), 0xFF000000, 0.055f);
+                fill(handle, 0xFF8A5A26, 0);
+                fill(goods, 0xFFD62828, 0);
+                fill(body, 0xFFC88A3E, 0);
+                fill(new Union(new Box(0.15f, 0.58f, 0.85f, 0.61f), new Box(0.18f, 0.72f, 0.82f, 0.75f)), 0xFF8A5A26, 0);
+                break;
+            }
+            case TARGET: {
+                Sh outer = new Ell(0.5f, 0.5f, 0.42f, 0.42f);
+                shape(outer, 0xFFFFFFFF);
+                fill(new Minus(new Ell(0.5f, 0.5f, 0.32f, 0.32f), new Ell(0.5f, 0.5f, 0.22f, 0.22f)), 0xFFD62828, 0);
+                fill(new Ell(0.5f, 0.5f, 0.11f, 0.11f), 0xFFD62828, 0);
+                break;
+            }
+            case SPARK: {
+                Sh sp = new Union(new Poly(0.5f, 0.02f, 0.58f, 0.42f, 0.98f, 0.5f, 0.58f, 0.58f, 0.5f, 0.98f, 0.42f, 0.58f, 0.02f, 0.5f, 0.42f, 0.42f));
+                fill(sp, 0xFFFFFFFF, 0);
+                break;
+            }
+            case RING:
+                fill(new Minus(new Ell(0.5f, 0.5f, 0.47f, 0.47f), new Ell(0.5f, 0.5f, 0.38f, 0.38f)), 0xFFFFFFFF, 0);
+                break;
+            case MOON:
+                fill(new Minus(new Ell(0.5f, 0.5f, 0.45f, 0.45f), new Ell(0.68f, 0.4f, 0.38f, 0.38f)), 0xFFFFFFFF, 0);
+                break;
+            case GOLD: {
+                Sh fat = new Ell(0.5f, 0.50f, 0.47f, 0.30f);
+                Sh meat = new And(new Ell(0.5f, 0.62f, 0.45f, 0.22f), new Ell(0.5f, 0.50f, 0.47f, 0.30f));
+                fill(new Union(fat, meat), 0xFF000000, 0.055f);
+                fill(fat, 0xFFFFE58A, 0);
+                fill(meat, 0xFFF2B705, 0);
+                break;
+            }
+            case BOLT:
+                shape(new Poly(0.58f, 0.04f, 0.22f, 0.56f, 0.46f, 0.56f, 0.38f, 0.96f, 0.78f, 0.4f, 0.54f, 0.4f), 0xFFFFD60A);
+                break;
             case CART: {
                 Sh basket = new Poly(0.18f, 0.28f, 0.86f, 0.28f, 0.76f, 0.62f, 0.28f, 0.62f);
                 Sh handle = new Seg(0.06f, 0.18f, 0.20f, 0.20f, 0.04f);

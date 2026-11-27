@@ -210,7 +210,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Escolhe um formato de tela leve: sem antialiasing, profundidade 24 se houver (senao 16). */
+    /** Escolhe o formato de tela: profundidade 24 e stencil 8 se houver, sem antialiasing (mais rapido). */
     static final class ConfigChooser implements GLSurfaceView.EGLConfigChooser {
         private static final int EGL_OPENGL_ES2_BIT = 4;
 
@@ -237,7 +237,7 @@ public final class MainActivity extends Activity {
                 if (r == 8 && g == 8 && b == 8) score += 20;
                 else if (r == 5 && g == 6 && b == 5) score += 15;
                 if (a == 0) score += 5;
-                if (st == 0) score += 2;
+                if (st >= 8) score += 30; // stencil: sombras sem borroes duplos
                 if (smp > 0) score -= 500;
                 if (score > bestScore) {
                     bestScore = score;

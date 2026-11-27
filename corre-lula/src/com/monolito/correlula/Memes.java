@@ -65,9 +65,10 @@ final class Memes {
 
     static final String[] BUS = {"Ônibus lotado,\ncompanheiro!", "Esse vai pra\nGaranhuns!", "Vista linda\ndaqui de cima!"};
 
-    static final String[] POW_NAME = {"ÍMÃ DO PIX", "AEROLULA", "CHINELO TURBO", "FAZ O L! 2X"};
+    static final String[] POW_NAME = {"\u00cdM\u00c3 DO PIX", "AEROLULA", "CHINELO TURBO", "FAZ O L! 2X", "IMUNIDADE"};
     static final String[] POW_SAY = {
-            "Faz o PIX\nda picanha!", "É pobre andando\nde avião!", "Chinelo turbo,\ncompanheiro!", "Faz o L!",
+            "Faz o PIX da picanha!", "\u00c9 pobre andando de avi\u00e3o!", "Chinelo turbo, companheiro!", "Faz o L!",
+            "Aguenta uma batida!",
     };
 
     static final String[] CRASH_TITLE = {
@@ -83,8 +84,33 @@ final class Memes {
             "Agora vai, companheiro!",
     };
 
-    static final String[] SKIN_NAME = {"Terno Presidencial", "Metalúrgico do ABC", "Camisa Vermelha", "Torcedor do Timão", "Faixa Presidencial"};
-    static final int[] SKIN_PRICE = {0, 300, 600, 1000, 2000};
+    static final String[] SKIN_NAME = {"Terno Presidencial", "Metal\u00fargico do ABC", "Camisa Vermelha", "Torcedor do Tim\u00e3o",
+            "Faixa Presidencial", "Vaqueiro de Garanhuns"};
+    static final int[] SKIN_PRICE = {0, 300, 600, 1000, 2000, 1500};
+
+    /** Faixa da passarela. */
+    static final String[] WELCOME = {"BEM-VINDO \u00c0 ESPLANADA", "BRAS\u00cdLIA TE AMA", "PASSARELA DO POVO", "O BRASIL VOLTOU"};
+
+    static final String[] NEAR = {"NA TRAVE!", "UFA, COMPANHEIRO!", "ESSA FOI POR POUCO!", "PASSOU RASPANDO!"};
+    static final String[] SHIELD_BREAK = {"IMUNIDADE ATIVADA!", "SALVO PELA IMUNIDADE!", "N\u00c3O FOI DESSA VEZ!"};
+    static final String[] TRAMP = {"BOING!", "VOA, COMPANHEIRO!", "CAMA EL\u00c1STICA!"};
+    static final String[] CAR = {"EM CIMA DO FUSCA!", "FUSCA AZUL!", "BIBI!"};
+    static final String[] HORN = {"OLHA O TREM-BALA!", "TREM-BALA CHEGANDO!"};
+
+    static final String[] MISSION_FMT = {
+            "Pegue %d picanhas numa corrida",
+            "Corra %d metros numa corrida",
+            "Pule %d vezes",
+            "Deslize %d vezes",
+            "Pegue %d poderes",
+            "Suba em %d \u00f4nibus",
+            "Passe %d vezes \"na trave\"",
+            "Use a cama el\u00e1stica %d vezes",
+            "Fa\u00e7a %d pontos numa corrida",
+            "Pise em %d Fuscas",
+            "Complete L-U-L-A %d vez(es)",
+            "Abra %d cestas b\u00e1sicas",
+    };
 
     static String meta(int m) {
         switch (m) {
