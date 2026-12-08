@@ -58,32 +58,32 @@ ITENS = [
     ),
     dict(
         n=4, produto="Boletas (tags de preço)", slug="boletas",
-        espec="Tag de papel cartão 150 g, branca, 30 × 38 mm, com furo. Para preço e tamanho (à mão, carimbo ou etiqueta adesiva da impressora).",
+        espec="Tag de papel cartão 150 g, 30 × 38 mm, com furo, pacote com 1.000. Para preço e tamanho (à mão, carimbo ou etiqueta adesiva da impressora).",
         unidade="pct 1.000", qtd=2,
-        marca="Tag branca c/ furo (p/ aplicador de tag)",
-        preco=15.00, preco_status="confirmar",
-        loja="Mercado Livre",
-        link="https://produto.mercadolivre.com.br/MLB-1187866785-etiqueta-para-aplicador-de-tag-pacote-c-1000-unidades-_JM",
-        prazo="Anúncio de vendedor do ML. Na página, prefira a opção com selo FULL ou 'chega amanhã'.",
+        marca="Etiqueta Tag Branco 30 × 38 mm (cód. B04BRANCO)",
+        preco=7.90, preco_status="verificado",
+        loja="SW Variedades Papéis (loja online)",
+        link="https://www.swvariedadespapeis.com.br/etiqueta-tag-branco",
+        prazo="Disponibilidade imediata, 50 pacotes em estoque. Data para o CEP não consultada: veja no carrinho ('Calcule o frete').",
         confianca="media",
-        obs="'Boletas' foi lido como tag de preço de roupa. Se for outro item, me avise que troco.",
-        planob=dict(txt="Gráfica rápida em Brasília: tag personalizada com logo prata (1.000 un em 1 a 3 dias úteis).", preco="pedir orçamento",
-                    link="https://produto.mercadolivre.com.br/MLB-3583925627-1000-tag-personalizadas-borda-arredondada-roupa-ou-outros-_JM"),
+        obs="Troca do anúncio do Mercado Livre, que estava fora de estoque. R$ 7,50 no Pix. 'Boletas' foi lido como tag de preço de roupa; se for outro item, me avise.",
+        planob=dict(txt="Center Fios (Criciúma/SC): mesma tag 30 × 38 mm, 150 g, pacote com 1.000, 37 em estoque.", preco="R$ 9,08",
+                    link="https://centerfios.com.br/produto/etiqueta-tag-30mm-x-38mm-c-1-000-unidades-branco/"),
         img="img/boletas.jpg", icon="tag",
     ),
     dict(
         n=5, produto="Papel de seda para embalar", slug="papel-de-seda",
-        espec="Papel de seda branco, folha 50 × 70 cm, pacote com 100 folhas. Para embalar as peças.",
+        espec="Papel de seda branco 20 g, folha 50 × 70 cm, pacote com 100 folhas. Para embalar as peças.",
         unidade="pct 100 fl", qtd=5,
-        marca="EcoBox — Papel de Seda 50×70 Branco",
-        preco=23.90, preco_status="confirmar",
-        loja="Mercado Livre (loja oficial EcoBox)",
-        link="https://www.mercadolivre.com.br/loja/eco-box",
-        prazo="Loja oficial com o produto 'mais vendido' (nota 4,8). Confira o selo FULL na página.",
+        marca="Creative Color — Papel de Seda Branco 20 g 50 × 70 (ref. 13860)",
+        preco=18.90, preco_status="verificado",
+        loja="Creative Color (loja online)",
+        link="https://www.ecreativecolor.com.br/papeis-de-seda-e-plasticos/creative-50x70/papel-de-seda-creative-branco-20g-com-100-unidades",
+        prazo="Disponibilidade imediata. Data para o CEP não consultada: veja no carrinho ('Calcule o frete').",
         confianca="media",
-        obs="500 folhas para a abertura. O preço no ML varia entre R$ 21,49 e R$ 23,90 o pacote.",
-        planob=dict(txt="Kalunga, loja física: papel de seda branco 48 × 60 cm, Ridet, pacote com 100 folhas. Retira na loja.", preco="R$ 27,70",
-                    link="https://www.kalunga.com.br/prod/papel-de-seda-branco-48-x-60-040000-ridet-pt-100-un/537591"),
+        obs="Troca do EcoBox do Mercado Livre, que estava fora de estoque. 500 folhas para a abertura. Era o mais barato entre as lojas em estoque.",
+        planob=dict(txt="Ville150 (São Paulo/SP): papel de seda branco 50 × 70, 100 folhas, em estoque. R$ 29,40 no Pix.", preco="R$ 30,00",
+                    link="https://www.ville150.com.br/papel-de-seda-branco-50x70cm"),
         img="img/papel-de-seda.jpg", icon="tissue",
     ),
     dict(
@@ -103,17 +103,17 @@ ITENS = [
     ),
     dict(
         n=7, produto="Alfinetes", slug="alfinetes",
-        espec="Alfinete de costura com cabeça de vidro, aço niquelado, 500 unidades (5 caixas de 100). Para ajustes no provador.",
+        espec="Alfinete de costura com cabeça de vidro NYBC, 32 mm, kit com 5 pacotes de 100 (500 unidades). Para ajustes no provador.",
         unidade="kit 500 un", qtd=1,
-        marca="Alfinete cabeça de vidro (kit 5 cx × 100)",
-        preco=52.00, preco_status="confirmar",
-        loja="Mercado Livre",
-        link="https://lista.mercadolivre.com.br/alfinete-cabeca-de-vidro",
-        prazo="Item pequeno e leve. Filtre por FULL na busca para receber em 1 a 3 dias.",
+        marca="NYBC — Alfinete Cabeça de Vidro, kit 5 × 100 (cód. 25862c)",
+        preco=56.90, preco_status="verificado",
+        loja="Armarinhos Larose (Americana/SP)",
+        link="https://www.armarinhoslarose.com.br/alfinete-cabeca-de-vidro-nybc-100-unid-atacado-e-varejo",
+        prazo="Disponibilidade imediata, 17 kits em estoque. Item pequeno e leve. Data para o CEP não consultada: veja no carrinho.",
         confianca="media",
-        obs="Faixa encontrada: R$ 49 a R$ 55 pelo kit de 500. A cabeça de vidro aguenta o ferro de passar e não mancha tecido claro.",
-        planob=dict(txt="Alfinete de segurança prata nº 1, caixa com 500 (Loja NYBC, ML), para prender as tags.", preco="≈ R$ 31",
-                    link="https://lista.mercadolivre.com.br/caixa-de-alfinete"),
+        obs="Troca do anúncio do Mercado Livre. R$ 55,19 no Pix. Na mesma página há o pacote avulso de 100 por R$ 8,90, caso 500 seja demais.",
+        planob=dict(txt="Vicone Armarinhos: mesmo alfinete NYBC 32 mm, 100 un (pedido mínimo de R$ 90 na loja).", preco="R$ 8,99 por 100",
+                    link="https://vicone.com.br/produtos/alfinete-de-cabeca-de-vidro-32mm-nybc-100-unidades/"),
         img="img/alfinetes.jpg", icon="pin",
     ),
     dict(
@@ -133,17 +133,17 @@ ITENS = [
     ),
     dict(
         n=9, produto="Manequim feminino", slug="manequim",
-        espec="Manequim feminino adulto, corpo inteiro, plástico branco, pose, 3 braços intercambiáveis, com base. Veste 38/40.",
+        espec="Manequim feminino adulto, corpo inteiro, plástico soprado branco, cabeça ovo, articulado, 165 cm, com base e braço extra.",
         unidade="un", qtd=3,
-        marca="AKTUDO — Manequim Feminino Pose Branco 3 Braços c/ Base",
-        preco=328.90, preco_status="confirmar",
-        loja="Mercado Livre (AKTUDO, frete grátis)",
-        link="https://www.mercadolivre.com.br/manequim-feminino-pose-branco-3-bracos--c-base/up/MLBU2320463970",
-        prazo="Volumoso, sai do vendedor. Confira a data com o CEP. Se passar de 15/12, use o Plano B (loja no DF).",
-        confianca="media",
-        obs="No ML há modelos parecidos de R$ 205 a R$ 400. Este tem base inclusa e 3 braços.",
-        planob=dict(txt="Casa dos Manequins, Taguatinga/DF: compra e retirada imediata. Ligue antes para ver estoque e preço.", preco="consultar",
-                    link="https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine"),
+        marca="Manequim Articulado Feminino Corpo Inteiro Branco",
+        preco=294.20, preco_status="verificado",
+        loja="MonteSuaLoja.com.br (loja online)",
+        link="https://www.montesualoja.com.br/manequim-articulado-feminino-corpo-inteiro-branco",
+        prazo="A página diz 'Estoque: 5 dias úteis' (prazo para despachar). Somado ao frete, dificilmente chega até 15/12: compre local (Plano B) se a data no carrinho passar.",
+        confianca="baixa",
+        obs="Troca do AKTUDO do Mercado Livre, que estava fora de estoque. R$ 264,78 no Pix. Os manequins da MadeiraMadeira também estão esgotados. Para garantir o prazo, o mais seguro é comprar numa loja de manequins do DF.",
+        planob=dict(txt="Lojas no DF com retirada imediata: Casa dos Manequins (Taguatinga, QNH 5 e Quinta 53) e Ponto Manequins (Feirão dos Importados, Taguatinga Norte). Ligue antes para ver estoque e preço.", preco="consultar",
+                    link="https://www.telelistas.net/df/brasilia/manequins+para+vitrine"),
         img="img/manequim.jpg", icon="mannequin",
     ),
     dict(
@@ -212,8 +212,7 @@ REFERENCIAS = [
     ("Planilha original (OneDrive, modelo seguido)", "https://1drv.ms/x/c/6984ab9a337dff1f/IQBeTgLCGNOYSZfomom_navzAS78BPuGCoqXiiyWBl6B1jM?e=K1bBIq"),
     ("Kalunga — lojas e Click & Retire", "https://www.kalunga.com.br/"),
     ("Leroy Merlin Brasília Sul", "https://www.leroymerlin.com.br/mais/brasilia-sul-p.html"),
-    ("Mercado Livre — busca papel de seda 50×70 branco", "https://lista.mercadolivre.com.br/papel-de-seda-50x70-branco"),
-    ("Mercado Livre — busca manequim feminino corpo inteiro", "https://lista.mercadolivre.com.br/manequim-feminino-corpo-inteiro"),
+    ("Lojas de manequins em Taguatinga/DF (Telelistas)", "https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine"),
     ("Mercado Livre — busca tapete 2×3 cinza", "https://lista.mercadolivre.com.br/tapete-2x3-cinza"),
 ]
 
@@ -222,28 +221,22 @@ CONF_TXT = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
 # Estoque conferido na página da loja em 08/12/2026.
 # "ok" = página mostrava "Comprar"; "nc" = a loja bloqueia leitura automática, conferir no link.
 ESTOQUE = {
-    "impressora-fiscal": "ok", "impressora-etiquetas": "ok", "notebook": "ok", "boletas": "nc",
-    "papel-de-seda": "nc", "papel-de-ajuste": "ok", "alfinetes": "nc", "cabides": "nc",
-    "manequim": "nc", "cadeiras": "ok", "tapete": "ok", "aparador": "ok", "arranjo": "ok",
+    "impressora-fiscal": "ok", "impressora-etiquetas": "ok", "notebook": "ok", "boletas": "ok",
+    "papel-de-seda": "ok", "papel-de-ajuste": "ok", "alfinetes": "ok", "cabides": "nc",
+    "manequim": "ok", "cadeiras": "ok", "tapete": "ok", "aparador": "ok", "arranjo": "ok",
 }
 ESTOQUE_TXT = {"ok": "Em estoque (conferido 08/12)", "nc": "Não conferível online: confirmar no link"}
 
 AVISO_CEP = ("A previsão de entrega para o CEP 71503-504 não pôde ser consultada automaticamente: "
-             "KaBuM, Mercado Livre, Magalu e MadeiraMadeira só mostram a data com o CEP no carrinho. "
+             "as lojas só mostram a data com o CEP no carrinho ou no 'Calcule o frete'. "
              "Antes de pagar cada item, digite o CEP e só conclua se a data for até 15/12.")
 
 # Crédito das fotos. None = foto do próprio anúncio.
 WM = "https://commons.wikimedia.org/wiki/File:"
 FOTOS = {
-    "boletas": ("Foto ilustrativa (tag de roupa): Tbatb, Wikimedia Commons, CC BY-SA 4.0",
-                WM + "Tag_of_a_Muji_clothing_product_in_the_UK_03.jpg"),
     "papel-de-seda": ("Foto ilustrativa (papel de seda): Ser Amantio di Nicolao, Wikimedia Commons, CC BY-SA 4.0",
                       WM + "Tissue_paper_and_ribbon_for_sale_at_CVS,_Pentagon_City.jpg"),
     "papel-de-ajuste": ("Foto ilustrativa (bobina kraft): Tangerineduel, Wikimedia Commons, CC BY-SA 4.0",
                         WM + "Roll_brown_paper.jpg"),
-    "alfinetes": ("Foto ilustrativa (alfinetes): Lisafern, Wikimedia Commons, CC0",
-                  WM + "Pin_cushion_-_Public_Domain.jpg"),
     "cabides": ("Foto de divulgação do fabricante (Kontuz Home)", None),
-    "manequim": ("Foto ilustrativa (manequins femininos): Elijah van der Giessen, Wikimedia Commons, CC BY 2.0",
-                 WM + "Plastic_women_2_-_Flickr_-_Elijah.jpg"),
 }

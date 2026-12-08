@@ -218,10 +218,10 @@ cr["A1"] = "Como garantir tudo até 15/12"
 cr["A1"].font = Font(bold=True, size=16, color="404040")
 steps = [
     ("Ter 08/12 (hoje)", "Pedidos online de maior prazo",
-     "Impressora fiscal, impressora de etiquetas, notebook, cadeiras e aparador (KaBuM), tapete e arranjos (MadeiraMadeira), manequins. Em cada um, informe o CEP 71503-504 no carrinho e só pague se a data for até 15/12. Se não for, use o Plano B.",
+     "Impressora fiscal, impressora de etiquetas, notebook, cadeiras e aparador (KaBuM), tapete e arranjos (MadeiraMadeira). Manequins: ligue hoje para as lojas de Taguatinga (Plano B); se não tiverem, peça online. Em cada um, informe o CEP 71503-504 no carrinho e só pague se a data for até 15/12. Se não for, use o Plano B.",
      "Itens 1, 2, 3, 9, 10, 11, 12, 13"),
-    ("Ter 08/12 (hoje)", "Pedidos FULL no Mercado Livre",
-     "Cabides Kontuz (FULL), papel de seda, alfinetes e tags. Na busca, use o filtro 'FULL' ou 'Chegam amanhã'.",
+    ("Ter 08/12 (hoje)", "Suprimentos (lojas online) e cabides",
+     "Tags (SW Variedades), papel de seda (Creative Color), alfinetes (Armarinhos Larose) e cabides Kontuz (Mercado Livre FULL).",
      "Itens 4, 5, 7, 8"),
     ("Qua 09/12", "Kalunga em Brasília",
      "Compre na loja (ou pelo site, com retirada) o papel kraft. Aproveite para comprar o papel de seda Ridet se o do ML atrasar.",
@@ -282,7 +282,7 @@ txt = [
     ("PREMISSAS", True),
     (f"• Pesquisa feita em {D.DATA_PESQUISA}. O varejo muda de preço todo dia: confira no link antes de pagar.", False),
     ("• 'Em estoque (conferido 08/12)': a página da loja (KaBuM, Kalunga ou MadeiraMadeira) mostrava o botão de compra e o preço em 08/12. Itens que estavam esgotados (Epson na Kalunga, Aparador Requinte, tapete do ML) foram trocados.", False),
-    ("• 'Não conferível online': Mercado Livre, Magalu e Amazon bloqueiam leitura automática. Preço de buscas recentes; confira estoque e preço no link.", False),
+    ("• 'Não conferível online': só os cabides (Mercado Livre, que bloqueia leitura automática). Confira estoque e preço no link. Tags, papel de seda, alfinetes e manequins do Mercado Livre estavam fora de estoque e foram trocados por lojas online com estoque conferido.", False),
     ("• " + D.AVISO_CEP + " A coluna 'Chance de chegar até 15/12' estima pelo tipo de envio (loja física, FULL, vendedor ou móvel).", False),
     ("• 'Boletas' = tag de papel para preço/tamanho. 'Papel de ajuste' = papel kraft para marcar ajustes. Se for outra coisa, me avise que troco.", False),
     ("• Impressora fiscal: com a NFC-e, qualquer térmica não fiscal de 80 mm imprime o cupom. Antes de comprar, confirme a compatibilidade com o sistema de PDV/NFC-e que a loja vai usar.", False),
