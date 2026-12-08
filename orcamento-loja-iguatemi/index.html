@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orçamento — Loja Iguatemi Brasília</title>
+<meta name="description" content="Orçamento custo-benefício dos 13 itens da loja, com links de compra e foco em entrega até 15/12.">
+<meta name="robots" content="noindex">
+<style>
+:root {
+  --ink:#1d1f22; --ink2:#4a4f57; --muted:#7a8089; --line:#e3e5e8; --bg:#f6f7f8; --card:#fff;
+  --silver1:#f4f5f7; --silver2:#d9dce1; --silver3:#a9aeb6; --accent:#2f3542;
+  --ok:#2e7d4f; --okbg:#e6f4ea; --mid:#8a6100; --midbg:#fff4d6; --low:#a3322a; --lowbg:#fde7e4;
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; font:15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color:var(--ink); background:var(--bg); }
+a { color:#24508f; }
+.wrap { max-width:1180px; margin:0 auto; padding:0 20px; }
+header.hero { background:linear-gradient(135deg,#fafbfc 0%,#e4e7eb 45%,#c9cdd3 100%); border-bottom:1px solid var(--silver2); }
+.hero .wrap { padding-top:44px; padding-bottom:36px; }
+.eyebrow { letter-spacing:.18em; text-transform:uppercase; font-size:12px; color:var(--ink2); margin:0 0 8px; }
+h1 { font-size:clamp(28px,4.4vw,46px); line-height:1.08; margin:0 0 10px; font-weight:700; letter-spacing:-.02em; }
+.lede { max-width:760px; color:var(--ink2); margin:0 0 26px; font-size:16px; }
+.kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.kpi { background:rgba(255,255,255,.72); border:1px solid rgba(255,255,255,.9); border-radius:14px; padding:14px 16px; backdrop-filter:blur(4px); }
+.kpi .l { font-size:12px; color:var(--ink2); text-transform:uppercase; letter-spacing:.06em; }
+.kpi .v { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px; }
+.kpi .s { font-size:12px; color:var(--muted); }
+nav.top { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+nav.top .wrap { display:flex; gap:18px; align-items:center; height:48px; overflow-x:auto; white-space:nowrap; }
+nav.top a { text-decoration:none; color:var(--ink2); font-size:14px; }
+nav.top a:hover { color:var(--ink); }
+nav.top .dl { margin-left:auto; background:var(--accent); color:#fff; padding:6px 12px; border-radius:8px; }
+section { padding:38px 0 8px; }
+h2 { font-size:22px; margin:0 0 6px; letter-spacing:-.01em; }
+.sub { color:var(--muted); margin:0 0 18px; }
+.alert { background:#fff; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:14px 16px; margin:0 0 8px; color:var(--ink2); }
+.alert strong { color:var(--ink); }
+.tablewrap { overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:14px; }
+table { width:100%; border-collapse:collapse; min-width:860px; }
+th, td { padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; font-size:14px; }
+th { background:var(--silver1); font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink2); position:sticky; top:0; }
+td.r, th.r { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+td.c, th.c { text-align:center; white-space:nowrap; }
+td.num { color:var(--muted); font-variant-numeric:tabular-nums; }
+.strong { font-weight:700; }
+.muted { color:var(--muted); font-size:.92em; }
+.rowlink { color:var(--ink); font-weight:600; text-decoration:none; }
+.rowlink:hover { text-decoration:underline; }
+tfoot td { background:var(--accent); color:#fff; font-weight:700; font-size:16px; border:none; }
+.badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+.badge.c-alta { background:var(--okbg); color:var(--ok); }
+.badge.c-media { background:var(--midbg); color:var(--mid); }
+.badge.c-baixa { background:var(--lowbg); color:var(--low); }
+.ext { white-space:nowrap; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; scroll-margin-top:64px; }
+.card:target { outline:3px solid var(--silver3); }
+.media { position:relative; aspect-ratio:16/10; background:radial-gradient(120% 120% at 30% 20%,#ffffff 0%,#eceef1 45%,#cfd3d9 100%); display:flex; align-items:center; justify-content:center; }
+.media { overflow:hidden; } .media img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; padding:12px; }
+.illus { color:#5d636d; filter:drop-shadow(0 2px 0 rgba(255,255,255,.8)); }
+.idx { position:absolute; left:12px; top:10px; font-weight:700; font-size:13px; color:var(--ink2); background:rgba(255,255,255,.85); padding:2px 8px; border-radius:8px; }
+.credit { position:absolute; right:10px; bottom:8px; font-size:11px; color:var(--muted); background:rgba(255,255,255,.8); padding:1px 6px; border-radius:6px; }
+.body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; flex:1; }
+.kicker { margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.card h3 { margin:0; font-size:18px; line-height:1.25; }
+.spec { margin:0; color:var(--ink2); font-size:14px; }
+.price { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between; border-top:1px dashed var(--line); padding-top:10px; }
+.big { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+.pill { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600; }
+.pill.ok { background:var(--okbg); color:var(--ok); }
+.pill.warn { background:#eef0f3; color:var(--ink2); }
+.deliv { border-radius:10px; padding:10px 12px; font-size:13px; display:flex; flex-direction:column; gap:2px; }
+.deliv.c-alta { background:var(--okbg); } .deliv.c-alta strong { color:var(--ok); }
+.deliv.c-media { background:var(--midbg); } .deliv.c-media strong { color:var(--mid); }
+.deliv.c-baixa { background:var(--lowbg); } .deliv.c-baixa strong { color:var(--low); }
+.obs { margin:0; font-size:13px; color:var(--ink2); }
+.actions { margin-top:auto; }
+.btn { display:inline-block; text-decoration:none; border-radius:10px; padding:10px 14px; font-weight:600; font-size:14px; }
+.btn.primary { background:var(--accent); color:#fff; }
+.btn.primary:hover { background:#000; }
+.planb { border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:13px; }
+.planb summary { cursor:pointer; font-weight:600; }
+.planb p { margin:8px 0 6px; color:var(--ink2); }
+.bars { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+.bar { display:grid; grid-template-columns:220px 1fr 170px; gap:12px; align-items:center; font-size:14px; }
+.bt { height:12px; background:var(--silver1); border-radius:6px; overflow:hidden; }
+.bf { display:block; height:100%; background:linear-gradient(90deg,#8d939c,#3d434c); border-radius:6px; }
+.bv { text-align:right; font-variant-numeric:tabular-nums; }
+.timeline { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+.timeline li { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; display:grid; grid-template-columns:150px 1fr; gap:12px; }
+.timeline .when { font-weight:700; }
+ol.links { list-style:none; padding:0; margin:0; background:#fff; border:1px solid var(--line); border-radius:14px; }
+ol.links li { display:grid; grid-template-columns:48px 260px 1fr; gap:10px; padding:9px 14px; border-bottom:1px solid var(--line); font-size:13px; align-items:baseline; }
+ol.links li:last-child { border-bottom:none; }
+.lref { font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; }
+ol.links a { word-break:break-all; }
+footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
+@media (max-width:820px) {
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .kpi .v { font-size:19px; white-space:nowrap; }
+  .bar { grid-template-columns:1fr; gap:4px; } .bv { text-align:left; }
+  ol.links li { grid-template-columns:40px 1fr; } ol.links li a { grid-column:1 / -1; }
+  .timeline li { grid-template-columns:1fr; gap:2px; }
+}
+@media print {
+  nav.top, .actions, details.planb { display:none !important; }
+  body { background:#fff; } .card { break-inside:avoid; } section { padding-top:16px; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Orçamento · Loja de roupas femininas · Iguatemi Brasília</p>
+    <h1>13 itens para abrir a loja,<br>com entrega até 15/12</h1>
+    <p class="lede">Uma escolha de melhor custo-benefício por item, com link direto de compra, chance de chegar até 15/12 e um Plano B quando o prazo não for garantido. Pesquisa de 08/12/2026.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Investimento total</div><div class="v">R$ 9.594,30</div><div class="s">13 itens, quantidades de abertura</div></div>
+      <div class="kpi"><div class="l">Prazo-alvo</div><div class="v">15/12</div><div class="s">pedir tudo até 09/12</div></div>
+      <div class="kpi"><div class="l">Chance alta de chegar</div><div class="v">3 de 13</div><div class="s">loja em Brasília ou FULL; os demais têm Plano B</div></div>
+      <div class="kpi"><div class="l">Maior gasto</div><div class="v">Notebook</div><div class="s">R$ 3.399,15</div></div>
+    </div>
+  </div>
+</header>
+
+<nav class="top"><div class="wrap">
+  <a href="#resumo">Resumo</a><a href="#itens">Itens</a><a href="#custos">Composição</a><a href="#cronograma">Cronograma</a><a href="#links">Links indexados</a><a href="#premissas">Premissas</a>
+  <a class="dl" href="orcamento-loja-iguatemi.xlsx" download>Baixar planilha (.xlsx)</a>
+</div></nav>
+
+<main class="wrap">
+  <section id="resumo">
+    <h2>Resumo do orçamento</h2>
+    <p class="sub">Mesma estrutura da planilha original. Clique no nome do item para ver os detalhes, ou em "Comprar" para abrir o anúncio.</p>
+    <div class="alert"><strong>Antes de pagar cada pedido:</strong> coloque o CEP <strong>71503-504</strong> no carrinho e confira a data prevista. Só feche se a data for até 15/12. Se não for, use o Plano B do item. 5 preços foram lidos na própria página da loja (KaBuM e Kalunga). Os demais são de buscas recentes e estão marcados para confirmar.</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Produto</th><th>Onde comprar</th><th class="c">Qtd.</th><th class="r">Preço unit.</th><th class="r">Subtotal</th><th class="c">Até 15/12</th><th class="c">Link</th></tr></thead>
+        <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td><a href="#impressora-fiscal" class="rowlink">Impressora fiscal (térmica p/ NFC-e)</a><div class="muted">Epson TM-T20X-II (C31CL45011)</div></td>
+        <td>Kalunga (lojas físicas em Brasília)</td>
+        <td class="c">1 <span class="muted">un</span></td>
+        <td class="r">R$ 806,55</td>
+        <td class="r strong">R$ 806,55</td>
+        <td class="c"><span class="badge c-alta">Alta</span></td>
+        <td class="c"><a class="ext" href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td><a href="#impressora-etiquetas" class="rowlink">Impressora de etiquetas</a><div class="muted">Elgin L42 Pro Full</div></td>
+        <td>KaBuM! (vendido por INTEMOBILE)</td>
+        <td class="c">1 <span class="muted">un</span></td>
+        <td class="r">R$ 1.399,00</td>
+        <td class="r strong">R$ 1.399,00</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td><a href="#notebook" class="rowlink">Notebook</a><div class="muted">ASUS Vivobook Go 15 E1504FA-NJ836W</div></td>
+        <td>KaBuM! (Loja ASUS oficial)</td>
+        <td class="c">1 <span class="muted">un</span></td>
+        <td class="r">R$ 3.399,15</td>
+        <td class="r strong">R$ 3.399,15</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">4</td>
+        <td><a href="#boletas" class="rowlink">Boletas (tags de preço)</a><div class="muted">Tag branca c/ furo (p/ aplicador de tag)</div></td>
+        <td>Mercado Livre</td>
+        <td class="c">2 <span class="muted">pct 1.000</span></td>
+        <td class="r">R$ 15,00</td>
+        <td class="r strong">R$ 30,00</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://produto.mercadolivre.com.br/MLB-1187866785-etiqueta-para-aplicador-de-tag-pacote-c-1000-unidades-_JM" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">5</td>
+        <td><a href="#papel-de-seda" class="rowlink">Papel de seda para embalar</a><div class="muted">EcoBox — Papel de Seda 50×70 Branco</div></td>
+        <td>Mercado Livre (loja oficial EcoBox)</td>
+        <td class="c">5 <span class="muted">pct 100 fl</span></td>
+        <td class="r">R$ 23,90</td>
+        <td class="r strong">R$ 119,50</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.mercadolivre.com.br/loja/eco-box" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">6</td>
+        <td><a href="#papel-de-ajuste" class="rowlink">Papel de ajuste</a><div class="muted">On Paper — Kraft 80 g, bobina 80 cm × 25 m (933-4)</div></td>
+        <td>Kalunga (lojas físicas em Brasília)</td>
+        <td class="c">2 <span class="muted">bobina</span></td>
+        <td class="r">R$ 36,90</td>
+        <td class="r strong">R$ 73,80</td>
+        <td class="c"><span class="badge c-alta">Alta</span></td>
+        <td class="c"><a class="ext" href="https://www.kalunga.com.br/prod/papel-kraft-80g-liso-bobina-80cm-x-25m-933-4-on-paper-bb-1-un/486252" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">7</td>
+        <td><a href="#alfinetes" class="rowlink">Alfinetes</a><div class="muted">Alfinete cabeça de vidro (kit 5 cx × 100)</div></td>
+        <td>Mercado Livre</td>
+        <td class="c">1 <span class="muted">kit 500 un</span></td>
+        <td class="r">R$ 52,00</td>
+        <td class="r strong">R$ 52,00</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://lista.mercadolivre.com.br/alfinete-cabeca-de-vidro" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">8</td>
+        <td><a href="#cabides" class="rowlink">Cabides de veludo</a><div class="muted">Kontuz Home — Kit 50 Cabides Veludo Slim Preto</div></td>
+        <td>Mercado Livre (loja oficial KONTUZ, FULL)</td>
+        <td class="c">6 <span class="muted">kit 50 un</span></td>
+        <td class="r">R$ 74,90</td>
+        <td class="r strong">R$ 449,40</td>
+        <td class="c"><span class="badge c-alta">Alta</span></td>
+        <td class="c"><a class="ext" href="https://www.mercadolivre.com.br/kontuz-home-kit-cabides-veludo-de-roupa-antideslizante-slim-adulto-50-un-preto/p/MLB25848425" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">9</td>
+        <td><a href="#manequim" class="rowlink">Manequim feminino</a><div class="muted">AKTUDO — Manequim Feminino Pose Branco 3 Braços c/ Base</div></td>
+        <td>Mercado Livre (AKTUDO, frete grátis)</td>
+        <td class="c">3 <span class="muted">un</span></td>
+        <td class="r">R$ 328,90</td>
+        <td class="r strong">R$ 986,70</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.mercadolivre.com.br/manequim-feminino-pose-branco-3-bracos--c-base/up/MLBU2320463970" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">10</td>
+        <td><a href="#cadeiras" class="rowlink">Cadeiras</a><div class="muted">Plaxmetal Beezi — fixa, preta</div></td>
+        <td>KaBuM! (vendido por B. HOFF MOBILE)</td>
+        <td class="c">4 <span class="muted">un</span></td>
+        <td class="r">R$ 360,51</td>
+        <td class="r strong">R$ 1.442,04</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">11</td>
+        <td><a href="#tapete" class="rowlink">Tapete</a><div class="muted">Tapete 2,00 × 3,00 m antiderrapante, cinza</div></td>
+        <td>Mercado Livre</td>
+        <td class="c">1 <span class="muted">un</span></td>
+        <td class="r">R$ 263,20</td>
+        <td class="r strong">R$ 263,20</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">12</td>
+        <td><a href="#aparador" class="rowlink">Aparador</a><div class="muted">Loja DoceLar — Aparador Requinte 120 cm</div></td>
+        <td>MadeiraMadeira (vendido por Loja DoceLar)</td>
+        <td class="c">1 <span class="muted">un</span></td>
+        <td class="r">R$ 353,06</td>
+        <td class="r strong">R$ 353,06</td>
+        <td class="c"><span class="badge c-baixa">Baixa</span></td>
+        <td class="c"><a class="ext" href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr>
+      <tr>
+        <td class="num">13</td>
+        <td><a href="#arranjo" class="rowlink">Arranjo de flores</a><div class="muted">Arranjo de orquídea branca — Linha Permanente</div></td>
+        <td>MadeiraMadeira</td>
+        <td class="c">2 <span class="muted">un</span></td>
+        <td class="r">R$ 109,95</td>
+        <td class="r strong">R$ 219,90</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html" target="_blank" rel="noopener">Comprar ↗</a></td>
+      </tr></tbody>
+        <tfoot><tr><td colspan="5" class="r">TOTAL</td><td class="r">R$ 9.594,30</td><td colspan="2"></td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section id="itens">
+    <h2>Itens escolhidos</h2>
+    <p class="sub">Foto real quando a loja permite. Nos outros itens há uma ilustração, e as fotos estão no anúncio.</p>
+    <div class="grid">
+    <article class="card" id="impressora-fiscal">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 22V10h28v12"/><rect x="8" y="22" width="48" height="22" rx="4"/><path d="M18 36h28v18H18z"/><path d="M24 42h16M24 48h12"/><circle cx="48" cy="29" r="1.6" fill="currentColor"/></svg></div><span class="idx">01</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Impressora fiscal (térmica p/ NFC-e)</p>
+        <h3>Epson TM-T20X-II (C31CL45011)</h3>
+        <p class="spec">Térmica 80 mm, USB + Serial, guilhotina automática, bivolt. Imprime o cupom (DANFE) da NFC-e pelo sistema da loja.</p>
+        <div class="price">
+          <div><span class="big">R$ 806,55</span><span class="muted"> · 1 × R$ 806,55 (un)</span></div>
+          <span class="pill ok">preço verificado na loja</span>
+        </div>
+        <div class="deliv c-alta">
+          <strong>Chance de chegar até 15/12: Alta</strong>
+          <span>Retirada em loja Kalunga de Brasília ou frete grátis para Brasília. Site indica &#x27;Disponível em algumas lojas&#x27;: ligar e reservar.</span>
+        </div>
+        <p class="obs">Desde a NFC-e, a impressora não precisa ser &#x27;fiscal&#x27;: uma térmica 80 mm basta. A Epson é referência de durabilidade e funciona com os principais sistemas de PDV/NFC-e.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">Comprar em Kalunga ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· ≈ R$ 699–703</span></summary>
+          <p>Elgin i9 (USB + rede), catálogo Mercado Livre. Escolha uma oferta FULL.</p>
+          <a href="https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="impressora-etiquetas">
+      <div class="media"><img src="img/etiquetas.jpg" alt="Elgin L42 Pro Full" loading="lazy"><span class="idx">02</span><span class="credit">foto: página da loja</span></div>
+      <div class="body">
+        <p class="kicker">Impressora de etiquetas</p>
+        <h3>Elgin L42 Pro Full</h3>
+        <p class="spec">Térmica direta + transferência térmica (ribbon), 203 dpi, etiqueta até 108 mm, USB/Ethernet/Serial, ZPL/EPL/PPLA/PPLB. Imprime etiqueta de preço, código de barras e tag de roupa.</p>
+        <div class="price">
+          <div><span class="big">R$ 1.399,00</span><span class="muted"> · 1 × R$ 1.399,00 (un)</span></div>
+          <span class="pill ok">preço verificado na loja</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Transportadora: costuma levar de 3 a 6 dias úteis para o DF. Antes de pagar, coloque o CEP 71503-504 e confira a data.</span>
+        </div>
+        <p class="obs">Preço no Pix. Padrão de mercado no varejo de moda, com garantia de 18 meses do fabricante. Rolo de etiquetas e ribbon são comprados à parte.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta" target="_blank" rel="noopener">Comprar em KaBuM! ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· R$ 955 a R$ 1.753 (varia por vendedor)</span></summary>
+          <p>Mesma Elgin L42 Pro Full no catálogo do Mercado Livre. Filtre por FULL para receber mais rápido.</p>
+          <a href="https://www.mercadolivre.com.br/impressora-de-etiquetas-elgin-l42-pro-full/p/MLB27732198" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="notebook">
+      <div class="media"><img src="img/notebook.jpg" alt="ASUS Vivobook Go 15 E1504FA-NJ836W" loading="lazy"><span class="idx">03</span><span class="credit">foto: página da loja</span></div>
+      <div class="body">
+        <p class="kicker">Notebook</p>
+        <h3>ASUS Vivobook Go 15 E1504FA-NJ836W</h3>
+        <p class="spec">ASUS Vivobook Go 15: AMD Ryzen 5 7520U, 8 GB RAM, SSD 512 GB, tela 15,6&quot; Full HD, Windows 11 Home. Uso geral da loja (não é PDV).</p>
+        <div class="price">
+          <div><span class="big">R$ 3.399,15</span><span class="muted"> · 1 × R$ 3.399,15 (un)</span></div>
+          <span class="pill ok">preço verificado na loja</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Envio pela loja oficial ASUS: costuma levar de 3 a 6 dias úteis. Peça até 09/12 e confira a data com o CEP.</span>
+        </div>
+        <p class="obs">Escolha de custo-benefício: Windows original, SSD de 512 GB, nota 4,8 e vendido pela loja oficial ASUS. Atende sistema de vendas, NFC-e, planilhas, e-mail e redes sociais da loja.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto" target="_blank" rel="noopener">Comprar em KaBuM! ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· ≈ R$ 3.959</span></summary>
+          <p>Acer Aspire 5 (Ryzen 5 5500U, 16 GB, SSD 512 GB) na Amazon. Escolha a oferta vendida e entregue pela Amazon (Prime) para receber mais rápido.</p>
+          <a href="https://www.amazon.com.br/dp/B083LGFDGJ" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="boletas">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h20l20 20-20 20-20-20z" transform="rotate(0)"/><circle cx="22" cy="22" r="3.5"/><path d="M22 22c-8-6-12 2-16-4"/><path d="M30 34h10M30 40h6"/></svg></div><span class="idx">04</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Boletas (tags de preço)</p>
+        <h3>Tag branca c/ furo (p/ aplicador de tag)</h3>
+        <p class="spec">Tag de papel cartão 150 g, branca, 30 × 38 mm, com furo. Para preço e tamanho (à mão, carimbo ou etiqueta adesiva da impressora).</p>
+        <div class="price">
+          <div><span class="big">R$ 30,00</span><span class="muted"> · 2 × R$ 15,00 (pct 1.000)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Anúncio de vendedor do ML. Na página, prefira a opção com selo FULL ou &#x27;chega amanhã&#x27;.</span>
+        </div>
+        <p class="obs">&#x27;Boletas&#x27; foi lido como tag de preço de roupa. Se for outro item, me avise que troco.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://produto.mercadolivre.com.br/MLB-1187866785-etiqueta-para-aplicador-de-tag-pacote-c-1000-unidades-_JM" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· pedir orçamento</span></summary>
+          <p>Gráfica rápida em Brasília: tag personalizada com logo prata (1.000 un em 1 a 3 dias úteis).</p>
+          <a href="https://produto.mercadolivre.com.br/MLB-3583925627-1000-tag-personalizadas-borda-arredondada-roupa-ou-outros-_JM" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="papel-de-seda">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 46l10-30h26l-6 30z"/><path d="M22 16c4 6 10 8 26 0"/><path d="M18 30h24M15 38h24"/></svg></div><span class="idx">05</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Papel de seda para embalar</p>
+        <h3>EcoBox — Papel de Seda 50×70 Branco</h3>
+        <p class="spec">Papel de seda branco, folha 50 × 70 cm, pacote com 100 folhas. Para embalar as peças.</p>
+        <div class="price">
+          <div><span class="big">R$ 119,50</span><span class="muted"> · 5 × R$ 23,90 (pct 100 fl)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Loja oficial com o produto &#x27;mais vendido&#x27; (nota 4,8). Confira o selo FULL na página.</span>
+        </div>
+        <p class="obs">500 folhas para a abertura. O preço no ML varia entre R$ 21,49 e R$ 23,90 o pacote.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.mercadolivre.com.br/loja/eco-box" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· R$ 27,70</span></summary>
+          <p>Kalunga, loja física: papel de seda branco 48 × 60 cm, Ridet, pacote com 100 folhas. Retira na loja.</p>
+          <a href="https://www.kalunga.com.br/prod/papel-de-seda-branco-48-x-60-040000-ridet-pt-100-un/537591" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="papel-de-ajuste">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="18" cy="32" rx="8" ry="16"/><path d="M18 16h30c4 0 8 7 8 16s-4 16-8 16H18"/><ellipse cx="18" cy="32" rx="3" ry="6"/><path d="M40 48v8"/></svg></div><span class="idx">06</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Papel de ajuste</p>
+        <h3>On Paper — Kraft 80 g, bobina 80 cm × 25 m (933-4)</h3>
+        <p class="spec">Papel kraft 80 g liso, bobina 80 cm × 25 m. Para marcar ajustes (barra, cintura, comprimento) e guardar moldes.</p>
+        <div class="price">
+          <div><span class="big">R$ 73,80</span><span class="muted"> · 2 × R$ 36,90 (bobina)</span></div>
+          <span class="pill ok">preço verificado na loja</span>
+        </div>
+        <div class="deliv c-alta">
+          <strong>Chance de chegar até 15/12: Alta</strong>
+          <span>Em estoque no site, com frete grátis para Brasília ou retirada em loja.</span>
+        </div>
+        <p class="obs">&#x27;Papel de ajuste&#x27; foi lido como papel para marcar ajustes e modelagem. Se for outro tipo de papel, me avise.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.kalunga.com.br/prod/papel-kraft-80g-liso-bobina-80cm-x-25m-933-4-on-paper-bb-1-un/486252" target="_blank" rel="noopener">Comprar em Kalunga ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· confirmar no anúncio</span></summary>
+          <p>Bobina semi kraft 60 cm para modelagem/costura (kit com 3), no Mercado Livre.</p>
+          <a href="https://produto.mercadolivre.com.br/MLB-2735074521-papel-semi-kraft-bobina-60cm-2kg-pardo-modelagem-costura-3un-_JM" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="alfinetes">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="18" r="6"/><path d="M24 22l26 26"/><circle cx="40" cy="14" r="5"/><path d="M37 18l-14 34"/></svg></div><span class="idx">07</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Alfinetes</p>
+        <h3>Alfinete cabeça de vidro (kit 5 cx × 100)</h3>
+        <p class="spec">Alfinete de costura com cabeça de vidro, aço niquelado, 500 unidades (5 caixas de 100). Para ajustes no provador.</p>
+        <div class="price">
+          <div><span class="big">R$ 52,00</span><span class="muted"> · 1 × R$ 52,00 (kit 500 un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Item pequeno e leve. Filtre por FULL na busca para receber em 1 a 3 dias.</span>
+        </div>
+        <p class="obs">Faixa encontrada: R$ 49 a R$ 55 pelo kit de 500. A cabeça de vidro aguenta o ferro de passar e não mancha tecido claro.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://lista.mercadolivre.com.br/alfinete-cabeca-de-vidro" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· ≈ R$ 31</span></summary>
+          <p>Alfinete de segurança prata nº 1, caixa com 500 (Loja NYBC, ML), para prender as tags.</p>
+          <a href="https://lista.mercadolivre.com.br/caixa-de-alfinete" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="cabides">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 22c0-6 8-6 8-11s-4-6-8-6-7 2-7 5"/><path d="M32 22L6 42c-2 2 0 5 3 5h46c3 0 5-3 3-5z"/></svg></div><span class="idx">08</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Cabides de veludo</p>
+        <h3>Kontuz Home — Kit 50 Cabides Veludo Slim Preto</h3>
+        <p class="spec">Kontuz Home: kit 50 cabides de veludo preto, slim antideslizante, gancho giratório 360°, 45 × 24 cm. Mesmo modelo do link da Magalu.</p>
+        <div class="price">
+          <div><span class="big">R$ 449,40</span><span class="muted"> · 6 × R$ 74,90 (kit 50 un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-alta">
+          <strong>Chance de chegar até 15/12: Alta</strong>
+          <span>FULL: sai do estoque do próprio Mercado Livre, a opção mais rápida entre as lojas online.</span>
+        </div>
+        <p class="obs">300 cabides, cerca de R$ 1,50 cada. Nota 4,9 com mais de 26 mil avaliações. Foi escolhido em vez da Magalu porque o FULL garante melhor o prazo.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.mercadolivre.com.br/kontuz-home-kit-cabides-veludo-de-roupa-antideslizante-slim-adulto-50-un-preto/p/MLB25848425" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· ≈ R$ 65,91 (orçamento anterior)</span></summary>
+          <p>O link indicado pela loja (Magalu, vendedor Na Web Utilidade). Fica mais barato se a data para o CEP 71503-504 cair até 15/12.</p>
+          <a href="https://www.magazineluiza.com.br/kit-50-cabide-de-veludo-adulto-ultra-fino-antideslizante-kontuz-home/p/bae6dh6g79/ud/caro/?seller_id=nawebutilidade" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="manequim">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="10" r="5"/><path d="M24 18h16l2 10-4 6 2 14H24l2-14-4-6z"/><path d="M32 48v8M22 58h20"/></svg></div><span class="idx">09</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Manequim feminino</p>
+        <h3>AKTUDO — Manequim Feminino Pose Branco 3 Braços c/ Base</h3>
+        <p class="spec">Manequim feminino adulto, corpo inteiro, plástico branco, pose, 3 braços intercambiáveis, com base. Veste 38/40.</p>
+        <div class="price">
+          <div><span class="big">R$ 986,70</span><span class="muted"> · 3 × R$ 328,90 (un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Volumoso, sai do vendedor. Confira a data com o CEP. Se passar de 15/12, use o Plano B (loja no DF).</span>
+        </div>
+        <p class="obs">No ML há modelos parecidos de R$ 205 a R$ 400. Este tem base inclusa e 3 braços.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.mercadolivre.com.br/manequim-feminino-pose-branco-3-bracos--c-base/up/MLBU2320463970" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· consultar</span></summary>
+          <p>Casa dos Manequins, Taguatinga/DF: compra e retirada imediata. Ligue antes para ver estoque e preço.</p>
+          <a href="https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="cadeiras">
+      <div class="media"><img src="img/cadeira.jpg" alt="Plaxmetal Beezi — fixa, preta" loading="lazy"><span class="idx">10</span><span class="credit">foto: página da loja</span></div>
+      <div class="body">
+        <p class="kicker">Cadeiras</p>
+        <h3>Plaxmetal Beezi — fixa, preta</h3>
+        <p class="spec">Cadeira fixa de aproximação/interlocutor, 4 pés em aço preto, encosto ventilado, assento em poliéster, aguenta 110 kg, garantia de até 5 anos.</p>
+        <div class="price">
+          <div><span class="big">R$ 1.442,04</span><span class="muted"> · 4 × R$ 360,51 (un)</span></div>
+          <span class="pill ok">preço verificado na loja</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Envio pelo vendedor: costuma levar de 3 a 6 dias úteis. Confira no carrinho se há 4 unidades e a data para o CEP.</span>
+        </div>
+        <p class="obs">Preço no Pix. A Plaxmetal é fabricante nacional de móveis de escritório. Cadeira fixa para atendimento e espera do provador.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal" target="_blank" rel="noopener">Comprar em KaBuM! ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· consultar</span></summary>
+          <p>Lojas de móveis de escritório em Brasília (SIA/Asa Norte): cadeira interlocutor com retirada imediata.</p>
+          <a href="https://www.kabum.com.br/produto/671551/cadeira-escritorio-aproximacao-interlocutor-fixa-brizza-plaxmetal-estrutura-s-preta-assento-poliester-encosto-tela-preto" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="tapete">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="16" width="48" height="32" rx="2"/><rect x="14" y="22" width="36" height="20"/><path d="M8 20H4M8 28H4M8 36H4M8 44H4M56 20h4M56 28h4M56 36h4M56 44h4"/></svg></div><span class="idx">11</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Tapete</p>
+        <h3>Tapete 2,00 × 3,00 m antiderrapante, cinza</h3>
+        <p class="spec">Tapete 2,00 × 3,00 m, cinza, base antiderrapante, pelo baixo (limpa fácil e combina com a paleta prata).</p>
+        <div class="price">
+          <div><span class="big">R$ 263,20</span><span class="muted"> · 1 × R$ 263,20 (un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Catálogo com vários vendedores. Escolha uma oferta FULL ou com data até 15/12.</span>
+        </div>
+        <p class="obs">Faixa encontrada: R$ 250 a R$ 350 para 2 × 3 m antiderrapante. Confirme as medidas e as normas do shopping.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· consultar</span></summary>
+          <p>Leroy Merlin Brasília Sul: tapete 2 × 3 m com retirada na loja.</p>
+          <a href="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="aparador">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="18" width="52" height="24" rx="2"/><path d="M32 18v24M26 30h-2M40 30h-2"/><path d="M12 42l-2 14M52 42l2 14"/></svg></div><span class="idx">12</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Aparador</p>
+        <h3>Loja DoceLar — Aparador Requinte 120 cm</h3>
+        <p class="spec">Aparador Requinte 120 cm, MDF 15 mm, pés de aço tubular, preto/preto. Medidas: 120 × 88 × 32,5 cm.</p>
+        <div class="price">
+          <div><span class="big">R$ 353,06</span><span class="muted"> · 1 × R$ 353,06 (un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-baixa">
+          <strong>Chance de chegar até 15/12: Baixa</strong>
+          <span>Móvel é o item com maior risco de atraso. Confira a data com o CEP antes de pagar e, se passar de 15/12, use o Plano B.</span>
+        </div>
+        <p class="obs">Precisa de montagem. O preto com pés de aço combina com os cabides pretos e o tema prata.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">Comprar em MadeiraMadeira ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· ≈ R$ 421,48</span></summary>
+          <p>Mesmo modelo Requinte 120 cm, off white/preto, no Mercado Livre (frete grátis).</p>
+          <a href="https://lista.mercadolivre.com.br/aparador-buffet-120cm" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article>
+    <article class="card" id="arranjo">
+      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 56V30"/><path d="M22 56h20l-3-12H25z"/><circle cx="32" cy="16" r="5"/><circle cx="23" cy="22" r="5"/><circle cx="41" cy="22" r="5"/><path d="M32 40c-6-2-10-8-10-14M32 36c6-2 9-6 10-12"/></svg></div><span class="idx">13</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="body">
+        <p class="kicker">Arranjo de flores</p>
+        <h3>Arranjo de orquídea branca — Linha Permanente</h3>
+        <p class="spec">Orquídea branca de silicone (&#x27;toque real&#x27;) em vaso transparente, cerca de 40 cm. Linha permanente, não precisa de cuidados.</p>
+        <div class="price">
+          <div><span class="big">R$ 219,90</span><span class="muted"> · 2 × R$ 109,95 (un)</span></div>
+          <span class="pill warn">confirmar preço no link</span>
+        </div>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Confira a data com o CEP. Para garantir o prazo, use o Plano B ou uma floricultura de Brasília.</span>
+        </div>
+        <p class="obs">Um para o balcão do caixa e um para o aparador. A orquídea branca combina com a identidade prata.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html" target="_blank" rel="noopener">Comprar em MadeiraMadeira ↗</a>
+        </div>
+        <details class="planb">
+          <summary>Plano B <span class="muted">· consultar</span></summary>
+          <p>Vila das Flores (ML): 2 orquídeas brancas em vaso aquário prata.</p>
+          <a href="https://www.mercadolivre.com.br/pagina/viladasflorespf" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+        </details>
+      </div>
+    </article></div>
+  </section>
+
+  <section id="custos">
+    <h2>Para onde vai o dinheiro</h2>
+    <p class="sub">Subtotal de cada item sobre o total de R$ 9.594,30.</p>
+    <div class="bars"><div class="bar"><span class="bl">Notebook</span>
+      <span class="bt"><span class="bf" style="width:35.4%"></span></span>
+      <span class="bv">R$ 3.399,15 <span class="muted">(35%)</span></span></div><div class="bar"><span class="bl">Cadeiras</span>
+      <span class="bt"><span class="bf" style="width:15.0%"></span></span>
+      <span class="bv">R$ 1.442,04 <span class="muted">(15%)</span></span></div><div class="bar"><span class="bl">Impressora de etiquetas</span>
+      <span class="bt"><span class="bf" style="width:14.6%"></span></span>
+      <span class="bv">R$ 1.399,00 <span class="muted">(15%)</span></span></div><div class="bar"><span class="bl">Manequim feminino</span>
+      <span class="bt"><span class="bf" style="width:10.3%"></span></span>
+      <span class="bv">R$ 986,70 <span class="muted">(10%)</span></span></div><div class="bar"><span class="bl">Impressora fiscal (térmica p/ NFC-e)</span>
+      <span class="bt"><span class="bf" style="width:8.4%"></span></span>
+      <span class="bv">R$ 806,55 <span class="muted">(8%)</span></span></div><div class="bar"><span class="bl">Cabides de veludo</span>
+      <span class="bt"><span class="bf" style="width:4.7%"></span></span>
+      <span class="bv">R$ 449,40 <span class="muted">(5%)</span></span></div><div class="bar"><span class="bl">Aparador</span>
+      <span class="bt"><span class="bf" style="width:3.7%"></span></span>
+      <span class="bv">R$ 353,06 <span class="muted">(4%)</span></span></div><div class="bar"><span class="bl">Tapete</span>
+      <span class="bt"><span class="bf" style="width:2.7%"></span></span>
+      <span class="bv">R$ 263,20 <span class="muted">(3%)</span></span></div><div class="bar"><span class="bl">Arranjo de flores</span>
+      <span class="bt"><span class="bf" style="width:2.3%"></span></span>
+      <span class="bv">R$ 219,90 <span class="muted">(2%)</span></span></div><div class="bar"><span class="bl">Papel de seda para embalar</span>
+      <span class="bt"><span class="bf" style="width:1.2%"></span></span>
+      <span class="bv">R$ 119,50 <span class="muted">(1%)</span></span></div><div class="bar"><span class="bl">Papel de ajuste</span>
+      <span class="bt"><span class="bf" style="width:0.8%"></span></span>
+      <span class="bv">R$ 73,80 <span class="muted">(1%)</span></span></div><div class="bar"><span class="bl">Alfinetes</span>
+      <span class="bt"><span class="bf" style="width:0.5%"></span></span>
+      <span class="bv">R$ 52,00 <span class="muted">(1%)</span></span></div><div class="bar"><span class="bl">Boletas (tags de preço)</span>
+      <span class="bt"><span class="bf" style="width:0.3%"></span></span>
+      <span class="bv">R$ 30,00 <span class="muted">(0%)</span></span></div></div>
+  </section>
+
+  <section id="cronograma">
+    <h2>Cronograma para receber tudo até 15/12</h2>
+    <p class="sub">Hoje é 08/12. Os itens de envio mais lento são pedidos primeiro.</p>
+    <ol class="timeline">
+      <li><span class="when">Ter 08/12 (hoje)</span><span>Pedidos online de prazo maior: <a href="#notebook">notebook</a>, <a href="#impressora-etiquetas">impressora de etiquetas</a>, <a href="#cadeiras">cadeiras</a>, <a href="#manequim">manequins</a>, <a href="#aparador">aparador</a> e <a href="#arranjo">arranjos</a>. Pedidos FULL no Mercado Livre: <a href="#cabides">cabides</a>, <a href="#papel-de-seda">papel de seda</a>, <a href="#alfinetes">alfinetes</a>, <a href="#boletas">tags</a> e <a href="#tapete">tapete</a>.</span></li>
+      <li><span class="when">Qua 09/12</span><span>Kalunga em Brasília: reservar e retirar a <a href="#impressora-fiscal">Epson TM-T20X-II</a> e o <a href="#papel-de-ajuste">papel kraft</a>.</span></li>
+      <li><span class="when">Qui 10/12</span><span>Conferir todos os rastreios. Se algum mostrar previsão depois de 15/12, cancelar e acionar o Plano B local.</span></li>
+      <li><span class="when">Sex 11 a Seg 14/12</span><span>Receber, montar o aparador e os manequins, instalar e testar as impressoras no notebook.</span></li>
+      <li><span class="when">Ter 15/12</span><span>Loja equipada.</span></li>
+    </ol>
+  </section>
+
+  <section id="links">
+    <h2>Links indexados</h2>
+    <p class="sub">Todos os endereços do orçamento. "a" é a compra principal e "b" é o Plano B. Os mesmos links estão na aba "Links indexados" da planilha.</p>
+    <ol class="links"><li><span class="lref">1a</span><span class="lname">Impressora fiscal (térmica p/ NFC-e) — compra</span>
+      <a href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632</a></li><li><span class="lref">1b</span><span class="lname">Impressora fiscal (térmica p/ NFC-e) — Plano B</span>
+      <a href="https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715" target="_blank" rel="noopener">https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715</a></li><li><span class="lref">2a</span><span class="lname">Impressora de etiquetas — compra</span>
+      <a href="https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta" target="_blank" rel="noopener">https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta</a></li><li><span class="lref">2b</span><span class="lname">Impressora de etiquetas — Plano B</span>
+      <a href="https://www.mercadolivre.com.br/impressora-de-etiquetas-elgin-l42-pro-full/p/MLB27732198" target="_blank" rel="noopener">https://www.mercadolivre.com.br/impressora-de-etiquetas-elgin-l42-pro-full/p/MLB27732198</a></li><li><span class="lref">3a</span><span class="lname">Notebook — compra</span>
+      <a href="https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto" target="_blank" rel="noopener">https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto</a></li><li><span class="lref">3b</span><span class="lname">Notebook — Plano B</span>
+      <a href="https://www.amazon.com.br/dp/B083LGFDGJ" target="_blank" rel="noopener">https://www.amazon.com.br/dp/B083LGFDGJ</a></li><li><span class="lref">4a</span><span class="lname">Boletas (tags de preço) — compra</span>
+      <a href="https://produto.mercadolivre.com.br/MLB-1187866785-etiqueta-para-aplicador-de-tag-pacote-c-1000-unidades-_JM" target="_blank" rel="noopener">https://produto.mercadolivre.com.br/MLB-1187866785-etiqueta-para-aplicador-de-tag-pacote-c-1000-unidades-_JM</a></li><li><span class="lref">4b</span><span class="lname">Boletas (tags de preço) — Plano B</span>
+      <a href="https://produto.mercadolivre.com.br/MLB-3583925627-1000-tag-personalizadas-borda-arredondada-roupa-ou-outros-_JM" target="_blank" rel="noopener">https://produto.mercadolivre.com.br/MLB-3583925627-1000-tag-personalizadas-borda-arredondada-roupa-ou-outros-_JM</a></li><li><span class="lref">5a</span><span class="lname">Papel de seda para embalar — compra</span>
+      <a href="https://www.mercadolivre.com.br/loja/eco-box" target="_blank" rel="noopener">https://www.mercadolivre.com.br/loja/eco-box</a></li><li><span class="lref">5b</span><span class="lname">Papel de seda para embalar — Plano B</span>
+      <a href="https://www.kalunga.com.br/prod/papel-de-seda-branco-48-x-60-040000-ridet-pt-100-un/537591" target="_blank" rel="noopener">https://www.kalunga.com.br/prod/papel-de-seda-branco-48-x-60-040000-ridet-pt-100-un/537591</a></li><li><span class="lref">6a</span><span class="lname">Papel de ajuste — compra</span>
+      <a href="https://www.kalunga.com.br/prod/papel-kraft-80g-liso-bobina-80cm-x-25m-933-4-on-paper-bb-1-un/486252" target="_blank" rel="noopener">https://www.kalunga.com.br/prod/papel-kraft-80g-liso-bobina-80cm-x-25m-933-4-on-paper-bb-1-un/486252</a></li><li><span class="lref">6b</span><span class="lname">Papel de ajuste — Plano B</span>
+      <a href="https://produto.mercadolivre.com.br/MLB-2735074521-papel-semi-kraft-bobina-60cm-2kg-pardo-modelagem-costura-3un-_JM" target="_blank" rel="noopener">https://produto.mercadolivre.com.br/MLB-2735074521-papel-semi-kraft-bobina-60cm-2kg-pardo-modelagem-costura-3un-_JM</a></li><li><span class="lref">7a</span><span class="lname">Alfinetes — compra</span>
+      <a href="https://lista.mercadolivre.com.br/alfinete-cabeca-de-vidro" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/alfinete-cabeca-de-vidro</a></li><li><span class="lref">7b</span><span class="lname">Alfinetes — Plano B</span>
+      <a href="https://lista.mercadolivre.com.br/caixa-de-alfinete" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/caixa-de-alfinete</a></li><li><span class="lref">8a</span><span class="lname">Cabides de veludo — compra</span>
+      <a href="https://www.mercadolivre.com.br/kontuz-home-kit-cabides-veludo-de-roupa-antideslizante-slim-adulto-50-un-preto/p/MLB25848425" target="_blank" rel="noopener">https://www.mercadolivre.com.br/kontuz-home-kit-cabides-veludo-de-roupa-antideslizante-slim-adulto-50-un-preto/p/MLB25848425</a></li><li><span class="lref">8b</span><span class="lname">Cabides de veludo — Plano B</span>
+      <a href="https://www.magazineluiza.com.br/kit-50-cabide-de-veludo-adulto-ultra-fino-antideslizante-kontuz-home/p/bae6dh6g79/ud/caro/?seller_id=nawebutilidade" target="_blank" rel="noopener">https://www.magazineluiza.com.br/kit-50-cabide-de-veludo-adulto-ultra-fino-antideslizante-kontuz-home/p/bae6dh6g79/ud/caro/?seller_id=nawebutilidade</a></li><li><span class="lref">9a</span><span class="lname">Manequim feminino — compra</span>
+      <a href="https://www.mercadolivre.com.br/manequim-feminino-pose-branco-3-bracos--c-base/up/MLBU2320463970" target="_blank" rel="noopener">https://www.mercadolivre.com.br/manequim-feminino-pose-branco-3-bracos--c-base/up/MLBU2320463970</a></li><li><span class="lref">9b</span><span class="lname">Manequim feminino — Plano B</span>
+      <a href="https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine" target="_blank" rel="noopener">https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine</a></li><li><span class="lref">10a</span><span class="lname">Cadeiras — compra</span>
+      <a href="https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal" target="_blank" rel="noopener">https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal</a></li><li><span class="lref">10b</span><span class="lname">Cadeiras — Plano B</span>
+      <a href="https://www.kabum.com.br/produto/671551/cadeira-escritorio-aproximacao-interlocutor-fixa-brizza-plaxmetal-estrutura-s-preta-assento-poliester-encosto-tela-preto" target="_blank" rel="noopener">https://www.kabum.com.br/produto/671551/cadeira-escritorio-aproximacao-interlocutor-fixa-brizza-plaxmetal-estrutura-s-preta-assento-poliester-encosto-tela-preto</a></li><li><span class="lref">11a</span><span class="lname">Tapete — compra</span>
+      <a href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146</a></li><li><span class="lref">11b</span><span class="lname">Tapete — Plano B</span>
+      <a href="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html" target="_blank" rel="noopener">https://www.leroymerlin.com.br/mais/brasilia-sul-p.html</a></li><li><span class="lref">12a</span><span class="lname">Aparador — compra</span>
+      <a href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79</a></li><li><span class="lref">12b</span><span class="lname">Aparador — Plano B</span>
+      <a href="https://lista.mercadolivre.com.br/aparador-buffet-120cm" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/aparador-buffet-120cm</a></li><li><span class="lref">13a</span><span class="lname">Arranjo de flores — compra</span>
+      <a href="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html" target="_blank" rel="noopener">https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html</a></li><li><span class="lref">13b</span><span class="lname">Arranjo de flores — Plano B</span>
+      <a href="https://www.mercadolivre.com.br/pagina/viladasflorespf" target="_blank" rel="noopener">https://www.mercadolivre.com.br/pagina/viladasflorespf</a></li><li><span class="lref">R1</span><span class="lname">Planilha original (OneDrive, modelo seguido)</span>
+      <a href="https://1drv.ms/x/c/6984ab9a337dff1f/IQBeTgLCGNOYSZfomom_navzAS78BPuGCoqXiiyWBl6B1jM?e=K1bBIq" target="_blank" rel="noopener">https://1drv.ms/x/c/6984ab9a337dff1f/IQBeTgLCGNOYSZfomom_navzAS78BPuGCoqXiiyWBl6B1jM?e=K1bBIq</a></li><li><span class="lref">R2</span><span class="lname">Kalunga — lojas e Click &amp; Retire</span>
+      <a href="https://www.kalunga.com.br/" target="_blank" rel="noopener">https://www.kalunga.com.br/</a></li><li><span class="lref">R3</span><span class="lname">Leroy Merlin Brasília Sul</span>
+      <a href="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html" target="_blank" rel="noopener">https://www.leroymerlin.com.br/mais/brasilia-sul-p.html</a></li><li><span class="lref">R4</span><span class="lname">Mercado Livre — busca papel de seda 50×70 branco</span>
+      <a href="https://lista.mercadolivre.com.br/papel-de-seda-50x70-branco" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/papel-de-seda-50x70-branco</a></li><li><span class="lref">R5</span><span class="lname">Mercado Livre — busca manequim feminino corpo inteiro</span>
+      <a href="https://lista.mercadolivre.com.br/manequim-feminino-corpo-inteiro" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/manequim-feminino-corpo-inteiro</a></li><li><span class="lref">R6</span><span class="lname">Mercado Livre — busca tapete 2×3 cinza</span>
+      <a href="https://lista.mercadolivre.com.br/tapete-2x3-cinza" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/tapete-2x3-cinza</a></li></ol>
+  </section>
+
+  <section id="premissas">
+    <h2>Premissas</h2>
+    <div class="alert">
+      <p style="margin:0 0 6px"><strong>Boletas</strong> foram lidas como tags de preço de roupa, e <strong>papel de ajuste</strong> como papel kraft para marcar ajustes. Se for outra coisa, é só avisar que troco.</p>
+      <p style="margin:0 0 6px"><strong>Impressora fiscal:</strong> com a NFC-e, qualquer térmica de 80 mm imprime o cupom. Confirme a compatibilidade com o sistema de PDV que a loja vai usar.</p>
+      <p style="margin:0 0 6px"><strong>Cabides:</strong> mesmo modelo Kontuz Home do link da Magalu. A compra principal fica no Mercado Livre (loja oficial, FULL) para garantir o prazo, e a Magalu fica como Plano B.</p>
+      <p style="margin:0"><strong>Não inclui:</strong> software de PDV/NFC-e, certificado digital, bobinas, etiquetas e ribbon, montagem, nem exigências do shopping.</p>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">Orçamento gerado em 08/12/2026. Preços e prazos mudam todo dia: confira no link antes de comprar. Entrega: Iguatemi Brasília — SHIN CA 4, Lote A, Lago Norte, Brasília/DF · CEP 71503-504.</div></footer>
+</body>
+</html>
