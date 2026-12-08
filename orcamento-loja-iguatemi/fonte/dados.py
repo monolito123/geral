@@ -13,18 +13,18 @@ ENDERECO = "Iguatemi Brasília — SHIN CA 4, Lote A, Lago Norte, Brasília/DF"
 ITENS = [
     dict(
         n=1, produto="Impressora fiscal (térmica p/ NFC-e)", slug="impressora-fiscal",
-        espec="Térmica 80 mm, USB + Serial, guilhotina automática, bivolt. Imprime o cupom (DANFE) da NFC-e pelo sistema da loja.",
+        espec="Térmica 80 mm, USB + Ethernet (rede), guilhotina automática, 250 mm/s. Imprime o cupom (DANFE) da NFC-e pelo sistema da loja.",
         unidade="un", qtd=1,
-        marca="Epson TM-T20X-II (C31CL45011)",
-        preco=806.55, preco_status="verificado",
-        loja="Kalunga (lojas físicas em Brasília)",
-        link="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632",
-        prazo="Retirada em loja Kalunga de Brasília ou frete grátis para Brasília. Site indica 'Disponível em algumas lojas': ligar e reservar.",
-        confianca="alta",
-        obs="Desde a NFC-e, a impressora não precisa ser 'fiscal': uma térmica 80 mm basta. A Epson é referência de durabilidade e funciona com os principais sistemas de PDV/NFC-e.",
-        planob=dict(txt="Elgin i9 (USB + rede), catálogo Mercado Livre. Escolha uma oferta FULL.", preco="≈ R$ 699–703",
-                    link="https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715"),
-        img=None, icon="printer",
+        marca="Elgin i9 Full (USB + Ethernet)",
+        preco=649.00, preco_status="verificado",
+        loja="KaBuM! (vendido por BringIT)",
+        link="https://www.kabum.com.br/produto/998141/impressora-de-cupons-elgin-i9-full-usb-ethernet",
+        prazo="Envio pelo vendedor parceiro (BringIT). Data para o CEP não consultada: veja no carrinho antes de pagar.",
+        confianca="media",
+        obs="Troca da Epson TM-T20X-II, que esgotou na Kalunga. Desde a NFC-e, a impressora não precisa ser 'fiscal': uma térmica 80 mm basta. A i9 é a mais usada no varejo e funciona com os principais sistemas de PDV.",
+        planob=dict(txt="Elgin i9 Full 2 (USB + Ethernet), também em estoque no KaBuM (vendedor GIGANTEC).", preco="R$ 736,47",
+                    link="https://www.kabum.com.br/produto/1074765"),
+        img="img/impressora-fiscal.jpg", icon="printer",
     ),
     dict(
         n=2, produto="Impressora de etiquetas", slug="impressora-etiquetas",
@@ -34,7 +34,7 @@ ITENS = [
         preco=1399.00, preco_status="verificado",
         loja="KaBuM! (vendido por INTEMOBILE)",
         link="https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta",
-        prazo="Transportadora: costuma levar de 3 a 6 dias úteis para o DF. Antes de pagar, coloque o CEP 71503-504 e confira a data.",
+        prazo="Envio pelo vendedor parceiro. Data para o CEP não consultada: veja no carrinho antes de pagar.",
         confianca="media",
         obs="Preço no Pix. Padrão de mercado no varejo de moda, com garantia de 18 meses do fabricante. Rolo de etiquetas e ribbon são comprados à parte.",
         planob=dict(txt="Mesma Elgin L42 Pro Full no catálogo do Mercado Livre. Filtre por FULL para receber mais rápido.", preco="R$ 955 a R$ 1.753 (varia por vendedor)",
@@ -49,7 +49,7 @@ ITENS = [
         preco=3399.15, preco_status="verificado",
         loja="KaBuM! (Loja ASUS oficial)",
         link="https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto",
-        prazo="Envio pela loja oficial ASUS: costuma levar de 3 a 6 dias úteis. Peça até 09/12 e confira a data com o CEP.",
+        prazo="Envio pela loja oficial ASUS. Data para o CEP não consultada: veja no carrinho antes de pagar.",
         confianca="media",
         obs="Escolha de custo-benefício: Windows original, SSD de 512 GB, nota 4,8 e vendido pela loja oficial ASUS. Atende sistema de vendas, NFC-e, planilhas, e-mail e redes sociais da loja.",
         planob=dict(txt="Acer Aspire 5 (Ryzen 5 5500U, 16 GB, SSD 512 GB) na Amazon. Escolha a oferta vendida e entregue pela Amazon (Prime) para receber mais rápido.", preco="≈ R$ 3.959",
@@ -69,7 +69,7 @@ ITENS = [
         obs="'Boletas' foi lido como tag de preço de roupa. Se for outro item, me avise que troco.",
         planob=dict(txt="Gráfica rápida em Brasília: tag personalizada com logo prata (1.000 un em 1 a 3 dias úteis).", preco="pedir orçamento",
                     link="https://produto.mercadolivre.com.br/MLB-3583925627-1000-tag-personalizadas-borda-arredondada-roupa-ou-outros-_JM"),
-        img=None, icon="tag",
+        img="img/boletas.jpg", icon="tag",
     ),
     dict(
         n=5, produto="Papel de seda para embalar", slug="papel-de-seda",
@@ -84,7 +84,7 @@ ITENS = [
         obs="500 folhas para a abertura. O preço no ML varia entre R$ 21,49 e R$ 23,90 o pacote.",
         planob=dict(txt="Kalunga, loja física: papel de seda branco 48 × 60 cm, Ridet, pacote com 100 folhas. Retira na loja.", preco="R$ 27,70",
                     link="https://www.kalunga.com.br/prod/papel-de-seda-branco-48-x-60-040000-ridet-pt-100-un/537591"),
-        img=None, icon="tissue",
+        img="img/papel-de-seda.jpg", icon="tissue",
     ),
     dict(
         n=6, produto="Papel de ajuste", slug="papel-de-ajuste",
@@ -99,7 +99,7 @@ ITENS = [
         obs="'Papel de ajuste' foi lido como papel para marcar ajustes e modelagem. Se for outro tipo de papel, me avise.",
         planob=dict(txt="Bobina semi kraft 60 cm para modelagem/costura (kit com 3), no Mercado Livre.", preco="confirmar no anúncio",
                     link="https://produto.mercadolivre.com.br/MLB-2735074521-papel-semi-kraft-bobina-60cm-2kg-pardo-modelagem-costura-3un-_JM"),
-        img=None, icon="roll",
+        img="img/papel-de-ajuste.jpg", icon="roll",
     ),
     dict(
         n=7, produto="Alfinetes", slug="alfinetes",
@@ -114,7 +114,7 @@ ITENS = [
         obs="Faixa encontrada: R$ 49 a R$ 55 pelo kit de 500. A cabeça de vidro aguenta o ferro de passar e não mancha tecido claro.",
         planob=dict(txt="Alfinete de segurança prata nº 1, caixa com 500 (Loja NYBC, ML), para prender as tags.", preco="≈ R$ 31",
                     link="https://lista.mercadolivre.com.br/caixa-de-alfinete"),
-        img=None, icon="pin",
+        img="img/alfinetes.jpg", icon="pin",
     ),
     dict(
         n=8, produto="Cabides de veludo", slug="cabides",
@@ -129,7 +129,7 @@ ITENS = [
         obs="300 cabides, cerca de R$ 1,50 cada. Nota 4,9 com mais de 26 mil avaliações. Foi escolhido em vez da Magalu porque o FULL garante melhor o prazo.",
         planob=dict(txt="O link indicado pela loja (Magalu, vendedor Na Web Utilidade). Fica mais barato se a data para o CEP 71503-504 cair até 15/12.", preco="≈ R$ 65,91 (orçamento anterior)",
                     link="https://www.magazineluiza.com.br/kit-50-cabide-de-veludo-adulto-ultra-fino-antideslizante-kontuz-home/p/bae6dh6g79/ud/caro/?seller_id=nawebutilidade"),
-        img=None, icon="hanger",
+        img="img/cabides.jpg", icon="hanger",
     ),
     dict(
         n=9, produto="Manequim feminino", slug="manequim",
@@ -144,7 +144,7 @@ ITENS = [
         obs="No ML há modelos parecidos de R$ 205 a R$ 400. Este tem base inclusa e 3 braços.",
         planob=dict(txt="Casa dos Manequins, Taguatinga/DF: compra e retirada imediata. Ligue antes para ver estoque e preço.", preco="consultar",
                     link="https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine"),
-        img=None, icon="mannequin",
+        img="img/manequim.jpg", icon="mannequin",
     ),
     dict(
         n=10, produto="Cadeiras", slug="cadeiras",
@@ -154,7 +154,7 @@ ITENS = [
         preco=360.51, preco_status="verificado",
         loja="KaBuM! (vendido por B. HOFF MOBILE)",
         link="https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal",
-        prazo="Envio pelo vendedor: costuma levar de 3 a 6 dias úteis. Confira no carrinho se há 4 unidades e a data para o CEP.",
+        prazo="Envio pelo vendedor parceiro. Data para o CEP não consultada: confira no carrinho a data e se há 4 unidades.",
         confianca="media",
         obs="Preço no Pix. A Plaxmetal é fabricante nacional de móveis de escritório. Cadeira fixa para atendimento e espera do provador.",
         planob=dict(txt="Lojas de móveis de escritório em Brasília (SIA/Asa Norte): cadeira interlocutor com retirada imediata.", preco="consultar",
@@ -163,48 +163,48 @@ ITENS = [
     ),
     dict(
         n=11, produto="Tapete", slug="tapete",
-        espec="Tapete 2,00 × 3,00 m, cinza, base antiderrapante, pelo baixo (limpa fácil e combina com a paleta prata).",
+        espec="Tapete 2,00 × 3,00 m Classic Oasis, cinza, pelo baixo (limpa fácil e combina com a paleta prata).",
         unidade="un", qtd=1,
-        marca="Tapete 2,00 × 3,00 m antiderrapante, cinza",
-        preco=263.20, preco_status="confirmar",
-        loja="Mercado Livre",
-        link="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146",
-        prazo="Catálogo com vários vendedores. Escolha uma oferta FULL ou com data até 15/12.",
+        marca="Tapete Classic Oasis 2,00 × 3,00 m, cinza",
+        preco=553.90, preco_status="verificado",
+        loja="MadeiraMadeira",
+        link="https://www.madeiramadeira.com.br/tapete-para-sala-2-00m-x-3-00m-classic-oasis-1031331.html",
+        prazo="Data para o CEP não consultada: veja no carrinho. Se passar de 15/12, use o Plano B (retirada em Brasília).",
         confianca="media",
-        obs="Faixa encontrada: R$ 250 a R$ 350 para 2 × 3 m antiderrapante. Confirme as medidas e as normas do shopping.",
-        planob=dict(txt="Leroy Merlin Brasília Sul: tapete 2 × 3 m com retirada na loja.", preco="consultar",
+        obs="Troca do tapete do Mercado Livre, cujo estoque não dá para confirmar. Este está em estoque (5x de R$ 110,78). Confirme as medidas e as normas do shopping.",
+        planob=dict(txt="Leroy Merlin Brasília Sul: tapete 2 × 3 m com retirada na loja. Ou o tapete cinza 2 × 3 m do Mercado Livre (≈ R$ 263, estoque não confirmado).", preco="consultar",
                     link="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html"),
-        img=None, icon="rug",
+        img="img/tapete.jpg", icon="rug",
     ),
     dict(
         n=12, produto="Aparador", slug="aparador",
-        espec="Aparador Requinte 120 cm, MDF 15 mm, pés de aço tubular, preto/preto. Medidas: 120 × 88 × 32,5 cm.",
+        espec="Aparador/escrivaninha Harvard 9040, tampo MDP 30 mm preto, pés de pinus. Medidas: 92 × 40 × 75 cm (L × P × A).",
         unidade="un", qtd=1,
-        marca="Loja DoceLar — Aparador Requinte 120 cm",
-        preco=353.06, preco_status="confirmar",
-        loja="MadeiraMadeira (vendido por Loja DoceLar)",
-        link="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79",
-        prazo="Móvel é o item com maior risco de atraso. Confira a data com o CEP antes de pagar e, se passar de 15/12, use o Plano B.",
+        marca="Ofertamo — Aparador Harvard 9040 Preto",
+        preco=269.20, preco_status="verificado",
+        loja="KaBuM! (vendido por LIKA MAGAZINE)",
+        link="https://www.kabum.com.br/produto/377148/escrivaninha-aparador-harvard-9040-preto",
+        prazo="Móvel: é o item com maior risco de atraso. Data para o CEP não consultada: veja no carrinho e, se passar de 15/12, use o Plano B.",
         confianca="baixa",
-        obs="Precisa de montagem. O preto com pés de aço combina com os cabides pretos e o tema prata.",
-        planob=dict(txt="Mesmo modelo Requinte 120 cm, off white/preto, no Mercado Livre (frete grátis).", preco="≈ R$ 421,48",
+        obs="Troca do Aparador Requinte, esgotado na MadeiraMadeira. Preço no Pix (ou 10x R$ 26,92). Precisa de montagem simples.",
+        planob=dict(txt="Lojas de móveis de Brasília (SIA): aparador preto até 120 cm com retirada imediata.", preco="consultar",
                     link="https://lista.mercadolivre.com.br/aparador-buffet-120cm"),
-        img=None, icon="sideboard",
+        img="img/aparador.jpg", icon="sideboard",
     ),
     dict(
         n=13, produto="Arranjo de flores", slug="arranjo",
         espec="Orquídea branca de silicone ('toque real') em vaso transparente, cerca de 40 cm. Linha permanente, não precisa de cuidados.",
         unidade="un", qtd=2,
         marca="Arranjo de orquídea branca — Linha Permanente",
-        preco=109.95, preco_status="confirmar",
-        loja="MadeiraMadeira",
+        preco=98.96, preco_status="verificado",
+        loja="MadeiraMadeira (vendido por Formosinha)",
         link="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html",
-        prazo="Confira a data com o CEP. Para garantir o prazo, use o Plano B ou uma floricultura de Brasília.",
+        prazo="Data para o CEP não consultada: veja no carrinho. Se passar de 15/12, compre numa floricultura de Brasília.",
         confianca="media",
         obs="Um para o balcão do caixa e um para o aparador. A orquídea branca combina com a identidade prata.",
         planob=dict(txt="Vila das Flores (ML): 2 orquídeas brancas em vaso aquário prata.", preco="consultar",
                     link="https://www.mercadolivre.com.br/pagina/viladasflorespf"),
-        img=None, icon="flower",
+        img="img/arranjo.jpg", icon="flower",
     ),
 ]
 
@@ -218,3 +218,32 @@ REFERENCIAS = [
 ]
 
 CONF_TXT = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
+
+# Estoque conferido na página da loja em 08/12/2026.
+# "ok" = página mostrava "Comprar"; "nc" = a loja bloqueia leitura automática, conferir no link.
+ESTOQUE = {
+    "impressora-fiscal": "ok", "impressora-etiquetas": "ok", "notebook": "ok", "boletas": "nc",
+    "papel-de-seda": "nc", "papel-de-ajuste": "ok", "alfinetes": "nc", "cabides": "nc",
+    "manequim": "nc", "cadeiras": "ok", "tapete": "ok", "aparador": "ok", "arranjo": "ok",
+}
+ESTOQUE_TXT = {"ok": "Em estoque (conferido 08/12)", "nc": "Não conferível online: confirmar no link"}
+
+AVISO_CEP = ("A previsão de entrega para o CEP 71503-504 não pôde ser consultada automaticamente: "
+             "KaBuM, Mercado Livre, Magalu e MadeiraMadeira só mostram a data com o CEP no carrinho. "
+             "Antes de pagar cada item, digite o CEP e só conclua se a data for até 15/12.")
+
+# Crédito das fotos. None = foto do próprio anúncio.
+WM = "https://commons.wikimedia.org/wiki/File:"
+FOTOS = {
+    "boletas": ("Foto ilustrativa (tag de roupa): Tbatb, Wikimedia Commons, CC BY-SA 4.0",
+                WM + "Tag_of_a_Muji_clothing_product_in_the_UK_03.jpg"),
+    "papel-de-seda": ("Foto ilustrativa (papel de seda): Ser Amantio di Nicolao, Wikimedia Commons, CC BY-SA 4.0",
+                      WM + "Tissue_paper_and_ribbon_for_sale_at_CVS,_Pentagon_City.jpg"),
+    "papel-de-ajuste": ("Foto ilustrativa (bobina kraft): Tangerineduel, Wikimedia Commons, CC BY-SA 4.0",
+                        WM + "Roll_brown_paper.jpg"),
+    "alfinetes": ("Foto ilustrativa (alfinetes): Lisafern, Wikimedia Commons, CC0",
+                  WM + "Pin_cushion_-_Public_Domain.jpg"),
+    "cabides": ("Foto de divulgação do fabricante (Kontuz Home)", None),
+    "manequim": ("Foto ilustrativa (manequins femininos): Elijah van der Giessen, Wikimedia Commons, CC BY 2.0",
+                 WM + "Plastic_women_2_-_Flickr_-_Elijah.jpg"),
+}

@@ -34,8 +34,8 @@ ws = wb.active
 ws.title = "Orçamento"
 cols = ["Produto", "Especificação", "Unidade", "Qtd.", "Marca / modelo", "Preço unit. (R$)", "Subtotal (R$)",
         "Observação", "Empresa / Loja", "Contato / Site",
-        "Prazo de entrega (alvo: até 15/12)", "Chance de chegar até 15/12", "Preço", "Plano B (alternativa / entrega mais garantida)", "Link do Plano B"]
-widths = [24, 46, 11, 7, 30, 14, 15, 44, 28, 18, 44, 13, 14, 44, 16]
+        "Prazo de entrega (alvo: até 15/12)", "Chance de chegar até 15/12", "Estoque em 08/12", "Plano B (alternativa / entrega mais garantida)", "Link do Plano B"]
+widths = [24, 46, 11, 7, 30, 14, 15, 44, 28, 18, 44, 13, 18, 44, 16]
 for i, w in enumerate(widths, 1):
     ws.column_dimensions[get_column_letter(i)].width = w
 
@@ -49,10 +49,10 @@ ws["A1"].fill = PatternFill("solid", fgColor=AZUL_CLARO)
 ws.row_dimensions[1].height = 26
 ws.merge_cells(f"A2:{last}2")
 ws["A2"] = (f"Pesquisa: {D.DATA_PESQUISA} · Prioridade máxima: entrega até {D.PRAZO_ALVO} · Entrega: {D.ENDERECO} · CEP {D.CEP} · "
-            "Células amarelas (Qtd. e Preço) são editáveis: subtotais e total recalculam sozinhos.")
+            "Células amarelas (Qtd. e Preço) são editáveis: subtotais e total recalculam sozinhos. " + D.AVISO_CEP)
 ws["A2"].font = Font(italic=True, size=9, color=PRATA_ESC)
 ws["A2"].alignment = Alignment(horizontal="center", wrap_text=True)
-ws.row_dimensions[2].height = 28
+ws.row_dimensions[2].height = 44
 
 HR = 3
 for c, h in enumerate(cols, 1):
@@ -69,7 +69,7 @@ for k, it in enumerate(D.ITENS):
     vals = [it["produto"], it["espec"], it["unidade"], it["qtd"], it["marca"], it["preco"], None,
             it["obs"], it["loja"], "Abrir anúncio ↗",
             it["prazo"], D.CONF_TXT[it["confianca"]],
-            "Verificado na loja" if it["preco_status"] == "verificado" else "Confirmar no link",
+            D.ESTOQUE_TXT[D.ESTOQUE[it["slug"]]],
             f'{it["planob"]["txt"]} — {it["planob"]["preco"]}', "Abrir Plano B ↗"]
     for c, v in enumerate(vals, 1):
         cell = ws.cell(row=r, column=c, value=v)
@@ -95,7 +95,7 @@ for k, it in enumerate(D.ITENS):
     cf.alignment = Alignment(horizontal="center", vertical="top")
     cf.font = Font(size=10, bold=True)
     st = ws.cell(row=r, column=13)
-    st.fill = PatternFill("solid", fgColor=VERDE if it["preco_status"] == "verificado" else LARANJA)
+    st.fill = PatternFill("solid", fgColor=VERDE if D.ESTOQUE[it["slug"]] == "ok" else LARANJA)
     st.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
     ws.row_dimensions[r].height = 92
 lastrow = first + len(D.ITENS) - 1
@@ -218,14 +218,14 @@ cr["A1"] = "Como garantir tudo até 15/12"
 cr["A1"].font = Font(bold=True, size=16, color="404040")
 steps = [
     ("Ter 08/12 (hoje)", "Pedidos online de maior prazo",
-     "Notebook, impressora de etiquetas e cadeiras (KaBuM), manequins, aparador e arranjos. Em cada um, informe o CEP 71503-504 no carrinho e só pague se a data for até 15/12. Se não for, use o Plano B.",
-     "Itens 2, 3, 9, 10, 12, 13"),
+     "Impressora fiscal, impressora de etiquetas, notebook, cadeiras e aparador (KaBuM), tapete e arranjos (MadeiraMadeira), manequins. Em cada um, informe o CEP 71503-504 no carrinho e só pague se a data for até 15/12. Se não for, use o Plano B.",
+     "Itens 1, 2, 3, 9, 10, 11, 12, 13"),
     ("Ter 08/12 (hoje)", "Pedidos FULL no Mercado Livre",
-     "Cabides Kontuz (FULL), papel de seda, alfinetes, tags e tapete. Na busca, use o filtro 'FULL' ou 'Chegam amanhã'.",
-     "Itens 4, 5, 7, 8, 11"),
+     "Cabides Kontuz (FULL), papel de seda, alfinetes e tags. Na busca, use o filtro 'FULL' ou 'Chegam amanhã'.",
+     "Itens 4, 5, 7, 8"),
     ("Qua 09/12", "Kalunga em Brasília",
-     "Ligue e reserve a Epson TM-T20X-II. Compre na loja (ou pelo site, com retirada) o papel kraft. Aproveite para comprar o papel de seda Ridet se o do ML atrasar.",
-     "Itens 1 e 6"),
+     "Compre na loja (ou pelo site, com retirada) o papel kraft. Aproveite para comprar o papel de seda Ridet se o do ML atrasar.",
+     "Itens 5 e 6"),
     ("Qui 10/12", "Revisão dos rastreios",
      "Confira o rastreio de tudo. Se algum pedido mostrar previsão depois de 15/12, cancele e acione o Plano B local (Casa dos Manequins, Leroy Merlin, floricultura, loja de móveis).",
      "Todos"),
@@ -281,9 +281,9 @@ pr.column_dimensions["A"].width = 130
 txt = [
     ("PREMISSAS", True),
     (f"• Pesquisa feita em {D.DATA_PESQUISA}. O varejo muda de preço todo dia: confira no link antes de pagar.", False),
-    ("• 'Verificado na loja': preço lido na própria página da loja (KaBuM ou Kalunga) em 08/12.", False),
-    ("• 'Confirmar no link': Mercado Livre, Magalu, Amazon e MadeiraMadeira bloqueiam leitura automática. O preço veio de buscas recentes (anúncio ou faixa) e precisa ser conferido.", False),
-    ("• Prazo de entrega: nenhuma loja mostra a data exata sem o CEP no carrinho. A coluna 'Chance de chegar até 15/12' estima pelo tipo de envio (loja física, FULL, vendedor ou móvel).", False),
+    ("• 'Em estoque (conferido 08/12)': a página da loja (KaBuM, Kalunga ou MadeiraMadeira) mostrava o botão de compra e o preço em 08/12. Itens que estavam esgotados (Epson na Kalunga, Aparador Requinte, tapete do ML) foram trocados.", False),
+    ("• 'Não conferível online': Mercado Livre, Magalu e Amazon bloqueiam leitura automática. Preço de buscas recentes; confira estoque e preço no link.", False),
+    ("• " + D.AVISO_CEP + " A coluna 'Chance de chegar até 15/12' estima pelo tipo de envio (loja física, FULL, vendedor ou móvel).", False),
     ("• 'Boletas' = tag de papel para preço/tamanho. 'Papel de ajuste' = papel kraft para marcar ajustes. Se for outra coisa, me avise que troco.", False),
     ("• Impressora fiscal: com a NFC-e, qualquer térmica não fiscal de 80 mm imprime o cupom. Antes de comprar, confirme a compatibilidade com o sistema de PDV/NFC-e que a loja vai usar.", False),
     ("• Cabides: mesmo modelo Kontuz Home do link da Magalu. A compra principal é no Mercado Livre (loja oficial, FULL) pelo prazo; a Magalu fica como Plano B se a data servir.", False),

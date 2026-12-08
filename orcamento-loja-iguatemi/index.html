@@ -61,7 +61,7 @@ tfoot td { background:var(--accent); color:#fff; font-weight:700; font-size:16px
 .media { overflow:hidden; } .media img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; padding:12px; }
 .illus { color:#5d636d; filter:drop-shadow(0 2px 0 rgba(255,255,255,.8)); }
 .idx { position:absolute; left:12px; top:10px; font-weight:700; font-size:13px; color:var(--ink2); background:rgba(255,255,255,.85); padding:2px 8px; border-radius:8px; }
-.credit { position:absolute; right:10px; bottom:8px; font-size:11px; color:var(--muted); background:rgba(255,255,255,.8); padding:1px 6px; border-radius:6px; }
+.credit { position:absolute; right:10px; bottom:8px; max-width:calc(100% - 20px); font-size:10.5px; line-height:1.3; text-align:right; color:var(--muted); background:rgba(255,255,255,.88); padding:2px 6px; border-radius:6px; text-decoration:none; } a.credit:hover { text-decoration:underline; }
 .body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; flex:1; }
 .kicker { margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 .card h3 { margin:0; font-size:18px; line-height:1.25; }
@@ -116,9 +116,9 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
     <h1>13 itens para abrir a loja,<br>com entrega até 15/12</h1>
     <p class="lede">Uma escolha de melhor custo-benefício por item, com link direto de compra, chance de chegar até 15/12 e um Plano B quando o prazo não for garantido. Pesquisa de 08/12/2026.</p>
     <div class="kpis">
-      <div class="kpi"><div class="l">Investimento total</div><div class="v">R$ 9.594,30</div><div class="s">13 itens, quantidades de abertura</div></div>
+      <div class="kpi"><div class="l">Investimento total</div><div class="v">R$ 9.621,61</div><div class="s">13 itens, quantidades de abertura</div></div>
       <div class="kpi"><div class="l">Prazo-alvo</div><div class="v">15/12</div><div class="s">pedir tudo até 09/12</div></div>
-      <div class="kpi"><div class="l">Chance alta de chegar</div><div class="v">3 de 13</div><div class="s">loja em Brasília ou FULL; os demais têm Plano B</div></div>
+      <div class="kpi"><div class="l">Chance alta de chegar</div><div class="v">2 de 13</div><div class="s">loja em Brasília ou FULL; os demais têm Plano B</div></div>
       <div class="kpi"><div class="l">Maior gasto</div><div class="v">Notebook</div><div class="s">R$ 3.399,15</div></div>
     </div>
   </div>
@@ -133,20 +133,20 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
   <section id="resumo">
     <h2>Resumo do orçamento</h2>
     <p class="sub">Mesma estrutura da planilha original. Clique no nome do item para ver os detalhes, ou em "Comprar" para abrir o anúncio.</p>
-    <div class="alert"><strong>Antes de pagar cada pedido:</strong> coloque o CEP <strong>71503-504</strong> no carrinho e confira a data prevista. Só feche se a data for até 15/12. Se não for, use o Plano B do item. 5 preços foram lidos na própria página da loja (KaBuM e Kalunga). Os demais são de buscas recentes e estão marcados para confirmar.</div>
+    <div class="alert"><strong>Antes de pagar cada pedido:</strong> coloque o CEP <strong>71503-504</strong> no carrinho e confira a data prevista. Só feche se a data for até 15/12. Se não for, use o Plano B do item. A previsão por CEP não pôde ser consultada automaticamente: as lojas só mostram a data no carrinho. 8 de 13 itens tiveram estoque e preço conferidos na página da loja em 08/12 (os esgotados foram trocados). Os outros 5 são do Mercado Livre, que bloqueia leitura automática: confira no link.</div>
     <div class="tablewrap">
       <table>
         <thead><tr><th>#</th><th>Produto</th><th>Onde comprar</th><th class="c">Qtd.</th><th class="r">Preço unit.</th><th class="r">Subtotal</th><th class="c">Até 15/12</th><th class="c">Link</th></tr></thead>
         <tbody>
       <tr>
         <td class="num">1</td>
-        <td><a href="#impressora-fiscal" class="rowlink">Impressora fiscal (térmica p/ NFC-e)</a><div class="muted">Epson TM-T20X-II (C31CL45011)</div></td>
-        <td>Kalunga (lojas físicas em Brasília)</td>
+        <td><a href="#impressora-fiscal" class="rowlink">Impressora fiscal (térmica p/ NFC-e)</a><div class="muted">Elgin i9 Full (USB + Ethernet)</div></td>
+        <td>KaBuM! (vendido por BringIT)</td>
         <td class="c">1 <span class="muted">un</span></td>
-        <td class="r">R$ 806,55</td>
-        <td class="r strong">R$ 806,55</td>
-        <td class="c"><span class="badge c-alta">Alta</span></td>
-        <td class="c"><a class="ext" href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">Comprar ↗</a></td>
+        <td class="r">R$ 649,00</td>
+        <td class="r strong">R$ 649,00</td>
+        <td class="c"><span class="badge c-media">Média</span></td>
+        <td class="c"><a class="ext" href="https://www.kabum.com.br/produto/998141/impressora-de-cupons-elgin-i9-full-usb-ethernet" target="_blank" rel="noopener">Comprar ↗</a></td>
       </tr>
       <tr>
         <td class="num">2</td>
@@ -240,81 +240,81 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </tr>
       <tr>
         <td class="num">11</td>
-        <td><a href="#tapete" class="rowlink">Tapete</a><div class="muted">Tapete 2,00 × 3,00 m antiderrapante, cinza</div></td>
-        <td>Mercado Livre</td>
+        <td><a href="#tapete" class="rowlink">Tapete</a><div class="muted">Tapete Classic Oasis 2,00 × 3,00 m, cinza</div></td>
+        <td>MadeiraMadeira</td>
         <td class="c">1 <span class="muted">un</span></td>
-        <td class="r">R$ 263,20</td>
-        <td class="r strong">R$ 263,20</td>
+        <td class="r">R$ 553,90</td>
+        <td class="r strong">R$ 553,90</td>
         <td class="c"><span class="badge c-media">Média</span></td>
-        <td class="c"><a class="ext" href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">Comprar ↗</a></td>
+        <td class="c"><a class="ext" href="https://www.madeiramadeira.com.br/tapete-para-sala-2-00m-x-3-00m-classic-oasis-1031331.html" target="_blank" rel="noopener">Comprar ↗</a></td>
       </tr>
       <tr>
         <td class="num">12</td>
-        <td><a href="#aparador" class="rowlink">Aparador</a><div class="muted">Loja DoceLar — Aparador Requinte 120 cm</div></td>
-        <td>MadeiraMadeira (vendido por Loja DoceLar)</td>
+        <td><a href="#aparador" class="rowlink">Aparador</a><div class="muted">Ofertamo — Aparador Harvard 9040 Preto</div></td>
+        <td>KaBuM! (vendido por LIKA MAGAZINE)</td>
         <td class="c">1 <span class="muted">un</span></td>
-        <td class="r">R$ 353,06</td>
-        <td class="r strong">R$ 353,06</td>
+        <td class="r">R$ 269,20</td>
+        <td class="r strong">R$ 269,20</td>
         <td class="c"><span class="badge c-baixa">Baixa</span></td>
-        <td class="c"><a class="ext" href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">Comprar ↗</a></td>
+        <td class="c"><a class="ext" href="https://www.kabum.com.br/produto/377148/escrivaninha-aparador-harvard-9040-preto" target="_blank" rel="noopener">Comprar ↗</a></td>
       </tr>
       <tr>
         <td class="num">13</td>
         <td><a href="#arranjo" class="rowlink">Arranjo de flores</a><div class="muted">Arranjo de orquídea branca — Linha Permanente</div></td>
-        <td>MadeiraMadeira</td>
+        <td>MadeiraMadeira (vendido por Formosinha)</td>
         <td class="c">2 <span class="muted">un</span></td>
-        <td class="r">R$ 109,95</td>
-        <td class="r strong">R$ 219,90</td>
+        <td class="r">R$ 98,96</td>
+        <td class="r strong">R$ 197,92</td>
         <td class="c"><span class="badge c-media">Média</span></td>
         <td class="c"><a class="ext" href="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html" target="_blank" rel="noopener">Comprar ↗</a></td>
       </tr></tbody>
-        <tfoot><tr><td colspan="5" class="r">TOTAL</td><td class="r">R$ 9.594,30</td><td colspan="2"></td></tr></tfoot>
+        <tfoot><tr><td colspan="5" class="r">TOTAL</td><td class="r">R$ 9.621,61</td><td colspan="2"></td></tr></tfoot>
       </table>
     </div>
   </section>
 
   <section id="itens">
     <h2>Itens escolhidos</h2>
-    <p class="sub">Foto real quando a loja permite. Nos outros itens há uma ilustração, e as fotos estão no anúncio.</p>
+    <p class="sub">Foto do anúncio quando a loja permite. Nos demais, foto ilustrativa de banco de imagens livre (Wikimedia Commons), com autor e licença indicados na foto.</p>
     <div class="grid">
     <article class="card" id="impressora-fiscal">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 22V10h28v12"/><rect x="8" y="22" width="48" height="22" rx="4"/><path d="M18 36h28v18H18z"/><path d="M24 42h16M24 48h12"/><circle cx="48" cy="29" r="1.6" fill="currentColor"/></svg></div><span class="idx">01</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/impressora-fiscal.jpg" alt="Elgin i9 Full (USB + Ethernet)" loading="lazy"><span class="idx">01</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Impressora fiscal (térmica p/ NFC-e)</p>
-        <h3>Epson TM-T20X-II (C31CL45011)</h3>
-        <p class="spec">Térmica 80 mm, USB + Serial, guilhotina automática, bivolt. Imprime o cupom (DANFE) da NFC-e pelo sistema da loja.</p>
+        <h3>Elgin i9 Full (USB + Ethernet)</h3>
+        <p class="spec">Térmica 80 mm, USB + Ethernet (rede), guilhotina automática, 250 mm/s. Imprime o cupom (DANFE) da NFC-e pelo sistema da loja.</p>
         <div class="price">
-          <div><span class="big">R$ 806,55</span><span class="muted"> · 1 × R$ 806,55 (un)</span></div>
-          <span class="pill ok">preço verificado na loja</span>
+          <div><span class="big">R$ 649,00</span><span class="muted"> · 1 × R$ 649,00 (un)</span></div>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
-        <div class="deliv c-alta">
-          <strong>Chance de chegar até 15/12: Alta</strong>
-          <span>Retirada em loja Kalunga de Brasília ou frete grátis para Brasília. Site indica &#x27;Disponível em algumas lojas&#x27;: ligar e reservar.</span>
+        <div class="deliv c-media">
+          <strong>Chance de chegar até 15/12: Média</strong>
+          <span>Envio pelo vendedor parceiro (BringIT). Data para o CEP não consultada: veja no carrinho antes de pagar.</span>
         </div>
-        <p class="obs">Desde a NFC-e, a impressora não precisa ser &#x27;fiscal&#x27;: uma térmica 80 mm basta. A Epson é referência de durabilidade e funciona com os principais sistemas de PDV/NFC-e.</p>
+        <p class="obs">Troca da Epson TM-T20X-II, que esgotou na Kalunga. Desde a NFC-e, a impressora não precisa ser &#x27;fiscal&#x27;: uma térmica 80 mm basta. A i9 é a mais usada no varejo e funciona com os principais sistemas de PDV.</p>
         <div class="actions">
-          <a class="btn primary" href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">Comprar em Kalunga ↗</a>
+          <a class="btn primary" href="https://www.kabum.com.br/produto/998141/impressora-de-cupons-elgin-i9-full-usb-ethernet" target="_blank" rel="noopener">Comprar em KaBuM! ↗</a>
         </div>
         <details class="planb">
-          <summary>Plano B <span class="muted">· ≈ R$ 699–703</span></summary>
-          <p>Elgin i9 (USB + rede), catálogo Mercado Livre. Escolha uma oferta FULL.</p>
-          <a href="https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715" target="_blank" rel="noopener">Abrir Plano B ↗</a>
+          <summary>Plano B <span class="muted">· R$ 736,47</span></summary>
+          <p>Elgin i9 Full 2 (USB + Ethernet), também em estoque no KaBuM (vendedor GIGANTEC).</p>
+          <a href="https://www.kabum.com.br/produto/1074765" target="_blank" rel="noopener">Abrir Plano B ↗</a>
         </details>
       </div>
     </article>
     <article class="card" id="impressora-etiquetas">
-      <div class="media"><img src="img/etiquetas.jpg" alt="Elgin L42 Pro Full" loading="lazy"><span class="idx">02</span><span class="credit">foto: página da loja</span></div>
+      <div class="media"><img src="img/etiquetas.jpg" alt="Elgin L42 Pro Full" loading="lazy"><span class="idx">02</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Impressora de etiquetas</p>
         <h3>Elgin L42 Pro Full</h3>
         <p class="spec">Térmica direta + transferência térmica (ribbon), 203 dpi, etiqueta até 108 mm, USB/Ethernet/Serial, ZPL/EPL/PPLA/PPLB. Imprime etiqueta de preço, código de barras e tag de roupa.</p>
         <div class="price">
           <div><span class="big">R$ 1.399,00</span><span class="muted"> · 1 × R$ 1.399,00 (un)</span></div>
-          <span class="pill ok">preço verificado na loja</span>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
-          <span>Transportadora: costuma levar de 3 a 6 dias úteis para o DF. Antes de pagar, coloque o CEP 71503-504 e confira a data.</span>
+          <span>Envio pelo vendedor parceiro. Data para o CEP não consultada: veja no carrinho antes de pagar.</span>
         </div>
         <p class="obs">Preço no Pix. Padrão de mercado no varejo de moda, com garantia de 18 meses do fabricante. Rolo de etiquetas e ribbon são comprados à parte.</p>
         <div class="actions">
@@ -328,18 +328,18 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="notebook">
-      <div class="media"><img src="img/notebook.jpg" alt="ASUS Vivobook Go 15 E1504FA-NJ836W" loading="lazy"><span class="idx">03</span><span class="credit">foto: página da loja</span></div>
+      <div class="media"><img src="img/notebook.jpg" alt="ASUS Vivobook Go 15 E1504FA-NJ836W" loading="lazy"><span class="idx">03</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Notebook</p>
         <h3>ASUS Vivobook Go 15 E1504FA-NJ836W</h3>
         <p class="spec">ASUS Vivobook Go 15: AMD Ryzen 5 7520U, 8 GB RAM, SSD 512 GB, tela 15,6&quot; Full HD, Windows 11 Home. Uso geral da loja (não é PDV).</p>
         <div class="price">
           <div><span class="big">R$ 3.399,15</span><span class="muted"> · 1 × R$ 3.399,15 (un)</span></div>
-          <span class="pill ok">preço verificado na loja</span>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
-          <span>Envio pela loja oficial ASUS: costuma levar de 3 a 6 dias úteis. Peça até 09/12 e confira a data com o CEP.</span>
+          <span>Envio pela loja oficial ASUS. Data para o CEP não consultada: veja no carrinho antes de pagar.</span>
         </div>
         <p class="obs">Escolha de custo-benefício: Windows original, SSD de 512 GB, nota 4,8 e vendido pela loja oficial ASUS. Atende sistema de vendas, NFC-e, planilhas, e-mail e redes sociais da loja.</p>
         <div class="actions">
@@ -353,14 +353,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="boletas">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12h20l20 20-20 20-20-20z" transform="rotate(0)"/><circle cx="22" cy="22" r="3.5"/><path d="M22 22c-8-6-12 2-16-4"/><path d="M30 34h10M30 40h6"/></svg></div><span class="idx">04</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/boletas.jpg" alt="Tag branca c/ furo (p/ aplicador de tag)" loading="lazy"><span class="idx">04</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Tag_of_a_Muji_clothing_product_in_the_UK_03.jpg" target="_blank" rel="noopener">Foto ilustrativa (tag de roupa): Tbatb, Wikimedia Commons, CC BY-SA 4.0</a></div>
       <div class="body">
         <p class="kicker">Boletas (tags de preço)</p>
         <h3>Tag branca c/ furo (p/ aplicador de tag)</h3>
         <p class="spec">Tag de papel cartão 150 g, branca, 30 × 38 mm, com furo. Para preço e tamanho (à mão, carimbo ou etiqueta adesiva da impressora).</p>
         <div class="price">
           <div><span class="big">R$ 30,00</span><span class="muted"> · 2 × R$ 15,00 (pct 1.000)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <span class="pill warn">estoque não conferível · ver link</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
@@ -378,14 +378,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="papel-de-seda">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 46l10-30h26l-6 30z"/><path d="M22 16c4 6 10 8 26 0"/><path d="M18 30h24M15 38h24"/></svg></div><span class="idx">05</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/papel-de-seda.jpg" alt="EcoBox — Papel de Seda 50×70 Branco" loading="lazy"><span class="idx">05</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Tissue_paper_and_ribbon_for_sale_at_CVS,_Pentagon_City.jpg" target="_blank" rel="noopener">Foto ilustrativa (papel de seda): Ser Amantio di Nicolao, Wikimedia Commons, CC BY-SA 4.0</a></div>
       <div class="body">
         <p class="kicker">Papel de seda para embalar</p>
         <h3>EcoBox — Papel de Seda 50×70 Branco</h3>
         <p class="spec">Papel de seda branco, folha 50 × 70 cm, pacote com 100 folhas. Para embalar as peças.</p>
         <div class="price">
           <div><span class="big">R$ 119,50</span><span class="muted"> · 5 × R$ 23,90 (pct 100 fl)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <span class="pill warn">estoque não conferível · ver link</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
@@ -403,14 +403,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="papel-de-ajuste">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="18" cy="32" rx="8" ry="16"/><path d="M18 16h30c4 0 8 7 8 16s-4 16-8 16H18"/><ellipse cx="18" cy="32" rx="3" ry="6"/><path d="M40 48v8"/></svg></div><span class="idx">06</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/papel-de-ajuste.jpg" alt="On Paper — Kraft 80 g, bobina 80 cm × 25 m (933-4)" loading="lazy"><span class="idx">06</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Roll_brown_paper.jpg" target="_blank" rel="noopener">Foto ilustrativa (bobina kraft): Tangerineduel, Wikimedia Commons, CC BY-SA 4.0</a></div>
       <div class="body">
         <p class="kicker">Papel de ajuste</p>
         <h3>On Paper — Kraft 80 g, bobina 80 cm × 25 m (933-4)</h3>
         <p class="spec">Papel kraft 80 g liso, bobina 80 cm × 25 m. Para marcar ajustes (barra, cintura, comprimento) e guardar moldes.</p>
         <div class="price">
           <div><span class="big">R$ 73,80</span><span class="muted"> · 2 × R$ 36,90 (bobina)</span></div>
-          <span class="pill ok">preço verificado na loja</span>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-alta">
           <strong>Chance de chegar até 15/12: Alta</strong>
@@ -428,14 +428,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="alfinetes">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="18" r="6"/><path d="M24 22l26 26"/><circle cx="40" cy="14" r="5"/><path d="M37 18l-14 34"/></svg></div><span class="idx">07</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/alfinetes.jpg" alt="Alfinete cabeça de vidro (kit 5 cx × 100)" loading="lazy"><span class="idx">07</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Pin_cushion_-_Public_Domain.jpg" target="_blank" rel="noopener">Foto ilustrativa (alfinetes): Lisafern, Wikimedia Commons, CC0</a></div>
       <div class="body">
         <p class="kicker">Alfinetes</p>
         <h3>Alfinete cabeça de vidro (kit 5 cx × 100)</h3>
         <p class="spec">Alfinete de costura com cabeça de vidro, aço niquelado, 500 unidades (5 caixas de 100). Para ajustes no provador.</p>
         <div class="price">
           <div><span class="big">R$ 52,00</span><span class="muted"> · 1 × R$ 52,00 (kit 500 un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <span class="pill warn">estoque não conferível · ver link</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
@@ -453,14 +453,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="cabides">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 22c0-6 8-6 8-11s-4-6-8-6-7 2-7 5"/><path d="M32 22L6 42c-2 2 0 5 3 5h46c3 0 5-3 3-5z"/></svg></div><span class="idx">08</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/cabides.jpg" alt="Kontuz Home — Kit 50 Cabides Veludo Slim Preto" loading="lazy"><span class="idx">08</span><span class="credit">Foto de divulgação do fabricante (Kontuz Home)</span></div>
       <div class="body">
         <p class="kicker">Cabides de veludo</p>
         <h3>Kontuz Home — Kit 50 Cabides Veludo Slim Preto</h3>
         <p class="spec">Kontuz Home: kit 50 cabides de veludo preto, slim antideslizante, gancho giratório 360°, 45 × 24 cm. Mesmo modelo do link da Magalu.</p>
         <div class="price">
           <div><span class="big">R$ 449,40</span><span class="muted"> · 6 × R$ 74,90 (kit 50 un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <span class="pill warn">estoque não conferível · ver link</span>
         </div>
         <div class="deliv c-alta">
           <strong>Chance de chegar até 15/12: Alta</strong>
@@ -478,14 +478,14 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="manequim">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="10" r="5"/><path d="M24 18h16l2 10-4 6 2 14H24l2-14-4-6z"/><path d="M32 48v8M22 58h20"/></svg></div><span class="idx">09</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/manequim.jpg" alt="AKTUDO — Manequim Feminino Pose Branco 3 Braços c/ Base" loading="lazy"><span class="idx">09</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Plastic_women_2_-_Flickr_-_Elijah.jpg" target="_blank" rel="noopener">Foto ilustrativa (manequins femininos): Elijah van der Giessen, Wikimedia Commons, CC BY 2.0</a></div>
       <div class="body">
         <p class="kicker">Manequim feminino</p>
         <h3>AKTUDO — Manequim Feminino Pose Branco 3 Braços c/ Base</h3>
         <p class="spec">Manequim feminino adulto, corpo inteiro, plástico branco, pose, 3 braços intercambiáveis, com base. Veste 38/40.</p>
         <div class="price">
           <div><span class="big">R$ 986,70</span><span class="muted"> · 3 × R$ 328,90 (un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <span class="pill warn">estoque não conferível · ver link</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
@@ -503,18 +503,18 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="cadeiras">
-      <div class="media"><img src="img/cadeira.jpg" alt="Plaxmetal Beezi — fixa, preta" loading="lazy"><span class="idx">10</span><span class="credit">foto: página da loja</span></div>
+      <div class="media"><img src="img/cadeira.jpg" alt="Plaxmetal Beezi — fixa, preta" loading="lazy"><span class="idx">10</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Cadeiras</p>
         <h3>Plaxmetal Beezi — fixa, preta</h3>
         <p class="spec">Cadeira fixa de aproximação/interlocutor, 4 pés em aço preto, encosto ventilado, assento em poliéster, aguenta 110 kg, garantia de até 5 anos.</p>
         <div class="price">
           <div><span class="big">R$ 1.442,04</span><span class="muted"> · 4 × R$ 360,51 (un)</span></div>
-          <span class="pill ok">preço verificado na loja</span>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
-          <span>Envio pelo vendedor: costuma levar de 3 a 6 dias úteis. Confira no carrinho se há 4 unidades e a data para o CEP.</span>
+          <span>Envio pelo vendedor parceiro. Data para o CEP não consultada: confira no carrinho a data e se há 4 unidades.</span>
         </div>
         <p class="obs">Preço no Pix. A Plaxmetal é fabricante nacional de móveis de escritório. Cadeira fixa para atendimento e espera do provador.</p>
         <div class="actions">
@@ -528,68 +528,68 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       </div>
     </article>
     <article class="card" id="tapete">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="16" width="48" height="32" rx="2"/><rect x="14" y="22" width="36" height="20"/><path d="M8 20H4M8 28H4M8 36H4M8 44H4M56 20h4M56 28h4M56 36h4M56 44h4"/></svg></div><span class="idx">11</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/tapete.jpg" alt="Tapete Classic Oasis 2,00 × 3,00 m, cinza" loading="lazy"><span class="idx">11</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Tapete</p>
-        <h3>Tapete 2,00 × 3,00 m antiderrapante, cinza</h3>
-        <p class="spec">Tapete 2,00 × 3,00 m, cinza, base antiderrapante, pelo baixo (limpa fácil e combina com a paleta prata).</p>
+        <h3>Tapete Classic Oasis 2,00 × 3,00 m, cinza</h3>
+        <p class="spec">Tapete 2,00 × 3,00 m Classic Oasis, cinza, pelo baixo (limpa fácil e combina com a paleta prata).</p>
         <div class="price">
-          <div><span class="big">R$ 263,20</span><span class="muted"> · 1 × R$ 263,20 (un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <div><span class="big">R$ 553,90</span><span class="muted"> · 1 × R$ 553,90 (un)</span></div>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
-          <span>Catálogo com vários vendedores. Escolha uma oferta FULL ou com data até 15/12.</span>
+          <span>Data para o CEP não consultada: veja no carrinho. Se passar de 15/12, use o Plano B (retirada em Brasília).</span>
         </div>
-        <p class="obs">Faixa encontrada: R$ 250 a R$ 350 para 2 × 3 m antiderrapante. Confirme as medidas e as normas do shopping.</p>
+        <p class="obs">Troca do tapete do Mercado Livre, cujo estoque não dá para confirmar. Este está em estoque (5x de R$ 110,78). Confirme as medidas e as normas do shopping.</p>
         <div class="actions">
-          <a class="btn primary" href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">Comprar em Mercado Livre ↗</a>
+          <a class="btn primary" href="https://www.madeiramadeira.com.br/tapete-para-sala-2-00m-x-3-00m-classic-oasis-1031331.html" target="_blank" rel="noopener">Comprar em MadeiraMadeira ↗</a>
         </div>
         <details class="planb">
           <summary>Plano B <span class="muted">· consultar</span></summary>
-          <p>Leroy Merlin Brasília Sul: tapete 2 × 3 m com retirada na loja.</p>
+          <p>Leroy Merlin Brasília Sul: tapete 2 × 3 m com retirada na loja. Ou o tapete cinza 2 × 3 m do Mercado Livre (≈ R$ 263, estoque não confirmado).</p>
           <a href="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html" target="_blank" rel="noopener">Abrir Plano B ↗</a>
         </details>
       </div>
     </article>
     <article class="card" id="aparador">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="18" width="52" height="24" rx="2"/><path d="M32 18v24M26 30h-2M40 30h-2"/><path d="M12 42l-2 14M52 42l2 14"/></svg></div><span class="idx">12</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/aparador.jpg" alt="Ofertamo — Aparador Harvard 9040 Preto" loading="lazy"><span class="idx">12</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Aparador</p>
-        <h3>Loja DoceLar — Aparador Requinte 120 cm</h3>
-        <p class="spec">Aparador Requinte 120 cm, MDF 15 mm, pés de aço tubular, preto/preto. Medidas: 120 × 88 × 32,5 cm.</p>
+        <h3>Ofertamo — Aparador Harvard 9040 Preto</h3>
+        <p class="spec">Aparador/escrivaninha Harvard 9040, tampo MDP 30 mm preto, pés de pinus. Medidas: 92 × 40 × 75 cm (L × P × A).</p>
         <div class="price">
-          <div><span class="big">R$ 353,06</span><span class="muted"> · 1 × R$ 353,06 (un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <div><span class="big">R$ 269,20</span><span class="muted"> · 1 × R$ 269,20 (un)</span></div>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-baixa">
           <strong>Chance de chegar até 15/12: Baixa</strong>
-          <span>Móvel é o item com maior risco de atraso. Confira a data com o CEP antes de pagar e, se passar de 15/12, use o Plano B.</span>
+          <span>Móvel: é o item com maior risco de atraso. Data para o CEP não consultada: veja no carrinho e, se passar de 15/12, use o Plano B.</span>
         </div>
-        <p class="obs">Precisa de montagem. O preto com pés de aço combina com os cabides pretos e o tema prata.</p>
+        <p class="obs">Troca do Aparador Requinte, esgotado na MadeiraMadeira. Preço no Pix (ou 10x R$ 26,92). Precisa de montagem simples.</p>
         <div class="actions">
-          <a class="btn primary" href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">Comprar em MadeiraMadeira ↗</a>
+          <a class="btn primary" href="https://www.kabum.com.br/produto/377148/escrivaninha-aparador-harvard-9040-preto" target="_blank" rel="noopener">Comprar em KaBuM! ↗</a>
         </div>
         <details class="planb">
-          <summary>Plano B <span class="muted">· ≈ R$ 421,48</span></summary>
-          <p>Mesmo modelo Requinte 120 cm, off white/preto, no Mercado Livre (frete grátis).</p>
+          <summary>Plano B <span class="muted">· consultar</span></summary>
+          <p>Lojas de móveis de Brasília (SIA): aparador preto até 120 cm com retirada imediata.</p>
           <a href="https://lista.mercadolivre.com.br/aparador-buffet-120cm" target="_blank" rel="noopener">Abrir Plano B ↗</a>
         </details>
       </div>
     </article>
     <article class="card" id="arranjo">
-      <div class="media"><div class="illus"><svg viewBox="0 0 64 64" width="92" height="92" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 56V30"/><path d="M22 56h20l-3-12H25z"/><circle cx="32" cy="16" r="5"/><circle cx="23" cy="22" r="5"/><circle cx="41" cy="22" r="5"/><path d="M32 40c-6-2-10-8-10-14M32 36c6-2 9-6 10-12"/></svg></div><span class="idx">13</span><span class="credit">ilustração · fotos no anúncio</span></div>
+      <div class="media"><img src="img/arranjo.jpg" alt="Arranjo de orquídea branca — Linha Permanente" loading="lazy"><span class="idx">13</span><span class="credit">foto do anúncio</span></div>
       <div class="body">
         <p class="kicker">Arranjo de flores</p>
         <h3>Arranjo de orquídea branca — Linha Permanente</h3>
         <p class="spec">Orquídea branca de silicone (&#x27;toque real&#x27;) em vaso transparente, cerca de 40 cm. Linha permanente, não precisa de cuidados.</p>
         <div class="price">
-          <div><span class="big">R$ 219,90</span><span class="muted"> · 2 × R$ 109,95 (un)</span></div>
-          <span class="pill warn">confirmar preço no link</span>
+          <div><span class="big">R$ 197,92</span><span class="muted"> · 2 × R$ 98,96 (un)</span></div>
+          <span class="pill ok">em estoque · conferido 08/12</span>
         </div>
         <div class="deliv c-media">
           <strong>Chance de chegar até 15/12: Média</strong>
-          <span>Confira a data com o CEP. Para garantir o prazo, use o Plano B ou uma floricultura de Brasília.</span>
+          <span>Data para o CEP não consultada: veja no carrinho. Se passar de 15/12, compre numa floricultura de Brasília.</span>
         </div>
         <p class="obs">Um para o balcão do caixa e um para o aparador. A orquídea branca combina com a identidade prata.</p>
         <div class="actions">
@@ -606,26 +606,26 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
 
   <section id="custos">
     <h2>Para onde vai o dinheiro</h2>
-    <p class="sub">Subtotal de cada item sobre o total de R$ 9.594,30.</p>
+    <p class="sub">Subtotal de cada item sobre o total de R$ 9.621,61.</p>
     <div class="bars"><div class="bar"><span class="bl">Notebook</span>
-      <span class="bt"><span class="bf" style="width:35.4%"></span></span>
+      <span class="bt"><span class="bf" style="width:35.3%"></span></span>
       <span class="bv">R$ 3.399,15 <span class="muted">(35%)</span></span></div><div class="bar"><span class="bl">Cadeiras</span>
       <span class="bt"><span class="bf" style="width:15.0%"></span></span>
       <span class="bv">R$ 1.442,04 <span class="muted">(15%)</span></span></div><div class="bar"><span class="bl">Impressora de etiquetas</span>
-      <span class="bt"><span class="bf" style="width:14.6%"></span></span>
+      <span class="bt"><span class="bf" style="width:14.5%"></span></span>
       <span class="bv">R$ 1.399,00 <span class="muted">(15%)</span></span></div><div class="bar"><span class="bl">Manequim feminino</span>
       <span class="bt"><span class="bf" style="width:10.3%"></span></span>
       <span class="bv">R$ 986,70 <span class="muted">(10%)</span></span></div><div class="bar"><span class="bl">Impressora fiscal (térmica p/ NFC-e)</span>
-      <span class="bt"><span class="bf" style="width:8.4%"></span></span>
-      <span class="bv">R$ 806,55 <span class="muted">(8%)</span></span></div><div class="bar"><span class="bl">Cabides de veludo</span>
+      <span class="bt"><span class="bf" style="width:6.7%"></span></span>
+      <span class="bv">R$ 649,00 <span class="muted">(7%)</span></span></div><div class="bar"><span class="bl">Tapete</span>
+      <span class="bt"><span class="bf" style="width:5.8%"></span></span>
+      <span class="bv">R$ 553,90 <span class="muted">(6%)</span></span></div><div class="bar"><span class="bl">Cabides de veludo</span>
       <span class="bt"><span class="bf" style="width:4.7%"></span></span>
       <span class="bv">R$ 449,40 <span class="muted">(5%)</span></span></div><div class="bar"><span class="bl">Aparador</span>
-      <span class="bt"><span class="bf" style="width:3.7%"></span></span>
-      <span class="bv">R$ 353,06 <span class="muted">(4%)</span></span></div><div class="bar"><span class="bl">Tapete</span>
-      <span class="bt"><span class="bf" style="width:2.7%"></span></span>
-      <span class="bv">R$ 263,20 <span class="muted">(3%)</span></span></div><div class="bar"><span class="bl">Arranjo de flores</span>
-      <span class="bt"><span class="bf" style="width:2.3%"></span></span>
-      <span class="bv">R$ 219,90 <span class="muted">(2%)</span></span></div><div class="bar"><span class="bl">Papel de seda para embalar</span>
+      <span class="bt"><span class="bf" style="width:2.8%"></span></span>
+      <span class="bv">R$ 269,20 <span class="muted">(3%)</span></span></div><div class="bar"><span class="bl">Arranjo de flores</span>
+      <span class="bt"><span class="bf" style="width:2.1%"></span></span>
+      <span class="bv">R$ 197,92 <span class="muted">(2%)</span></span></div><div class="bar"><span class="bl">Papel de seda para embalar</span>
       <span class="bt"><span class="bf" style="width:1.2%"></span></span>
       <span class="bv">R$ 119,50 <span class="muted">(1%)</span></span></div><div class="bar"><span class="bl">Papel de ajuste</span>
       <span class="bt"><span class="bf" style="width:0.8%"></span></span>
@@ -640,8 +640,8 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
     <h2>Cronograma para receber tudo até 15/12</h2>
     <p class="sub">Hoje é 08/12. Os itens de envio mais lento são pedidos primeiro.</p>
     <ol class="timeline">
-      <li><span class="when">Ter 08/12 (hoje)</span><span>Pedidos online de prazo maior: <a href="#notebook">notebook</a>, <a href="#impressora-etiquetas">impressora de etiquetas</a>, <a href="#cadeiras">cadeiras</a>, <a href="#manequim">manequins</a>, <a href="#aparador">aparador</a> e <a href="#arranjo">arranjos</a>. Pedidos FULL no Mercado Livre: <a href="#cabides">cabides</a>, <a href="#papel-de-seda">papel de seda</a>, <a href="#alfinetes">alfinetes</a>, <a href="#boletas">tags</a> e <a href="#tapete">tapete</a>.</span></li>
-      <li><span class="when">Qua 09/12</span><span>Kalunga em Brasília: reservar e retirar a <a href="#impressora-fiscal">Epson TM-T20X-II</a> e o <a href="#papel-de-ajuste">papel kraft</a>.</span></li>
+      <li><span class="when">Ter 08/12 (hoje)</span><span>Pedidos online de prazo maior: <a href="#impressora-fiscal">impressora fiscal</a>, <a href="#impressora-etiquetas">impressora de etiquetas</a>, <a href="#notebook">notebook</a>, <a href="#cadeiras">cadeiras</a>, <a href="#aparador">aparador</a>, <a href="#tapete">tapete</a>, <a href="#manequim">manequins</a> e <a href="#arranjo">arranjos</a>. Pedidos FULL no Mercado Livre: <a href="#cabides">cabides</a>, <a href="#papel-de-seda">papel de seda</a>, <a href="#alfinetes">alfinetes</a> e <a href="#boletas">tags</a>.</span></li>
+      <li><span class="when">Qua 09/12</span><span>Kalunga em Brasília: comprar ou retirar o <a href="#papel-de-ajuste">papel kraft</a> (e o papel de seda Ridet, se o do Mercado Livre atrasar).</span></li>
       <li><span class="when">Qui 10/12</span><span>Conferir todos os rastreios. Se algum mostrar previsão depois de 15/12, cancelar e acionar o Plano B local.</span></li>
       <li><span class="when">Sex 11 a Seg 14/12</span><span>Receber, montar o aparador e os manequins, instalar e testar as impressoras no notebook.</span></li>
       <li><span class="when">Ter 15/12</span><span>Loja equipada.</span></li>
@@ -652,8 +652,8 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
     <h2>Links indexados</h2>
     <p class="sub">Todos os endereços do orçamento. "a" é a compra principal e "b" é o Plano B. Os mesmos links estão na aba "Links indexados" da planilha.</p>
     <ol class="links"><li><span class="lref">1a</span><span class="lname">Impressora fiscal (térmica p/ NFC-e) — compra</span>
-      <a href="https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632" target="_blank" rel="noopener">https://www.kalunga.com.br/prod/impressora-termica-nao-fiscal-usb-serial-tm-t20x-ii-bivolt-c31cl45011-epson-cx-1-un/218632</a></li><li><span class="lref">1b</span><span class="lname">Impressora fiscal (térmica p/ NFC-e) — Plano B</span>
-      <a href="https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715" target="_blank" rel="noopener">https://www.mercadolivre.com.br/impressora-de-cupom-termica-elgin-i9-usb-rede/p/MLB19897715</a></li><li><span class="lref">2a</span><span class="lname">Impressora de etiquetas — compra</span>
+      <a href="https://www.kabum.com.br/produto/998141/impressora-de-cupons-elgin-i9-full-usb-ethernet" target="_blank" rel="noopener">https://www.kabum.com.br/produto/998141/impressora-de-cupons-elgin-i9-full-usb-ethernet</a></li><li><span class="lref">1b</span><span class="lname">Impressora fiscal (térmica p/ NFC-e) — Plano B</span>
+      <a href="https://www.kabum.com.br/produto/1074765" target="_blank" rel="noopener">https://www.kabum.com.br/produto/1074765</a></li><li><span class="lref">2a</span><span class="lname">Impressora de etiquetas — compra</span>
       <a href="https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta" target="_blank" rel="noopener">https://www.kabum.com.br/produto/404780/impressora-termica-de-etiquetas-elgin-l42-pro-full-usb-ethernet-e-serial-preta</a></li><li><span class="lref">2b</span><span class="lname">Impressora de etiquetas — Plano B</span>
       <a href="https://www.mercadolivre.com.br/impressora-de-etiquetas-elgin-l42-pro-full/p/MLB27732198" target="_blank" rel="noopener">https://www.mercadolivre.com.br/impressora-de-etiquetas-elgin-l42-pro-full/p/MLB27732198</a></li><li><span class="lref">3a</span><span class="lname">Notebook — compra</span>
       <a href="https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto" target="_blank" rel="noopener">https://www.kabum.com.br/produto/515946/notebook-asus-vivobook-go-15-e1504fa-nj836w-amd-ryzen-5-7520u-2-8-ghz-8gb-512gb-ssd-windows-11-home-15-6-full-hd-preto</a></li><li><span class="lref">3b</span><span class="lname">Notebook — Plano B</span>
@@ -672,9 +672,9 @@ footer { padding:36px 0 50px; color:var(--muted); font-size:13px; }
       <a href="https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine" target="_blank" rel="noopener">https://www.telelistas.net/df/brasilia/em+taguatinga/manequins+para+vitrine</a></li><li><span class="lref">10a</span><span class="lname">Cadeiras — compra</span>
       <a href="https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal" target="_blank" rel="noopener">https://www.kabum.com.br/produto/1008790/cadeira-de-escritorio-fixa-aproximacao-interlocutor-4-pes-beezi-base-preta-encosto-preto-assento-poliester-plaxmetal</a></li><li><span class="lref">10b</span><span class="lname">Cadeiras — Plano B</span>
       <a href="https://www.kabum.com.br/produto/671551/cadeira-escritorio-aproximacao-interlocutor-fixa-brizza-plaxmetal-estrutura-s-preta-assento-poliester-encosto-tela-preto" target="_blank" rel="noopener">https://www.kabum.com.br/produto/671551/cadeira-escritorio-aproximacao-interlocutor-fixa-brizza-plaxmetal-estrutura-s-preta-assento-poliester-encosto-tela-preto</a></li><li><span class="lref">11a</span><span class="lname">Tapete — compra</span>
-      <a href="https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146" target="_blank" rel="noopener">https://www.mercadolivre.com.br/tapete-sala-quarto-200m-x-300m-antiderrapante-chevron-desenho-do-tecido-etnia-cinza/p/MLB32555146</a></li><li><span class="lref">11b</span><span class="lname">Tapete — Plano B</span>
+      <a href="https://www.madeiramadeira.com.br/tapete-para-sala-2-00m-x-3-00m-classic-oasis-1031331.html" target="_blank" rel="noopener">https://www.madeiramadeira.com.br/tapete-para-sala-2-00m-x-3-00m-classic-oasis-1031331.html</a></li><li><span class="lref">11b</span><span class="lname">Tapete — Plano B</span>
       <a href="https://www.leroymerlin.com.br/mais/brasilia-sul-p.html" target="_blank" rel="noopener">https://www.leroymerlin.com.br/mais/brasilia-sul-p.html</a></li><li><span class="lref">12a</span><span class="lname">Aparador — compra</span>
-      <a href="https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79" target="_blank" rel="noopener">https://www.madeiramadeira.com.br/aparador-requinte-pes-de-aco-tubular-120-cm-preto-preto-475235365.html?seller=79</a></li><li><span class="lref">12b</span><span class="lname">Aparador — Plano B</span>
+      <a href="https://www.kabum.com.br/produto/377148/escrivaninha-aparador-harvard-9040-preto" target="_blank" rel="noopener">https://www.kabum.com.br/produto/377148/escrivaninha-aparador-harvard-9040-preto</a></li><li><span class="lref">12b</span><span class="lname">Aparador — Plano B</span>
       <a href="https://lista.mercadolivre.com.br/aparador-buffet-120cm" target="_blank" rel="noopener">https://lista.mercadolivre.com.br/aparador-buffet-120cm</a></li><li><span class="lref">13a</span><span class="lname">Arranjo de flores — compra</span>
       <a href="https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html" target="_blank" rel="noopener">https://www.madeiramadeira.com.br/arranjo-artificial-de-orquidea-branca-de-silicone-no-vaso-transparente--linha-permanente-2701269.html</a></li><li><span class="lref">13b</span><span class="lname">Arranjo de flores — Plano B</span>
       <a href="https://www.mercadolivre.com.br/pagina/viladasflorespf" target="_blank" rel="noopener">https://www.mercadolivre.com.br/pagina/viladasflorespf</a></li><li><span class="lref">R1</span><span class="lname">Planilha original (OneDrive, modelo seguido)</span>

@@ -38,7 +38,7 @@ def icon_svg(name, size=64):
 
 total = sum(i["preco"] * i["qtd"] for i in D.ITENS)
 n_alta = sum(1 for i in D.ITENS if i["confianca"] == "alta")
-n_verif = sum(1 for i in D.ITENS if i["preco_status"] == "verificado")
+n_verif = sum(1 for i in D.ITENS if D.ESTOQUE[i["slug"]] == "ok")
 maior = max(D.ITENS, key=lambda i: i["preco"] * i["qtd"])
 
 # ---------- tabela resumo
@@ -63,12 +63,18 @@ for it in D.ITENS:
     sub = it["preco"] * it["qtd"]
     if it["img"]:
         media = f'<img src="{e(it["img"])}" alt="{e(it["marca"])}" loading="lazy">'
-        cred = '<span class="credit">foto: página da loja</span>'
+        fc = D.FOTOS.get(it["slug"])
+        if fc is None:
+            cred = '<span class="credit">foto do anúncio</span>'
+        elif fc[1]:
+            cred = f'<a class="credit" href="{e(fc[1])}" target="_blank" rel="noopener">{e(fc[0])}</a>'
+        else:
+            cred = f'<span class="credit">{e(fc[0])}</span>'
     else:
         media = f'<div class="illus">{icon_svg(it["icon"], 92)}</div>'
         cred = '<span class="credit">ilustração · fotos no anúncio</span>'
-    pstat = ('<span class="pill ok">preço verificado na loja</span>' if it["preco_status"] == "verificado"
-             else '<span class="pill warn">confirmar preço no link</span>')
+    pstat = ('<span class="pill ok">em estoque · conferido 08/12</span>' if D.ESTOQUE[it["slug"]] == "ok"
+             else '<span class="pill warn">estoque não conferível · ver link</span>')
     cards.append(f"""
     <article class="card" id="{it['slug']}">
       <div class="media">{media}<span class="idx">{it['n']:02d}</span>{cred}</div>
@@ -179,7 +185,7 @@ tfoot td {{ background:var(--accent); color:#fff; font-weight:700; font-size:16p
 .media {{ overflow:hidden; }} .media img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; padding:12px; }}
 .illus {{ color:#5d636d; filter:drop-shadow(0 2px 0 rgba(255,255,255,.8)); }}
 .idx {{ position:absolute; left:12px; top:10px; font-weight:700; font-size:13px; color:var(--ink2); background:rgba(255,255,255,.85); padding:2px 8px; border-radius:8px; }}
-.credit {{ position:absolute; right:10px; bottom:8px; font-size:11px; color:var(--muted); background:rgba(255,255,255,.8); padding:1px 6px; border-radius:6px; }}
+.credit {{ position:absolute; right:10px; bottom:8px; max-width:calc(100% - 20px); font-size:10.5px; line-height:1.3; text-align:right; color:var(--muted); background:rgba(255,255,255,.88); padding:2px 6px; border-radius:6px; text-decoration:none; }} a.credit:hover {{ text-decoration:underline; }}
 .body {{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; flex:1; }}
 .kicker {{ margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }}
 .card h3 {{ margin:0; font-size:18px; line-height:1.25; }}
@@ -251,7 +257,7 @@ footer {{ padding:36px 0 50px; color:var(--muted); font-size:13px; }}
   <section id="resumo">
     <h2>Resumo do orçamento</h2>
     <p class="sub">Mesma estrutura da planilha original. Clique no nome do item para ver os detalhes, ou em "Comprar" para abrir o anúncio.</p>
-    <div class="alert"><strong>Antes de pagar cada pedido:</strong> coloque o CEP <strong>{D.CEP}</strong> no carrinho e confira a data prevista. Só feche se a data for até 15/12. Se não for, use o Plano B do item. {n_verif} preços foram lidos na própria página da loja (KaBuM e Kalunga). Os demais são de buscas recentes e estão marcados para confirmar.</div>
+    <div class="alert"><strong>Antes de pagar cada pedido:</strong> coloque o CEP <strong>{D.CEP}</strong> no carrinho e confira a data prevista. Só feche se a data for até 15/12. Se não for, use o Plano B do item. A previsão por CEP não pôde ser consultada automaticamente: as lojas só mostram a data no carrinho. {n_verif} de 13 itens tiveram estoque e preço conferidos na página da loja em 08/12 (os esgotados foram trocados). Os outros {13 - n_verif} são do Mercado Livre, que bloqueia leitura automática: confira no link.</div>
     <div class="tablewrap">
       <table>
         <thead><tr><th>#</th><th>Produto</th><th>Onde comprar</th><th class="c">Qtd.</th><th class="r">Preço unit.</th><th class="r">Subtotal</th><th class="c">Até 15/12</th><th class="c">Link</th></tr></thead>
@@ -263,7 +269,7 @@ footer {{ padding:36px 0 50px; color:var(--muted); font-size:13px; }}
 
   <section id="itens">
     <h2>Itens escolhidos</h2>
-    <p class="sub">Foto real quando a loja permite. Nos outros itens há uma ilustração, e as fotos estão no anúncio.</p>
+    <p class="sub">Foto do anúncio quando a loja permite. Nos demais, foto ilustrativa de banco de imagens livre (Wikimedia Commons), com autor e licença indicados na foto.</p>
     <div class="grid">{''.join(cards)}</div>
   </section>
 
@@ -277,8 +283,8 @@ footer {{ padding:36px 0 50px; color:var(--muted); font-size:13px; }}
     <h2>Cronograma para receber tudo até 15/12</h2>
     <p class="sub">Hoje é 08/12. Os itens de envio mais lento são pedidos primeiro.</p>
     <ol class="timeline">
-      <li><span class="when">Ter 08/12 (hoje)</span><span>Pedidos online de prazo maior: <a href="#notebook">notebook</a>, <a href="#impressora-etiquetas">impressora de etiquetas</a>, <a href="#cadeiras">cadeiras</a>, <a href="#manequim">manequins</a>, <a href="#aparador">aparador</a> e <a href="#arranjo">arranjos</a>. Pedidos FULL no Mercado Livre: <a href="#cabides">cabides</a>, <a href="#papel-de-seda">papel de seda</a>, <a href="#alfinetes">alfinetes</a>, <a href="#boletas">tags</a> e <a href="#tapete">tapete</a>.</span></li>
-      <li><span class="when">Qua 09/12</span><span>Kalunga em Brasília: reservar e retirar a <a href="#impressora-fiscal">Epson TM-T20X-II</a> e o <a href="#papel-de-ajuste">papel kraft</a>.</span></li>
+      <li><span class="when">Ter 08/12 (hoje)</span><span>Pedidos online de prazo maior: <a href="#impressora-fiscal">impressora fiscal</a>, <a href="#impressora-etiquetas">impressora de etiquetas</a>, <a href="#notebook">notebook</a>, <a href="#cadeiras">cadeiras</a>, <a href="#aparador">aparador</a>, <a href="#tapete">tapete</a>, <a href="#manequim">manequins</a> e <a href="#arranjo">arranjos</a>. Pedidos FULL no Mercado Livre: <a href="#cabides">cabides</a>, <a href="#papel-de-seda">papel de seda</a>, <a href="#alfinetes">alfinetes</a> e <a href="#boletas">tags</a>.</span></li>
+      <li><span class="when">Qua 09/12</span><span>Kalunga em Brasília: comprar ou retirar o <a href="#papel-de-ajuste">papel kraft</a> (e o papel de seda Ridet, se o do Mercado Livre atrasar).</span></li>
       <li><span class="when">Qui 10/12</span><span>Conferir todos os rastreios. Se algum mostrar previsão depois de 15/12, cancelar e acionar o Plano B local.</span></li>
       <li><span class="when">Sex 11 a Seg 14/12</span><span>Receber, montar o aparador e os manequins, instalar e testar as impressoras no notebook.</span></li>
       <li><span class="when">Ter 15/12</span><span>Loja equipada.</span></li>
