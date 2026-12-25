@@ -4,7 +4,7 @@ render_mode skip_vertex_transform, cull_back, diffuse_lambert, specular_schlick_
 // Every ordinary building: a stretched shell whose mouldings keep their size, with windows cut in by ray casting.
 // VERTEX: corner of the unit box. CUSTOM0: offset in metres, part (0 wall, 1 roof, 2 trim, 3 roof unit, 4 pitched roof). Instance custom: style, tint, seed, sides with windows.
 uniform float detail_end = 160.0;
-varying vec3 wp; varying flat vec3 N0; varying flat vec3 T0; varying vec2 fuv; varying flat vec4 dim; varying flat vec4 P0; varying flat vec4 P1; varying flat vec4 P2; varying flat vec3 tint; varying flat vec3 trim; varying flat float part; varying flat float blind;
+varying vec3 wp; varying flat vec3 N0; varying flat vec3 T0; varying vec2 fuv; varying flat vec4 dim; varying flat vec4 P0; varying flat vec4 P1; varying flat vec4 P2; varying flat vec3 tint; varying flat vec3 trim; varying flat float part; varying flat float blind; varying flat float snowy;
 vec3 pal(int s, float t) {
 	int i = int(t + 0.5);
 	if (s == 0) return i < 2 ? vec3(1.0) : (i < 4 ? vec3(1.35, 1.05, 0.95) : (i < 6 ? vec3(0.8) : vec3(1.7, 1.5, 1.3)));
@@ -17,7 +17,7 @@ void vertex() {
 	vec3 sz = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); mat3 R = mat3(MODEL_MATRIX[0].xyz / sz.x, MODEL_MATRIX[1].xyz / sz.y, MODEL_MATRIX[2].xyz / sz.z);
 	vec3 p = VERTEX * sz + CUSTOM0.xyz; part = floor(CUSTOM0.w + 0.5); p.y += (1.0 - 2.0 * abs(VERTEX.z)) * sz.z * 0.36 * step(0.5, UV2.x);
 	wp = R * p + MODEL_MATRIX[3].xyz; N0 = normalize(R * NORMAL); vec3 tl = abs(NORMAL.x) > 0.5 ? vec3(0.0, 0.0, -sign(NORMAL.x)) : vec3(NORMAL.z < -0.5 ? -1.0 : 1.0, 0.0, 0.0); T0 = R * tl; bool sx = abs(NORMAL.x) > 0.5; float w = sx ? sz.z : sz.x;
-	fuv = vec2(dot(p, tl) + w * 0.5, p.y); dim = vec4(w, sz.y, sz.z, sx ? 1.0 : 0.0); int s = int(INSTANCE_CUSTOM.x + 0.5); float sd = INSTANCE_CUSTOM.z; tint = pal(s, INSTANCE_CUSTOM.y); trim = vec3(1.0); int fl = int(INSTANCE_CUSTOM.w + 0.5); blind = sx ? ((NORMAL.x > 0.0 ? (fl / 2) % 2 : fl % 2) == 0 ? 1.0 : 0.0) : 0.0; float r1 = h11(sd * 7.1 + 1.0), r2 = h11(sd * 3.7 + 5.0), r3 = h11(sd * 1.9 + 11.0); bool upper = (fl & 4) != 0;
+	fuv = vec2(dot(p, tl) + w * 0.5, p.y); dim = vec4(w, sz.y, sz.z, sx ? 1.0 : 0.0); int s = int(INSTANCE_CUSTOM.x + 0.5); float sd = INSTANCE_CUSTOM.z; tint = pal(s, INSTANCE_CUSTOM.y); trim = vec3(1.0); int fl = int(INSTANCE_CUSTOM.w + 0.5); blind = sx ? ((NORMAL.x > 0.0 ? (fl / 2) % 2 : fl % 2) == 0 ? 1.0 : 0.0) : 0.0; float r1 = h11(sd * 7.1 + 1.0), r2 = h11(sd * 3.7 + 5.0), r3 = h11(sd * 1.9 + 11.0); bool upper = (fl & 4) != 0; snowy = (fl & 8) != 0 ? 1.0 : 0.0;
 	// bay, floor height, window width, window height | sill, recess, frame, ground floor | wall layer, scale, frame tone, seed
 	if (s == 0) { P0 = vec4(2.9 + r1 * 0.9, 3.15, 1.15 + r2 * 0.5, 1.65); P1 = vec4(0.85, 0.20, 0.055, 4.2); P2 = vec4(r3 < 0.6 ? 4.0 : 5.0, 0.62, r1 < 0.55 ? 0.75 : 0.03, sd); }
 	else if (s == 1) { P0 = vec4(2.8 + r1 * 0.8, 3.5, 1.15 + r2 * 0.2, 2.15); P1 = vec4(0.65, 0.30, 0.06, 4.2); P2 = vec4(r3 < 0.5 ? 2.0 : (r3 < 0.75 ? 3.0 : 6.0), 0.48, r2 < 0.5 ? 0.7 : 0.05, sd); }
@@ -83,6 +83,7 @@ void fragment() {
 	} else if (part < 2.5) { alb = mat_c(tuv, P2.x == 11.0 ? 1.0 : 0.0).rgb * mix(trim, vec3(1.1), 0.4) * (0.75 + 0.5 * d1.r) * (N0.y < -0.5 ? 0.6 : 1.0); if (P2.x == 11.0) alb *= tint * 1.6; }
 	else if (part < 3.5) { alb = vec3(0.30, 0.31, 0.32) * (0.6 + 0.6 * d1.r) * (0.75 + 0.25 * step(0.5, fract(f.y * 7.0)) * step(abs(N0.y), 0.5)); rough = 0.6; }
 	else { vec2 q = vec2(dot(wp, T0), wp.y * 1.6 + dot(wp, cross(T0, U)) * 0.9); float l = P2.w > 170.0 ? 9.0 : 8.0; if (abs(N0.y) < 0.25) { alb = wall; } else { vec3 rc = P2.x == 4.0 || h11(P2.w * 5.0) < 0.45 ? vec3(3.4, 1.35, 0.85) : vec3(1.1); alb = mat_c(q * 0.45, 8.0).rgb * rc * (0.7 + 0.6 * d2.r); n = bump(N0, wp, q * 0.45, mat_n(q * 0.45, 8.0)); } rough = 0.8; }
+	if (snowy > 0.5) { float sn = smoothstep(0.35, 0.6, N0.y + (d2.r - 0.5) * 0.25) * smoothstep(0.18, 0.42, d1.r + 0.25); alb = mix(alb, vec3(0.80, 0.84, 0.90), sn); rough = mix(rough, 0.75, sn); n = normalize(mix(n, N0, sn * 0.8)); }
 	// street lamps wash the lowest floors
 	if (night > 0.01 && part < 0.5) em += alb * LAMP * 1.6 * night * exp(-f.y * 0.16) * step(0.5, P1.w);
 	float wt = wet * 0.6; alb *= 1.0 - 0.3 * wt; rough = mix(rough, 0.4, wt * 0.6);

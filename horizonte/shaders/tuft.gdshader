@@ -30,7 +30,8 @@ void vertex() {
 		// which tuft: meadow kinds, forest floor, dry country, high ground
 		int kind = k2 < 0.52 ? 0 : (k2 < 0.80 ? 1 : (k2 < 0.93 ? 2 : 3)); float arid = clamp(dry + 0.65 * smoothstep(0.45, 0.75, n1) * (1.0 - wood) + 0.5 * ctl.g, 0.0, 1.0);
 		if (k3 < wood) kind = k2 < 0.75 ? 6 : 0; else if (k3 * 0.98 < arid) kind = dry > 0.5 ? (k2 < 0.45 ? 5 : 7) : (k2 < 0.6 ? 4 : (k2 < 0.85 ? 5 : 7));
-		float s = mix(size.x, size.y, k1) * mix(1.0, 0.78, wood) * (0.72 + 0.5 * n2) * (1.0 - 0.45 * smoothstep(900.0, 1700.0, y)), hh = s * mix(0.55, 1.0, n1) * far;
+		if (pv < 15.0 && kind < 4) kind = k2 < 0.7 ? 0 : 1;                                       // mown: verges, parks, airfields
+		float s = mix(size.x, size.y, k1) * mix(1.0, 0.78, wood) * (0.72 + 0.5 * n2) * (1.0 - 0.45 * smoothstep(900.0, 1700.0, y)), lawn = 1.0 - smoothstep(11.0, 21.0, pv), hh = s * mix(0.55, 1.0, n1) * far * mix(1.0, 0.24, lawn); s *= mix(1.0, 0.62, lawn);
 		// turn each card part of the way towards the viewer, so that none is seen edge-on
 		vec2 to = normalize(cam.xz - p + 1e-4); float a = (fract(UV2.x + float(r >> 8u & 255u) / 256.0) - 0.5) * PI * 0.62; vec2 f = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a)), side = vec2(-f.y, f.x);
 		float gt = loop_time * TAU / 120.0, w = wind.z * (0.5 + 0.5 * sin(gt * 11.0 - dot(p, wind.xy) * 0.35 + n2 * 4.0)); vec2 lean = wind.xy * w * 0.30 + vec2(sin(gt * 90.0 + rk * 40.0), cos(gt * 78.0 + rk * 31.0)) * w * 0.045 + (vec2(k1, k3) - 0.5) * 0.25 - sl * 0.25;

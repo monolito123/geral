@@ -22,7 +22,8 @@ func setup(quality: int) -> void:
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); Surf.bind(mat)
 	rail_mat = ShaderMaterial.new(); rail_mat.shader = load("res://shaders/metal.gdshader")
 	var c: Dictionary = World.info.city
-	for r: Dictionary in World.info.roads:
+	var bridge: Dictionary = World.info.bridge; var list: Array = World.info.roads.duplicate(); list.append({name = "bridge", pts = [[bridge.x0, bridge.deck, bridge.z], [(bridge.x0 + bridge.x1) * 0.5, bridge.deck, bridge.z], [bridge.x1, bridge.deck, bridge.z]]})
+	for r: Dictionary in list:
 		var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); var out := PackedVector3Array(); var carry := 0.0
 		for i in p.size() - 1:
 			var q := []
@@ -36,7 +37,19 @@ func setup(quality: int) -> void:
 			for i in range(a, b + 1, 4): inside = inside and absf(out[i].x - c.x) < c.hx - 4.0 and absf(out[i].z - c.z) < c.hz + 8.0
 			if not inside: chunks.append({road = id, from = a, to = b, c = m, lod = -1, node = null, body = null})
 
+	# two ends that simply meet are not a junction
+	var keep := PackedVector3Array()
+	for i in ends.size():
+		var near := 0
+		for k in ends.size(): near += 1 if k != i and ends[i].distance_to(ends[k]) < 9.0 else 0
+		if near != 1: keep.append(ends[i])
+	ends = keep
+
 func _structure(p: Vector3) -> bool: return p.y - World.height(p.x, p.z) > 1.5
+
+## the last metres climb to street level at the edge of the city
+static func _ramp(p: Vector3) -> float:
+	var d := maxf(maxf(-3699.0 - p.x, p.x + 269.0), maxf(9781.0 - p.z, p.z - 12491.0)); return 0.24 * clampf(1.0 - d / 14.0, 0.0, 1.0) if d > -3.0 and d < 14.0 else 0.0
 
 func _build(j: Dictionary) -> void:
 	var P: PackedVector3Array = pts[j.road]; var st: int = 1 if j.want == 0 else 3; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var I := PackedInt32Array()
@@ -44,15 +57,20 @@ func _build(j: Dictionary) -> void:
 	var i: int = j.from
 	while true: rows.append(mini(i, j.to)); if i >= j.to: break
 	else: i += st
-	var RV := PackedVector3Array(); var RN := PackedVector3Array(); var RU := PackedVector2Array(); var RI := PackedInt32Array(); var prev := {-1: null, 1: null}; var walls := PackedVector3Array()
+	var RV := PackedVector3Array(); var RN := PackedVector3Array(); var RU := PackedVector2Array(); var RI := PackedInt32Array(); var prev := {-1: null, 1: null}; var walls := PackedVector3Array(); var was := false
 	for r in rows.size():
 		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on := _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
 		var e := 1e9
 		for q in ends: e = minf(e, Vector2(q.x - p.x, q.z - p.z).length())
 		for x: float in X:
-			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)); V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, 1.0 if on else 0.0))
+			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)) + _ramp(q);
+			if on and a > W + 1.0 and p.y - World.height(q.x, q.z) < 8.0: q.y = World.height(q.x, q.z) - 0.8
+			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, 1.0 if on else 0.0))
 		if r > 0:
-			for x in n - 1: var b := (r - 1) * n + x; I.append_array([b, b + 1, b + n, b + 1, b + n + 1, b + n])
+			for x in n - 1:
+				var b := (r - 1) * n + x; I.append_array([b, b + 1, b + n, b + 1, b + n + 1, b + n])
+				if j.want == 0 and (on or was): walls.append_array([V[b], V[b + 1], V[b + n], V[b + 1], V[b + n + 1], V[b + n]])
+		was = on
 		if j.want != 0: continue
 		# guard rails where the ground falls away, reflector posts elsewhere
 		for sd: int in [-1, 1]:

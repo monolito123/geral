@@ -19,7 +19,7 @@ void vertex() {
 	if (grow) VERTEX = o + (VERTEX - o) * (1.0 - smoothstep(band.y * 0.8, band.y, d));
 	VERTEX += sway(o, VERTEX.y - o.y, COLOR.g * COLOR.a, COLOR.b + s) * sway_k;
 	rot = vec4(x.x, x.y, d, INSTANCE_CUSTOM.w); ao = COLOR.r; sunv = terrain_sun(world_uv(o.xz)) * clouds_sun(o); trans_k = leaf;
-	vec3 m = macro_at(o.xz, 1.0); tint = mix(vec3(1.0), clamp(m / mean_col, vec3(0.62), vec3(1.4)), tint_k) * INSTANCE_CUSTOM.rgb;
+	vec3 m = macro_at(o.xz, 1.0); tint = mix(vec3(1.0), clamp(m / mean_col, vec3(0.62), vec3(1.4)), tint_k * (1.0 - INSTANCE_CUSTOM.a)) * INSTANCE_CUSTOM.rgb;
 	NORMAL = normalize(NORMAL);
 }
 void fragment() {

@@ -18,16 +18,16 @@ var _old_near := []; var _old_far: ShaderMaterial; var _old_buf := []; var _old_
 var _last := Vector3(1e9, 0, 0)
 var _near := 260.0
 var _old_r := 75.0
-var body: RID
+var st := Statics.new()
 var _low: PackedByteArray                      # mean roof height, 32 m per value
-var _shapes := []
 
 static func inside(x: float, z: float) -> bool: return x > -3720.0 and x < -250.0 and z > 9760.0 and z < 12500.0
 
-func setup(quality: int) -> void:
+func setup(quality: int, flora: Flora = null) -> void:
 	q = quality; _near = [130.0, 200.0, 300.0, 430.0][q]; _old_r = [34.0, 46.0, 62.0, 90.0][q]
 	cells = World.bytes("res://data/city/cells.bin").to_float32_array(); blds = World.bytes("res://data/city/buildings.bin").to_float32_array(); olds = World.bytes("res://data/city/old.bin").to_float32_array(); n_cells = cells.size() / 12; dims = JSON.parse_string(FileAccess.get_file_as_string("res://data/city/old.json"))
 	_roof_map(); _ground(); _buildings(); _old_town(); _collide()
+	if flora: _trees(flora)
 
 ## heights of the roofs seen from above, for far shadows and sky occlusion
 func _roof_map() -> void:
@@ -81,7 +81,7 @@ func _ground() -> void:
 			for j in n:
 				var p := L[j]; var e := L[(j + 1) % n]; var d := (e - p).normalized(); var nn: Vector3 = Vector3(d.y, 0, -d.x) * float(lp[1]); var v := b.V.size(); b.vert(Vector3(p.x, STREET + WALK, p.y), nn, c); b.vert(Vector3(e.x, STREET + WALK, e.y), nn, c); b.vert(Vector3(e.x, STREET + float(lp[2]), e.y), nn, c); b.vert(Vector3(p.x, STREET + lp[2], p.y), nn, c); b.more(h, lv, 4); b.quad(v, v + 1, v + 2, v + 3)
 		for s: Array in [[1, Vector2(x0, z0), Vector2(x0, z1), Vector3.LEFT], [2, Vector2(x1, z0), Vector2(x1, z1), Vector3.RIGHT], [4, Vector2(x0, z0), Vector2(x1, z0), Vector3.FORWARD], [8, Vector2(x0, z1), Vector2(x1, z1), Vector3.BACK]]:
-			if out & int(s[0]): var v := b.V.size(); b.vert(Vector3(s[1].x, STREET, s[1].y), s[3], c); b.vert(Vector3(s[2].x, STREET, s[2].y), s[3], c); b.vert(Vector3(s[2].x, STREET - 0.7, s[2].y), s[3], c); b.vert(Vector3(s[1].x, STREET - 0.7, s[1].y), s[3], c); b.more(h, lv, 4); b.quad(v, v + 1, v + 2, v + 3)
+			if out & int(s[0]): var v := b.V.size(); var nn: Vector3 = (Vector3(s[3]) * 0.16 + Vector3.UP).normalized(); var of: Vector3 = Vector3(s[3]) * 2.6 - Vector3.UP * 0.42; b.vert(Vector3(s[1].x, STREET, s[1].y), nn, c); b.vert(Vector3(s[2].x, STREET, s[2].y), nn, c); b.vert(Vector3(s[2].x, STREET, s[2].y) + of, nn, c); b.vert(Vector3(s[1].x, STREET, s[1].y) + of, nn, c); b.more(h, lv, 4); b.quad(v, v + 1, v + 2, v + 3)
 	for key: Vector2i in bs:
 		var m := MeshInstance3D.new(); m.mesh = bs[key].commit(3, mt); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m)
 
@@ -117,7 +117,7 @@ static func shell(kind: int, near: bool, m: Material) -> ArrayMesh:
 	if kind == 3:                                                          # house with a gabled roof
 		_wall(b); var R := Vector2(1, 0)
 		for sx: float in [-0.5, 0.5]:
-			var v := b.V.size(); var n := Vector3(signf(sx), 0, 0); b.vert(Vector3(sx, 1, -0.5), n); b.vert(Vector3(sx, 1, 0.5), n); b.vert(Vector3(sx, 1, 0.0), n, Vector4.ZERO, R); b.I.append_array([v, v + 1, v + 2] if sx < 0.0 else [v, v + 2, v + 1])
+			var v := b.V.size(); var n := Vector3(signf(sx), 0, 0); b.vert(Vector3(sx, 1, -0.5), n); b.vert(Vector3(sx, 1, 0.5), n); b.vert(Vector3(sx, 1, 0.0), n, Vector4.ZERO, R); b.I.append_array([v, v + 2, v + 1] if sx < 0.0 else [v, v + 1, v + 2])
 		for sz: float in [-1.0, 1.0]:
 			var n := Vector3(0, 1, 0.72 * sz).normalized(); var ov := 0.55; var dy := -ov * 0.72
 			for lay: Array in ([[0.16, n, 4.0], [0.0, -n, 2.0]] if near else [[0.1, n, 4.0]]):
@@ -162,6 +162,11 @@ func _buildings() -> void:
 			c.box = box if c.box.size == Vector3.ZERO else c.box.merge(box)
 		_chunks.append(c)
 
+func _trees(flora: Flora) -> void:
+	var t := World.bytes("res://data/city/trees.bin").to_float32_array(); var o := PackedFloat32Array()
+	for i in range(0, t.size(), 5): var walk := int(t[i + 2]) != 7; o.append_array([t[i], (STREET + WALK - 0.06) if walk else World.height(t[i], t[i + 1]) - 0.1, t[i + 1], t[i + 2], t[i + 3], t[i + 4]])
+	flora.plant(o, q)
+
 func _old_town() -> void:
 	var a := Surf.mat("old"); var f := Surf.mat("old_far"); var at := Tex.load2d("res://data/city/old.ktx2", 0); a.set_shader_parameter("atlas", at); f.set_shader_parameter("atlas", at); var ir := Surf.mat("iron"); ir.set_shader_parameter("iron", Tex.load2d("res://data/city/iron.ktx2", 0))
 	var by := []; for t in OLD.size(): by.append(PackedFloat32Array())
@@ -199,23 +204,21 @@ func update(cam: Vector3, fwd := Vector3.FORWARD) -> void:
 			for n: MultiMeshInstance3D in c.far: n.visible = on == 0
 
 # ---- collisions: one static body with a box for each building, pavement and street -------------------------------
-func _boxshape(c: Vector3, h: Vector3, yaw := 0.0) -> void:
-	var s := PhysicsServer3D.box_shape_create(); PhysicsServer3D.shape_set_data(s, h); PhysicsServer3D.body_add_shape(body, s, Transform3D(Basis(Vector3.UP, yaw), c)); _shapes.append(s)
+func _boxshape(c: Vector3, h: Vector3, yaw := 0.0) -> void: st.box(Transform3D(Basis(Vector3.UP, yaw), c), h)
 
 func _collide() -> void:
-	body = PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_collision_layer(body, 1); PhysicsServer3D.body_set_collision_mask(body, 0)
 	for i in n_cells:
 		var k := i * 12; var x0 := cells[k] - cells[k + 4]; var x1 := cells[k + 1] + cells[k + 5]; var z0 := cells[k + 2] - cells[k + 6]; var z1 := cells[k + 3] + cells[k + 7]; var a0 := cells[k] + cells[k + 4]; var a1 := cells[k + 1] - cells[k + 5]; var b0 := cells[k + 2] + cells[k + 6]; var b1 := cells[k + 3] - cells[k + 7]; var park := cells[k + 8] == 4.0
 		if park:
 			for r: PackedFloat32Array in [[x0, x1, z0, b0, 0.0], [x0, x1, b1, z1, 0.0], [x0, a0, b0, b1, 0.0], [a1, x1, b0, b1, 0.0], [a0, a1, b0, b0 + 5.0, WALK], [a0, a1, b1 - 5.0, b1, WALK], [a0, a0 + 5.0, b0, b1, WALK], [a1 - 5.0, a1, b0, b1, WALK]]: _boxshape(Vector3((r[0] + r[1]) * 0.5, STREET + r[4] - 1.0, (r[2] + r[3]) * 0.5), Vector3((r[1] - r[0]) * 0.5, 1.0, (r[3] - r[2]) * 0.5))
 		else: _boxshape(Vector3((x0 + x1) * 0.5, STREET - 1.0, (z0 + z1) * 0.5), Vector3((x1 - x0) * 0.5, 1.0, (z1 - z0) * 0.5)); _boxshape(Vector3((a0 + a1) * 0.5, STREET + WALK - 0.5, (b0 + b1) * 0.5), Vector3((a1 - a0) * 0.5, 0.5, (b1 - b0) * 0.5))
+		for d: Array in [[1, Vector3((x0 - 1.3), STREET - 0.31, (z0 + z1) * 0.5), Vector3((z1 - z0) * 0.5, 0.1, 1.33), -PI * 0.5], [2, Vector3(x1 + 1.3, STREET - 0.31, (z0 + z1) * 0.5), Vector3((z1 - z0) * 0.5, 0.1, 1.33), PI * 0.5], [4, Vector3((x0 + x1) * 0.5, STREET - 0.31, z0 - 1.3), Vector3((x1 - x0) * 0.5, 0.1, 1.33), PI], [8, Vector3((x0 + x1) * 0.5, STREET - 0.31, z1 + 1.3), Vector3((x1 - x0) * 0.5, 0.1, 1.33), 0.0]]:
+			if int(cells[k + 9]) & int(d[0]): st.box(Transform3D(Basis(Vector3.UP, d[3]) * Basis(Vector3.RIGHT, 0.16), d[1]), d[2])
 	for i in range(0, blds.size(), 11): _boxshape(Vector3(blds[i], STREET + blds[i + 5] + blds[i + 4] * 0.5 - 0.4, blds[i + 1]), Vector3(blds[i + 2], blds[i + 4], blds[i + 3]) * 0.5, blds[i + 7] * PI * 0.5)
 	for i in range(0, olds.size(), 6):
 		var n: String = OLD[int(olds[i])]; var t: Dictionary = dims[n]; var yaw := olds[i + 3] * PI * 0.5; var B := Basis(Vector3.UP, yaw); var s := olds[i + 4]; var at := Vector3(olds[i + 1], STREET, olds[i + 2]); var parts := [[t.lo[0], t.hi[0], 0.0, t.hi[1] - 2.0]]
 		if n == "S2B1": parts = [[t.lo[0], 3.7, 0.0, 22.0], [3.7, 9.6, 6.6, 22.0], [9.6, t.hi[0], 0.0, 22.0]]
 		for p: Array in parts: _boxshape(at + B * Vector3((p[0] + p[1]) * 0.5 * s, (p[2] + p[3]) * 0.5, t.lo[2] * 0.5), Vector3((p[1] - p[0]) * 0.5 * s, (p[3] - p[2]) * 0.5, -t.lo[2] * 0.5), yaw)
-	PhysicsServer3D.body_set_space(body, get_world_3d().space)
+	st.enter(self)
 
-func _exit_tree() -> void:
-	if body.is_valid(): PhysicsServer3D.free_rid(body)
-	for s: RID in _shapes: PhysicsServer3D.free_rid(s)
+func _exit_tree() -> void: st.free_all()

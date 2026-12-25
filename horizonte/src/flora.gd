@@ -24,6 +24,8 @@ var _task := -1
 var _out := {}
 var _last := Vector3(1e9, 0, 0)
 var _lock := Mutex.new()
+var extra := {}                                # block -> trees listed one by one (streets and gardens)
+var _info: Dictionary
 
 static func hash2(x: int, y: int) -> int:
 	var h := (((x & 0xFFFFFFFF) * 0x9E3779B1) & 0xFFFFFFFF) ^ (((y & 0xFFFFFFFF) * 0x85EBCA77) & 0xFFFFFFFF)
@@ -38,7 +40,7 @@ func setup(quality: int) -> void:
 	_mix.resize(128)
 	for c: int in MIX:
 		for r in 16: _mix[c * 16 + r] = MIX[c][r]
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "flora.json")); var tree := load("res://shaders/tree.gdshader"); var bark := load("res://shaders/bark.gdshader")
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "flora.json")); _info = info; var tree := load("res://shaders/tree.gdshader"); var bark := load("res://shaders/bark.gdshader")
 	for k in KINDS.size():
 		var row := []; var i: Dictionary = info[KINDS[k]]
 		for lod in 2:
@@ -57,13 +59,16 @@ func setup(quality: int) -> void:
 	_ring(info, KINDS, "_imp", CELL, 16, [520.0, 700.0, 900.0, 1300.0][quality], Vector4(L1, 1.6, [300.0, 430.0, 600.0, 900.0][quality], [200.0, 240.0, 280.0, 350.0][quality]), false, quality)
 	_ring(info, PATCHES, "", 17.0, 40, [2400.0, 3600.0, 5200.0, 8000.0][quality], Vector4([330.0, 460.0, 640.0, 950.0][quality], [170.0, 200.0, 240.0, 300.0][quality], [1700.0, 2800.0, 4200.0, 6600.0][quality], [600.0, 700.0, 900.0, 1300.0][quality]), true, quality)
 
-func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: int, radius: float, band: Vector4, patch: bool, quality: int) -> void:
+func _imp_mat(info: Dictionary, names: Array, suffix: String, patch: bool, quality: int) -> ShaderMaterial:
 	var a := []; var n := []; var dim := PackedVector4Array(); var look := PackedVector4Array(); var top := 0.0
 	for k in names.size():
 		var key: String = ("clump_" if patch else "") + names[k]; a.append(DIR + key + "_imp_a.ktx2"); n.append(DIR + key + "_imp_n.ktx2"); var i: Dictionary = info[key]; var s: Array = [1.0, 1.3] if patch else SIZE[k]
 		dim.append(Vector4(i.half[0], i.half[1], i.cy, s[0])); look.append(Vector4(s[1], 0.75 if patch else [0.6, 0.6, 0.6, 0.5, 0.55, 0.55, 0.12, 0.1, 0.1, 0.0][k], 0.050, 0)); top = maxf(top, (i.cy + i.half[1]) * s[1])
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/impostor.gdshader"); m.set_shader_parameter("alb", Tex.array(a, 1 if quality == 0 else 0)); m.set_shader_parameter("nrm", Tex.array(n, 0)); m.set_shader_parameter("cell", cell); m.set_shader_parameter("side", side); m.set_shader_parameter("band", band); m.set_shader_parameter("patch", patch)
-	m.set_shader_parameter("kinds", _mix); m.set_shader_parameter("dim", dim); m.set_shader_parameter("look", look)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/impostor.gdshader"); m.set_shader_parameter("alb", Tex.array(a, 1 if quality == 0 else 0)); m.set_shader_parameter("nrm", Tex.array(n, 0)); m.set_shader_parameter("patch", patch)
+	m.set_shader_parameter("dim", dim); m.set_shader_parameter("look", look); m.set_meta("top", top); return m
+
+func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: int, radius: float, band: Vector4, patch: bool, quality: int) -> void:
+	var m := _imp_mat(info, names, suffix, patch, quality); var top: float = m.get_meta("top"); m.set_shader_parameter("cell", cell); m.set_shader_parameter("side", side); m.set_shader_parameter("band", band); m.set_shader_parameter("kinds", _mix)
 	# one mesh holds all quads of a tile; the shader derives the cell from the vertex number
 	var v := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); v.resize(side * side * 4); uv.resize(side * side * 4)
 	for q in side * side:
@@ -74,6 +79,20 @@ func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: in
 	for i in M * M:
 		var o := MeshInstance3D.new(); o.mesh = mesh; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if patch or quality < 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); nodes.append(o)
 	_rings.append({nodes = nodes, M = M, tile = tile, at = [], top = top, patch = patch, last = Vector2i(1 << 30, 0), radius = radius, near = band.x}); _rings[-1].at.resize(M * M)
+
+## adds trees at given places: [x, y, z, kind, scale, angle] each
+func plant(list: PackedFloat32Array, quality: int) -> void:
+	var by := {}; var m := _imp_mat(_info, KINDS, "_imp", false, quality); m.shader = load("res://shaders/city_tree.gdshader"); m.set_shader_parameter("band", Vector4(L1, 1.6, [420.0, 700.0, 1100.0, 1700.0][quality], [200.0, 300.0, 400.0, 500.0][quality]))
+	var qm := ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-5, 0, -5), Vector3(5, 0, -5), Vector3(5, 14, 5), Vector3(-5, 14, 5)]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); qm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); qm.surface_set_material(0, m)
+	for i in range(0, list.size(), 6):
+		var p := Vector3(list[i], list[i + 1], list[i + 2]); var k := int(list[i + 3]); var s := list[i + 4]; var an := list[i + 5]; var ca := cos(an) * s; var sa := sin(an) * s; var rk := fposmod(p.x * 0.731 + p.z * 1.317, 1.0); var t := 0.84 + 0.30 * rk
+		var b := Vector2i(floori(p.x / (BLOCK * CELL)), floori(p.z / (BLOCK * CELL))); if not extra.has(b): extra[b] = []
+		extra[b].append([k, p, s, PackedFloat32Array([ca, 0, -sa, p.x, 0, s, 0, p.y, sa, 0, ca, p.z, t * 0.9, t * 0.94, t * 0.9, 1.0])])
+		var c := Vector2i(floori(p.x / 400.0), floori(p.z / 400.0)); if not by.has(c): by[c] = PackedFloat32Array()
+		by[c].append_array([1, 0, 0, p.x, 0, 1, 0, p.y, 0, 0, 1, p.z, k, s, an, rk])
+	for c: Vector2i in by:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = qm; mm.instance_count = by[c].size() / 16; mm.buffer = by[c]; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.custom_aabb = AABB(Vector3(c.x * 400.0 - 8, 0, c.y * 400.0 - 8), Vector3(416, 40, 416)); n.visibility_range_end = [900.0, 1300.0, 1800.0, 2500.0][quality]
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(n)
 
 func _place(r: Dictionary, cam: Vector3) -> void:
 	var t: float = r.tile; var c := Vector2i(floori(cam.x / t), floori(cam.z / t))
@@ -117,6 +136,7 @@ func _block(b: Vector2i) -> Array:
 			if den <= ((r >> 16) & 15): continue
 			var k := _mix[(f >> 4) * 16 + ((r >> 20) & 15)]; var s: float = lerpf(SIZE[k][0], SIZE[k][1], ((r >> 24) & 255) / 255.0) * (0.72 + 0.28 * den / 15.0); var a := ((r >> 4) & 1023) / 1023.0 * TAU; var ca := cos(a) * s; var sa := sin(a) * s
 			var y := World.height(x, z) - 0.10 * s; var t := 0.86 + 0.28 * ((r >> 12) & 255) / 255.0; l.append([k, Vector3(x, y, z), s, PackedFloat32Array([ca, 0, -sa, x, 0, s, 0, y, sa, 0, ca, z, t, t, t, 0.0])])
+	l.append_array(extra.get(b, []))
 	return l
 
 func _collect(cam: Vector3) -> void:
