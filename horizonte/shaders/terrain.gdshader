@@ -2,13 +2,11 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "atmos.gdshaderinc"
 #include "light.gdshaderinc"
-global uniform sampler2D w_height : filter_nearest, repeat_disable;
+#include "relief.gdshaderinc"
 global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
-global uniform sampler2D w_veg : filter_linear_mipmap, repeat_disable;
-global uniform sampler2D w_detail : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float wet;
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -16,24 +14,10 @@ uniform vec4 g_mean[9];                      // mean colour, w = tiles per metre
 uniform float lod_k = 2.5;                   // split distance in node sizes
 uniform float detail_end = 420.0;
 uniform bool hq = true;
+uniform float canopy_end = 5200.0;
 varying vec3 wp;
 varying flat float lvl;
 
-float hraw(ivec2 t) { vec2 v = texelFetch(w_height, clamp(t, ivec2(0), ivec2(4095)), 0).rg; return v.r * 255.0 + v.g * 65280.0; }
-vec4 cr(float t) { float t2 = t * t, t3 = t2 * t; return vec4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2); }
-float base_h(vec2 xz, bool fine) {
-	vec2 g = xz / 8.0 + 2048.0; ivec2 i = ivec2(floor(g + 1e-3)); vec2 f = max(g - vec2(i), 0.0); float s;
-	if (!fine) s = hraw(i);
-	else {
-		vec4 a = cr(f.x), b = cr(f.y); s = 0.0;
-		for (int y = 0; y < 4; y++) { vec4 r = vec4(hraw(i + ivec2(-1, y - 1)), hraw(i + ivec2(0, y - 1)), hraw(i + ivec2(1, y - 1)), hraw(i + ivec2(2, y - 1))); s += dot(r, a) * b[y]; }
-	}
-	return s * (2816.0 / 65535.0) - 256.0;
-}
-float height_at(vec2 xz, bool fine, float dist) {
-	float amp = textureLod(w_veg, world_uv(xz), 0.0).b * 2.2 * (1.0 - smoothstep(1500.0, 2600.0, dist));
-	return base_h(xz, fine) + (texelFetch(w_detail, ivec2(floor(xz * 0.5 + 0.01)) & ivec2(127), 0).b * 2.0 - 1.0) * amp;
-}
 void vertex() {
 	float s = MODEL_MATRIX[0].x; vec2 p = VERTEX.xz; vec3 cam = CAMERA_POSITION_WORLD; bool fine = s < 7.9;
 	vec2 g = round((p - MODEL_MATRIX[3].xz) / s);
@@ -116,6 +100,7 @@ void fragment() {
 	}
 	// canopy seen from afar
 	float far_f = fo * tmp * nr * (1.0 - near) ; vec2 cn = texture(g_nrm, vec3(wp.xz / 58.0, 1.0)).xy * 2.0 - 1.0; dn += vec3(cn.x, 0.0, -cn.y) * far_f * 0.9 * mid;
+	alb *= 1.0 - fo * tmp * nr * 0.52 * smoothstep(140.0, 420.0, dist) * (1.0 - smoothstep(canopy_end * 0.8, canopy_end * 1.15, dist));      // ground in the shade of far trees
 	n = normalize(n + dn);
 	// shore: soaked sand and a little gloss
 	float soak = smoothstep(1.7, 0.25, wp.y + (var - 0.5) * 1.1) * step(-2.0, wp.y); float w2 = max(soak, wet * (1.0 - steep * 0.5) * (1.0 - snow));
@@ -123,8 +108,8 @@ void fragment() {
 	if (wp.y < -0.2) alb *= exp(-max(-wp.y, 0.0) * vec3(0.30, 0.075, 0.055));
 	float vis = terrain_sun(uv); sunv = vis * clouds_sun(wp);
 	vec3 tint; vec4 ap = aerial(cam, wp, tint);
-	ALBEDO = alb * tint; ROUGHNESS = rough; SPECULAR = mix(0.35, 0.5, max(w2, snow)); METALLIC = 0.0;
-	AO = mix(1.0, mc.b, 0.8) * mix(1.0, ao, near) * (1.0 - 0.42 * fo * near); AO_LIGHT_AFFECT = 0.18;
+	ALBEDO = alb * tint; ROUGHNESS = rough; SPECULAR = mix(0.30, 0.5, max(w2, snow)); f0_v = 0.16 * SPECULAR * SPECULAR; METALLIC = 0.0;
+	AO = mix(1.0, mc.b, 0.8) * mix(1.0, ao, near) * (1.0 - 0.22 * fo * near); AO_LIGHT_AFFECT = 0.18;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	FOG = ap; trans_k = 0.0;
 }

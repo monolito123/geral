@@ -1,5 +1,6 @@
 // Lighting shared by all opaque materials: Lambert or wrapped leaf diffuse, GGX, and the long-range sun visibility.
 varying float sunv;                          // terrain and cloud shadow on the sun
+varying float f0_v;                          // reflectance at normal incidence; SPECULAR_AMOUNT in light() belongs to the light, not the material
 varying float trans_k;                       // light through leaves, 0 for solid things
 void light() {
 	float v = LIGHT_IS_DIRECTIONAL ? sunv : 1.0;
@@ -9,7 +10,7 @@ void light() {
 	if (l > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), 1e-3), a = max(ROUGHNESS * ROUGHNESS, 0.0036);
 		float k = a / (1.0 - nh * nh + nh * nh * a * a), D = k * k * 0.31830989, V = 0.5 / mix(2.0 * l * nv, l + nv, a);
-		float f0 = 0.16 * SPECULAR_AMOUNT * SPECULAR_AMOUNT; vec3 F0 = mix(vec3(f0), ALBEDO, METALLIC); float u = 1.0 - max(dot(LIGHT, h), 0.0), u2 = u * u;
-		SPECULAR_LIGHT += irr * l * D * V * (F0 + (1.0 - F0) * u2 * u2 * u);
+		vec3 F0 = mix(vec3(f0_v), ALBEDO, METALLIC); float u = 1.0 - max(dot(LIGHT, h), 0.0), u2 = u * u;
+		SPECULAR_LIGHT += irr * l * D * V * (F0 + (min(50.0 * F0.g, 1.0) * (1.0 - 1.6 * trans_k) - F0) * u2 * u2 * u);
 	}
 }

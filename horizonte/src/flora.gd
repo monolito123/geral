@@ -1,0 +1,154 @@
+class_name Flora
+extends Node3D
+## Trees. Placement is a pure function of the grid cell (see shaders/flora.gdshaderinc), so far impostors are placed by the GPU
+## while a worker thread lists the few hundred trees close enough to deserve real geometry.
+
+const CELL := 6.0
+const BLOCK := 8                               # cells per cached block edge (48 m)
+const KINDS := ["pine_b", "fir_a", "fir_s", "pine_s", "oak", "ash", "aspen", "palm", "joshua", "saguaro"]
+const SIZE := [[0.80, 1.35], [0.85, 1.50], [1.55, 2.70], [1.10, 1.90], [0.70, 1.15], [0.70, 1.10], [0.80, 1.35], [0.75, 1.25], [0.80, 1.35], [0.60, 1.20]]
+const TRUNK := [0.24, 0.20, 0.13, 0.10, 0.34, 0.36, 0.17, 0.26, 0.20, 0.26]
+const MIX := {1: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0], 2: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 1, 1, 2, 2, 6], 3: [4, 4, 4, 5, 5, 5, 0, 0, 0, 1, 1, 1, 2, 2, 6, 6], 4: [4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 0, 0, 2],
+	5: [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 2, 2, 1, 0], 6: [8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 3, 3, 3, 8, 9, 3], 7: [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]}
+const PATCHES := ["spruce", "pine", "mixed", "broadleaf", "aspens"]
+const DIR := "res://data/flora/"
+
+var L0 := 26.0
+var L1 := 58.0
+var _map: PackedByteArray
+var _mix := PackedInt32Array()
+var _near := []                                # [kind][lod] -> MultiMeshInstance3D
+var _rings := []
+var _blocks := {}
+var _task := -1
+var _out := {}
+var _last := Vector3(1e9, 0, 0)
+var _lock := Mutex.new()
+
+static func hash2(x: int, y: int) -> int:
+	var h := (((x & 0xFFFFFFFF) * 0x9E3779B1) & 0xFFFFFFFF) ^ (((y & 0xFFFFFFFF) * 0x85EBCA77) & 0xFFFFFFFF)
+	h ^= h >> 15; h = (h * 0x2C1B3C6D) & 0xFFFFFFFF; h ^= h >> 12; h = (h * 0x297A2D39) & 0xFFFFFFFF; return h ^ (h >> 15)
+
+func at(x: float, z: float, ch: int) -> int:
+	var u := clampi(floori((x / 8.0 + 2048.5) * 0.5), 0, 2047); var v := clampi(floori((z / 8.0 + 2048.5) * 0.5), 0, 2047); return _map[(v * 2048 + u) * 3 + ch]
+
+func setup(quality: int) -> void:
+	L0 = [16.0, 22.0, 28.0, 40.0][quality]; L1 = [38.0, 50.0, 64.0, 90.0][quality]
+	var im := World.webp("res://data/world/flora.webp"); im.convert(Image.FORMAT_RGB8); _map = im.get_data(); World._set_global(&"w_flora", ImageTexture.create_from_image(im))
+	_mix.resize(128)
+	for c: int in MIX:
+		for r in 16: _mix[c * 16 + r] = MIX[c][r]
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "flora.json")); var tree := load("res://shaders/tree.gdshader"); var bark := load("res://shaders/bark.gdshader")
+	for k in KINDS.size():
+		var row := []; var i: Dictionary = info[KINDS[k]]
+		for lod in 2:
+			var m: ArrayMesh = load(DIR + "%s_%d.res" % [KINDS[k], lod]); var band := Vector2(-10.0, L0) if lod == 0 else Vector2(L0, L1)
+			for s in m.get_surface_count():
+				var n := m.surface_get_name(s); var mt := ShaderMaterial.new(); var card := n == "cards"; mt.shader = tree if card else bark; mt.set_shader_parameter("band", band)
+				var base: String = DIR + KINDS[k] + "_card" if card else DIR + "bark_" + i.mats[n]
+				mt.set_shader_parameter("alb", Tex.load2d(base + "_a.ktx2")); var hn := FileAccess.file_exists(base + "_n.ktx2"); mt.set_shader_parameter("has_n", hn)
+				if hn: mt.set_shader_parameter("nrm", Tex.load2d(base + "_n.ktx2"))
+				if card: mt.set_shader_parameter("mean_col", Vector3(0.048, 0.060, 0.030)); mt.set_shader_parameter("tint_k", [0.6, 0.6, 0.6, 0.5, 0.55, 0.55, 0.12, 0.1, 0.1, 0.0][k])
+				else: mt.set_shader_parameter("sway_k", 1.0 if k != 9 else 0.0)
+				m.surface_set_material(s, mt)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visible = false; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); row.append(mi)
+		_near.append(row)
+	_ring(info, KINDS, "_imp", CELL, 16, [520.0, 700.0, 900.0, 1300.0][quality], Vector4(L1, 1.6, [300.0, 430.0, 600.0, 900.0][quality], [200.0, 240.0, 280.0, 350.0][quality]), false, quality)
+	_ring(info, PATCHES, "", 17.0, 40, [2400.0, 3600.0, 5200.0, 8000.0][quality], Vector4([330.0, 460.0, 640.0, 950.0][quality], [170.0, 200.0, 240.0, 300.0][quality], [1700.0, 2800.0, 4200.0, 6600.0][quality], [600.0, 700.0, 900.0, 1300.0][quality]), true, quality)
+
+func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: int, radius: float, band: Vector4, patch: bool, quality: int) -> void:
+	var a := []; var n := []; var dim := PackedVector4Array(); var look := PackedVector4Array(); var top := 0.0
+	for k in names.size():
+		var key: String = ("clump_" if patch else "") + names[k]; a.append(DIR + key + "_imp_a.ktx2"); n.append(DIR + key + "_imp_n.ktx2"); var i: Dictionary = info[key]; var s: Array = [1.0, 1.3] if patch else SIZE[k]
+		dim.append(Vector4(i.half[0], i.half[1], i.cy, s[0])); look.append(Vector4(s[1], 0.75 if patch else [0.6, 0.6, 0.6, 0.5, 0.55, 0.55, 0.12, 0.1, 0.1, 0.0][k], 0.050, 0)); top = maxf(top, (i.cy + i.half[1]) * s[1])
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/impostor.gdshader"); m.set_shader_parameter("alb", Tex.array(a, 1 if quality == 0 else 0)); m.set_shader_parameter("nrm", Tex.array(n, 0)); m.set_shader_parameter("cell", cell); m.set_shader_parameter("side", side); m.set_shader_parameter("band", band); m.set_shader_parameter("patch", patch)
+	m.set_shader_parameter("kinds", _mix); m.set_shader_parameter("dim", dim); m.set_shader_parameter("look", look)
+	# one mesh holds all quads of a tile; the shader derives the cell from the vertex number
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); v.resize(side * side * 4); uv.resize(side * side * 4)
+	for q in side * side:
+		for c in 4: uv[q * 4 + c] = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)][c]; v[q * 4 + c] = Vector3((q % side) * cell, c, (q / side) * cell)
+		ix.append_array([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, m)
+	var tile := cell * side; var M := 2 * ceili(radius / tile) + 1; var nodes := []
+	for i in M * M:
+		var o := MeshInstance3D.new(); o.mesh = mesh; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if patch or quality < 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); nodes.append(o)
+	_rings.append({nodes = nodes, M = M, tile = tile, at = [], top = top, patch = patch, last = Vector2i(1 << 30, 0), radius = radius, near = band.x}); _rings[-1].at.resize(M * M)
+
+func _place(r: Dictionary, cam: Vector3) -> void:
+	var t: float = r.tile; var c := Vector2i(floori(cam.x / t), floori(cam.z / t))
+	if c == r.last: return
+	r.last = c; var M: int = r.M; var h := M / 2
+	for j in M:
+		for i in M:
+			var ti := c.x + posmod(i - c.x + h, M) - h; var tj := c.y + posmod(j - c.y + h, M) - h; var k := j * M + i; var id := Vector2i(ti, tj)
+			if r.at[k] is Vector2i and r.at[k] == id: continue
+			r.at[k] = id; var o: MeshInstance3D = r.nodes[k]; var any := false; var x0 := ti * t; var z0 := tj * t; var st := 16.0 if t < 200.0 else 48.0; var lo := 65535; var hi := 0
+			if absf(x0 + t * 0.5) < World.HALF and absf(z0 + t * 0.5) < World.HALF:
+				var x := x0 + st * 0.5
+				while x < x0 + t and not any:
+					var z := z0 + st * 0.5
+					while z < z0 + t: any = any or (at(x, z, 0) & 15) > 0; z += st
+					x += st
+			o.visible = any
+			if not any: continue
+			for a in range(floori((x0 + World.HALF) / 64.0), floori((x0 + t + World.HALF) / 64.0) + 1):
+				for b in range(floori((z0 + World.HALF) / 64.0), floori((z0 + t + World.HALF) / 64.0) + 1):
+					var q := (clampi(b, 0, 511) * 512 + clampi(a, 0, 511)) * 4; lo = mini(lo, World.bounds.decode_u16(q)); hi = maxi(hi, World.bounds.decode_u16(q + 2))
+			var y0 := lo * World.Q + World.LO - 2.0; var y1: float = hi * World.Q + World.LO + r.top; o.position = Vector3(x0, 0, z0); o.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(t + 24, y1 - y0, t + 24))
+
+func update(cam: Vector3, wait := false) -> void:
+	for r: Dictionary in _rings: _place(r, cam)
+	if _task >= 0 and (wait or WorkerThreadPool.is_task_completed(_task)): WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _apply()
+	var g := World.height(cam.x, cam.z)
+	if _task < 0 and cam.distance_to(_last) > 3.0:
+		_last = cam
+		if cam.y - g > L1 + 40.0:
+			for r: Array in _near: r[0].visible = false; r[1].visible = false
+			return
+		_task = WorkerThreadPool.add_task(_collect.bind(cam))
+		if wait: WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _apply()
+
+func _block(b: Vector2i) -> Array:
+	var l := []
+	for j in range(b.y * BLOCK, (b.y + 1) * BLOCK):
+		for i in range(b.x * BLOCK, (b.x + 1) * BLOCK):
+			var r := hash2(i, j); var x := (i + 0.06 + 0.88 * (r & 255) / 256.0) * CELL; var z := (j + 0.06 + 0.88 * ((r >> 8) & 255) / 256.0) * CELL; var f := at(x, z, 0); var den := f & 15
+			if den <= ((r >> 16) & 15): continue
+			var k := _mix[(f >> 4) * 16 + ((r >> 20) & 15)]; var s: float = lerpf(SIZE[k][0], SIZE[k][1], ((r >> 24) & 255) / 255.0) * (0.72 + 0.28 * den / 15.0); var a := ((r >> 4) & 1023) / 1023.0 * TAU; var ca := cos(a) * s; var sa := sin(a) * s
+			var y := World.height(x, z) - 0.10 * s; var t := 0.86 + 0.28 * ((r >> 12) & 255) / 255.0; l.append([k, Vector3(x, y, z), s, PackedFloat32Array([ca, 0, -sa, x, 0, s, 0, y, sa, 0, ca, z, t, t, t, 0.0])])
+	return l
+
+func _collect(cam: Vector3) -> void:
+	var bs := BLOCK * CELL; var R := L1 + 12.0; var keep := {}; var out := {}
+	for k in KINDS.size(): out[k * 2] = PackedFloat32Array(); out[k * 2 + 1] = PackedFloat32Array()
+	for bz in range(floori((cam.z - R) / bs), floori((cam.z + R) / bs) + 1):
+		for bx in range(floori((cam.x - R) / bs), floori((cam.x + R) / bs) + 1):
+			var id := Vector2i(bx, bz); var l: Array = _blocks[id] if _blocks.has(id) else _block(id); keep[id] = l
+			for t: Array in l:
+				var d := cam.distance_to(t[1])
+				if d < L0 + 9.0: out[t[0] * 2].append_array(t[3])
+				if d > L0 - 5.0 and d < R: out[t[0] * 2 + 1].append_array(t[3])
+	_lock.lock(); _blocks = keep; _out = out; _lock.unlock()
+
+func _apply() -> void:
+	var c := _last
+	for k in KINDS.size():
+		for l in 2:
+			var b: PackedFloat32Array = _out[k * 2 + l]; var n := b.size() / 16; var mi: MultiMeshInstance3D = _near[k][l]; mi.visible = n > 0
+			if n == 0: continue
+			var mm := mi.multimesh
+			if mm.instance_count < n: mm.instance_count = nearest_po2(n + 8)
+			b.resize(mm.instance_count * 16); mm.buffer = b; mm.visible_instance_count = n; mi.custom_aabb = AABB(c - Vector3(L1 + 20, L1 + 60, L1 + 20), Vector3(L1 + 20, L1 + 60, L1 + 20) * 2.0)
+
+## Trunks within r metres, for collisions: [position, radius]
+func trunks(p: Vector3, r: float) -> Array:
+	var o := []; _lock.lock(); var b := _blocks; _lock.unlock(); var bs := BLOCK * CELL
+	for bz in range(floori((p.z - r) / bs), floori((p.z + r) / bs) + 1):
+		for bx in range(floori((p.x - r) / bs), floori((p.x + r) / bs) + 1):
+			for t: Array in b.get(Vector2i(bx, bz), []):
+				if Vector2(t[1].x - p.x, t[1].z - p.z).length() < r: o.append([t[1], TRUNK[t[0]] * t[2]])
+	return o
+
+func _exit_tree() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)

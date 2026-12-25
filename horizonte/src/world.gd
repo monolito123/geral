@@ -29,6 +29,9 @@ static func webp(p: String) -> Image:
 	if i.load_webp_from_buffer(bytes(p)) != OK: push_error("cannot read " + p)
 	return i
 
+static func gray(p: String) -> Image:
+	var i := webp(p); i.convert(Image.FORMAT_R8); return i
+
 func _tex(img: Image, mips := true) -> ImageTexture:
 	if mips: img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
