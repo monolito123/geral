@@ -45,7 +45,7 @@ func setup(quality: int) -> void:
 	RenderingServer.call_on_render_thread(_init_rd)
 	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = [90.0, 140.0, 240.0, 340.0][quality]; sun.directional_shadow_split_1 = 0.055; sun.directional_shadow_split_2 = 0.17; sun.directional_shadow_split_3 = 0.45
-	sun.directional_shadow_blend_splits = quality > 1; sun.directional_shadow_fade_start = 0.85; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.light_angular_distance = 0.0; sun.shadow_blur = 1.0; add_child(sun)
+	sun.directional_shadow_blend_splits = quality > 1; sun.directional_shadow_fade_start = 0.85; sun.directional_shadow_pancake_size = 0.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.light_angular_distance = 0.0; sun.shadow_blur = 1.0; add_child(sun)
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	var s := Sky.new(); s.sky_material = sky_mat; s.radiance_size = Sky.RADIANCE_SIZE_128 if quality < 2 else Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL if quality < 2 else Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY

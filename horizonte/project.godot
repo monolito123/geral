@@ -136,6 +136,10 @@ w_flora={
 "type": "sampler2D",
 "value": ""
 }
+w_city={
+"type": "sampler2D",
+"value": ""
+}
 w_detail={
 "type": "sampler2D",
 "value": ""
