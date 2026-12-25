@@ -1,0 +1,154 @@
+class_name SkySystem
+extends Node3D
+## Sun, moon, atmosphere tables, volumetric clouds and exposure. All GPU work runs on the main rendering device.
+
+const F16 := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+const SUN_E := 1.0
+var time := 10.5                                   # hours
+var day_speed := 0.0                               # game hours per real second
+var coverage := 0.42
+var haze := 1.0
+var storm := 0.0
+var cirrus := 0.55
+var mist := 0.0
+var wetness := 0.0
+var cloud_res := 768
+var tiles_per_frame := 2
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var we := WorldEnvironment.new()
+var sky_mat := ShaderMaterial.new()
+var exposure := 1.0
+var dir := Vector3.UP                              # towards the sun
+var light_dir := Vector3.UP
+var day := 1.0                                     # 0 at night, 1 by day
+var _rd: RenderingDevice
+var _t := {}
+var _sv := {}
+var _sc := {}
+var _tr: PackedByteArray
+var _drift := Vector2.ZERO
+var _tile := 0
+var _cur := 0                                      # map being shown as "b"; the next one is being drawn
+var _cam_at := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _start := 0.0
+var _period := 1.0
+var _wrap := []
+var _amb := Vector3.ZERO
+var _gnd := Vector3.ZERO
+var ground_albedo := Color(0.12, 0.13, 0.08)
+
+func setup(quality: int) -> void:
+	cloud_res = [384, 512, 768, 1024][quality]; tiles_per_frame = [1, 1, 2, 2][quality]
+	_rd = RenderingServer.get_rendering_device(); _tr = World.bytes("res://data/sky/transmittance.bin")
+	RenderingServer.call_on_render_thread(_init_rd)
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = [90.0, 140.0, 240.0, 340.0][quality]; sun.directional_shadow_split_1 = 0.055; sun.directional_shadow_split_2 = 0.17; sun.directional_shadow_split_3 = 0.45
+	sun.directional_shadow_blend_splits = quality > 1; sun.directional_shadow_fade_start = 0.85; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.light_angular_distance = 0.0; sun.shadow_blur = 1.0; add_child(sun)
+	sky_mat.shader = load("res://shaders/sky.gdshader")
+	var s := Sky.new(); s.sky_material = sky_mat; s.radiance_size = Sky.RADIANCE_SIZE_128 if quality < 2 else Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL if quality < 2 else Sky.PROCESS_MODE_INCREMENTAL
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.fog_enabled = false
+	env.glow_enabled = quality > 0; env.glow_intensity = 0.55; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.glow_hdr_threshold = 1.15; env.glow_hdr_scale = 1.2; env.glow_hdr_luminance_cap = 10.0
+	for i in 7: env.set_glow_level(i, [0.0, 0.35, 0.8, 1.0, 0.6, 0.35, 0.0][i])
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.10
+	we.environment = env; add_child(we)
+
+func _rdtex(w: int, h: int, fmt := F16, usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT, data := []) -> RID:
+	var f := RDTextureFormat.new(); f.width = w; f.height = h; f.format = fmt; f.usage_bits = usage
+	return _rd.texture_create(f, RDTextureView.new(), data)
+
+func _vol(path: String, n: int, cols: int) -> RID:
+	var a := World.webp(path); a.convert(Image.FORMAT_L8); var d := PackedByteArray()
+	for i in n: d.append_array(a.get_region(Rect2i((i % cols) * n, (i / cols) * n, n, n)).get_data())
+	var f := RDTextureFormat.new(); f.width = n; f.height = n; f.depth = n; f.texture_type = RenderingDevice.TEXTURE_TYPE_3D; f.format = RenderingDevice.DATA_FORMAT_R8_UNORM; f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+	return _rd.texture_create(f, RDTextureView.new(), [d])
+
+func _uni(type: int, bind: int, ids: Array) -> RDUniform:
+	var u := RDUniform.new(); u.uniform_type = type; u.binding = bind
+	for i: RID in ids: u.add_id(i)
+	return u
+
+func _init_rd() -> void:
+	var smp := RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+	_t.trans = _rdtex(256, 64, F16, smp, [_tr]); _t.ms = _rdtex(32, 32, F16, smp, [World.bytes("res://data/sky/multiscatter.bin")])
+	_t.rad = _rdtex(256, 144); _t.src = _rdtex(256, 144)
+	for i in 3: _t["c%d" % i] = _rdtex(cloud_res, cloud_res); _rd.texture_clear(_t["c%d" % i], Color(0, 0, 0, 1), 0, 1, 0, 1)
+	_t.shape = _vol("res://data/sky/cloud_shape.webp", 128, 16); _t.detail = _vol("res://data/sky/cloud_detail.webp", 32, 8)
+	var c := RDSamplerState.new(); c.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; c.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; _sv.clamp = _rd.sampler_create(c)
+	var r := RDSamplerState.new(); r.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; r.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; r.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; r.repeat_v = r.repeat_u; r.repeat_w = r.repeat_u; _sv.rep = _rd.sampler_create(r)
+	var S := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var I := RenderingDevice.UNIFORM_TYPE_IMAGE
+	for n: String in ["skyview", "clouds"]:
+		var sf: RDShaderFile = load("res://shaders/%s.glsl" % n); _sc[n] = _rd.shader_create_from_spirv(sf.get_spirv()); _sc[n + "_p"] = _rd.compute_pipeline_create(_sc[n])
+	_sc.sky_set = _rd.uniform_set_create([_uni(I, 0, [_t.rad]), _uni(I, 1, [_t.src]), _uni(S, 2, [_sv.clamp, _t.trans]), _uni(S, 3, [_sv.clamp, _t.ms])], _sc.skyview, 0)
+	var weather := RenderingServer.texture_get_rd_texture(World.tex[&"cloud_shadow"].get_rid())
+	for i in 3: _sc["c%d" % i] = _rd.uniform_set_create([_uni(I, 0, [_t["c%d" % i]]), _uni(S, 1, [_sv.rep, _t.shape]), _uni(S, 2, [_sv.rep, _t.detail]), _uni(S, 3, [_sv.rep, weather]), _uni(S, 4, [_sv.clamp, _t.src]), _uni(S, 5, [_sv.clamp, _t.trans])], _sc.clouds, 0)
+	for n: String in ["rad", "src", "c0", "c1", "c2"]:
+		var w := Texture2DRD.new(); w.texture_rd_rid = _t[n]; _wrap.append(w)
+	sky_mat.set_shader_parameter("sky_rad", _wrap[0]); RenderingServer.global_shader_parameter_set("sky_src", _wrap[1]); _bind_maps()
+
+func _bind_maps() -> void:
+	sky_mat.set_shader_parameter("cloud_a", _wrap[2 + (_cur + 2) % 3]); sky_mat.set_shader_parameter("cloud_b", _wrap[2 + _cur])
+	sky_mat.set_shader_parameter("cam_a", _cam_at[(_cur + 2) % 3]); sky_mat.set_shader_parameter("cam_b", _cam_at[_cur])
+
+## Colour of sunlight after crossing the air, from the same table the shaders use.
+func transmittance(hkm: float, mu: float) -> Vector3:
+	var x := clampf((0.5 + 0.5 * signf(mu) * sqrt(absf(mu))) * 255.0, 0, 254.99); var y := clampf(sqrt(clampf(hkm, 0, 100) / 100.0) * 63.0, 0, 62.99); var xi := int(x); var yi := int(y); var fx := x - xi; var fy := y - yi; var o := Vector3.ZERO
+	for c in 3:
+		var a := lerpf(_tr.decode_half((yi * 256 + xi) * 8 + c * 2), _tr.decode_half((yi * 256 + xi + 1) * 8 + c * 2), fx); var b := lerpf(_tr.decode_half((yi * 256 + 256 + xi) * 8 + c * 2), _tr.decode_half((yi * 256 + 256 + xi + 1) * 8 + c * 2), fx); o[c] = lerpf(a, b, fy)
+	return o
+
+static func sun_vector(h: float) -> Vector3:
+	var a := (h - 6.0) / 12.0 * PI; var t := deg_to_rad(28.0)
+	return Vector3(cos(a), sin(a) * cos(t), sin(a) * sin(t)).normalized()
+
+var _push := PackedByteArray()
+func update(cam: Vector3, dt: float) -> void:
+	time = fposmod(time + day_speed * dt, 24.0); dir = sun_vector(time); var hk := maxf(cam.y, 0.0) / 1000.0
+	var moon := -dir; day = smoothstep(-0.10, 0.06, dir.y); var use_moon := dir.y < -0.055; light_dir = moon if use_moon else dir
+	var T := transmittance(hk, light_dir.y); var E := Vector3.ZERO
+	if use_moon: E = T * Vector3(0.55, 0.72, 1.0) * 0.0022 * smoothstep(-0.055, -0.16, dir.y)
+	else: E = T * SUN_E * PI * smoothstep(-0.03, 0.012, dir.y)
+	E *= lerpf(1.0, 0.25, storm); var m := maxf(maxf(E.x, E.y), maxf(E.z, 1e-6))
+	var up := Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT; sun.global_transform = Transform3D(Basis.looking_at(-light_dir, up), Vector3.ZERO)
+	sun.light_color = Color(E.x / m, E.y / m, E.z / m).linear_to_srgb(); sun.light_energy = m / PI * 1.0; sun.visible = m > 2e-5
+	# ambient estimates for the clouds
+	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y); _amb = Vector3(0.105, 0.155, 0.26) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = Vector3(ground_albedo.r, ground_albedo.g, ground_albedo.b) * (E / PI * maxf(light_dir.y, 0.0) + _amb)
+	_drift += Vector2(6.5, 2.4) * dt
+	RenderingServer.global_shader_parameter_set("sun_dir", light_dir); RenderingServer.global_shader_parameter_set("sun_az", dir); RenderingServer.global_shader_parameter_set("sun_rad", E / PI); RenderingServer.global_shader_parameter_set("atm", Vector4(haze, mist, 60.0, 0.0))
+	RenderingServer.global_shader_parameter_set("cloud_off", Vector4(_drift.x, _drift.y, coverage, 0.86)); RenderingServer.global_shader_parameter_set("wet", wetness)
+	var az := fposmod(rad_to_deg(atan2(light_dir.x, -light_dir.z)), 360.0); var w := Vector4.ZERO; var hz := [90.0, 150.0, 210.0, 270.0]
+	if az <= 90.0 or az >= 315.0: w.x = 1.0
+	elif az >= 270.0: w.w = 1.0
+	else:
+		var i := clampi(int((az - 90.0) / 60.0), 0, 2); var f: float = (az - hz[i]) / 60.0; w[i] = 1.0 - f; w[i + 1] = f
+	RenderingServer.global_shader_parameter_set("horizon_w", w)
+	sky_mat.set_shader_parameter("cam", cam); sky_mat.set_shader_parameter("ground_rgb", _gnd); sky_mat.set_shader_parameter("moon_dir", moon); sky_mat.set_shader_parameter("stars", smoothstep(-0.05, -0.16, dir.y)); sky_mat.set_shader_parameter("star_turn", time / 24.0 * TAU)
+	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
+	# exposure follows the light the way a camera would
+	var ev := smoothstep(-0.13, 0.22, dir.y); exposure = lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm); env.tonemap_exposure = exposure
+	RenderingServer.global_shader_parameter_set("night", 1.0 - smoothstep(-0.08, 0.06, dir.y))
+	# clouds: a few tiles per frame, then cross-fade
+	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
+	sky_mat.set_shader_parameter("cloud_mix", clampf((now - _start) / maxf(_period, 0.05), 0.0, 1.0))
+	if _tile == 0: _cam_at[(_cur + 1) % 3] = cam
+	var a := [dir, light_dir, hk, E, cam, _tile]
+	RenderingServer.call_on_render_thread(_dispatch.bind(a, tn, tiles_per_frame)); _tile += tiles_per_frame
+	if _tile >= tot: _tile = 0; _cur = (_cur + 1) % 3; _period = now - _start; _start = now; _bind_maps()
+
+func _dispatch(a: Array, tn: int, count: int) -> void:
+	var d: Vector3 = a[0]; var l: Vector3 = a[1]; var cam: Vector3 = _cam_at[(_cur + 1) % 3]; var moonE := 0.0022 if d.y < 0.0 else 0.0
+	var b := Gpu.bytes([d.x, d.y, d.z, a[2], PI * SUN_E * lerpf(1.0, 0.35, storm), haze, moonE, 0.0])
+	var cl := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.skyview_p); _rd.compute_list_bind_uniform_set(cl, _sc.sky_set, 0); _rd.compute_list_set_push_constant(cl, b, b.size()); _rd.compute_list_dispatch(cl, 32, 18, 1); _rd.compute_list_end()
+	var E := PI * SUN_E if d.y > -0.055 else 0.0022
+	cl = _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.clouds_p); _rd.compute_list_bind_uniform_set(cl, _sc["c%d" % ((_cur + 1) % 3)], 0)
+	for i in count:
+		var t: int = a[5] + i
+		if t >= tn * tn: break
+		var p := Gpu.bytes([l.x, l.y, l.z, E, cam.x, cam.y, cam.z, haze, coverage, lerpf(1.0, 1.6, storm), storm, cirrus, _drift.x, _drift.y, time * 40.0, 0.0, (t % tn) * 128, (t / tn) * 128, 128, cloud_res, d.x, d.y, d.z, 0.0, _amb.x, _amb.y, _amb.z, 0.0, _gnd.x, _gnd.y, _gnd.z, 0.0])
+		_rd.compute_list_set_push_constant(cl, p, p.size()); _rd.compute_list_dispatch(cl, 16, 16, 1)
+	_rd.compute_list_end()
+
+## Draw a whole cloud map at once (start-up, fast travel, screenshots).
+func flush(cam: Vector3) -> void:
+	var keep := tiles_per_frame; tiles_per_frame = 100000; _tile = 0; update(cam, 0.0); update(cam, 0.0); tiles_per_frame = keep; _start = 0.0; _period = 0.05; sky_mat.set_shader_parameter("cloud_mix", 1.0)

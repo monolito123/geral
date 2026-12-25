@@ -6,6 +6,10 @@ def load(r, b):
     a = np.load(f"{GEO}/raw/{r}_{b}.npy").astype(np.float32); m = np.isnan(a)
     if b != "dem" and m.any():                                  # a few missing satellite pixels: take the local mean
         w = blur((~m).astype(np.float32), 2.5); f = blur(np.where(m, 0, a), 2.5); a = np.where(m, f / np.maximum(w, 1e-3), a)
+    if r == "A" and b != "dem":                                  # two satellite tiles meet at row 2274: match their gain and fade the correction out
+        lo, hi = a[2262:2272], a[2277:2287]; g = np.log(np.median(lo, 0) / np.median(hi, 0)); g = cv2.GaussianBlur(np.clip(g, -.35, .35)[None], (0, 0), 90)[0]
+        y = np.arange(a.shape[0], dtype=np.float32); k = np.where(y >= 2274, 0.5 * np.exp(-((y - 2274) / 260) ** 2), -0.5 * np.exp(-((y - 2274) / 260) ** 2))
+        a = a * np.exp(g[None] * k[:, None])
     return a
 
 U, V = np.meshgrid(np.arange(N, dtype=np.float32), np.arange(N, dtype=np.float32))

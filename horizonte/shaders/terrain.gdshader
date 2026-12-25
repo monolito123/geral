@@ -1,0 +1,130 @@
+shader_type spatial;
+render_mode world_vertex_coords, cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "atmos.gdshaderinc"
+#include "light.gdshaderinc"
+global uniform sampler2D w_height : filter_nearest, repeat_disable;
+global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_veg : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform float wet;
+uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 g_mean[9];                      // mean colour, w = tiles per metre
+uniform float lod_k = 2.5;                   // split distance in node sizes
+uniform float detail_end = 420.0;
+uniform bool hq = true;
+varying vec3 wp;
+varying flat float lvl;
+
+float hraw(ivec2 t) { vec2 v = texelFetch(w_height, clamp(t, ivec2(0), ivec2(4095)), 0).rg; return v.r * 255.0 + v.g * 65280.0; }
+vec4 cr(float t) { float t2 = t * t, t3 = t2 * t; return vec4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2); }
+float base_h(vec2 xz, bool fine) {
+	vec2 g = xz / 8.0 + 2048.0; ivec2 i = ivec2(floor(g + 1e-3)); vec2 f = max(g - vec2(i), 0.0); float s;
+	if (!fine) s = hraw(i);
+	else {
+		vec4 a = cr(f.x), b = cr(f.y); s = 0.0;
+		for (int y = 0; y < 4; y++) { vec4 r = vec4(hraw(i + ivec2(-1, y - 1)), hraw(i + ivec2(0, y - 1)), hraw(i + ivec2(1, y - 1)), hraw(i + ivec2(2, y - 1))); s += dot(r, a) * b[y]; }
+	}
+	return s * (2816.0 / 65535.0) - 256.0;
+}
+float height_at(vec2 xz, bool fine, float dist) {
+	float amp = textureLod(w_veg, world_uv(xz), 0.0).b * 2.2 * (1.0 - smoothstep(1500.0, 2600.0, dist));
+	return base_h(xz, fine) + (texelFetch(w_detail, ivec2(floor(xz * 0.5 + 0.01)) & ivec2(127), 0).b * 2.0 - 1.0) * amp;
+}
+void vertex() {
+	float s = MODEL_MATRIX[0].x; vec2 p = VERTEX.xz; vec3 cam = CAMERA_POSITION_WORLD; bool fine = s < 7.9;
+	vec2 g = round((p - MODEL_MATRIX[3].xz) / s);
+	float h0 = height_at(p, fine, distance(cam.xz, p));
+	float R = lod_k * 32.0 * s, d = distance(cam, vec3(p.x, h0, p.y));
+	float m = clamp((d - R * 0.70) / (R * 0.24), 0.0, 1.0);
+	vec2 q = p - fract(g * 0.5) * 2.0 * s;
+	float h = h0;
+	if (m > 0.0 && any(notEqual(q, p))) { h = mix(h0, height_at(q, s < 3.9, distance(cam.xz, q)), m); p = mix(p, q, m); }
+	VERTEX = vec3(p.x, h, p.y); wp = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0); TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0); lvl = s;
+}
+vec3 to_lin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045))); }
+float bspline(sampler2D t, vec2 uv, float n) {
+	vec2 p = uv * n - 0.5, f = fract(p), b = floor(p); vec2 f2 = f * f, f3 = f2 * f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (b - 0.5 + w1 / g0) / n, h1 = (b + 1.5 + w3 / g1) / n;
+	return mix(mix(textureLod(t, vec2(h1.x, h1.y), 0.0).r, textureLod(t, vec2(h0.x, h1.y), 0.0).r, g0.x), mix(textureLod(t, vec2(h1.x, h0.y), 0.0).r, textureLod(t, vec2(h0.x, h0.y), 0.0).r, g0.x), g0.y);
+}
+void layer(int i, float w, vec2 uv, vec2 dx, vec2 dy, vec3 tint, float keep, inout vec3 A, inout vec3 N, inout vec2 M, inout float W, inout float top) {
+	if (w < 0.02) return;
+	float k = g_mean[i].w; vec3 l = vec3(uv * k, float(i));
+	vec4 a = textureGrad(g_alb, l, dx * k, dy * k), n = textureGrad(g_nrm, l, dx * k, dy * k);
+	float hh = w + a.a * 0.42 * min(w * 3.0, 1.0), b = max(hh - max(top - 0.16, 0.0), 0.0) * w; top = max(top, hh);
+	vec3 c = a.rgb * mix(vec3(1.0), clamp(tint / g_mean[i].rgb, vec3(0.30), vec3(2.6)), keep);
+	A += c * b; N += vec3(n.xy * 2.0 - 1.0, 0.0) * b; M += n.zw * b; W += b;
+}
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD; float dist = distance(cam, wp); vec2 uv = world_uv(wp.xz);
+	vec2 dx = dFdx(wp.xz), dy = dFdy(wp.xz);
+	vec4 veg = texture(w_veg, uv), ctl = texture(w_control, uv); vec3 mc = texture(w_macro_c, uv).rgb;
+	float my = (hq && dist < 1400.0) ? bspline(w_macro_y, uv, 4096.0) : texture(w_macro_y, uv).r;
+	float co = mc.r - 0.50196, cg = mc.g - 0.50196;
+	vec3 macro = to_lin(clamp(vec3(my + co - cg, my + cg, my - co - cg), 0.0, 1.0));
+	vec2 nb = texture(w_normal, uv).rg * 2.0 - 1.0;
+	vec4 d1 = texture(w_detail, wp.xz / 256.0), d2 = texture(w_detail, wp.xz / 1210.0 + 0.37);
+	float amp = veg.b * 2.2;
+	nb += (d1.xy * 2.0 - 1.0) * amp * 0.42 * (1.0 - smoothstep(2500.0, 6000.0, dist)) + (d2.xy * 2.0 - 1.0) * (0.05 + amp * 0.12);
+	vec3 n = vec3(nb.x, sqrt(max(1.0 - dot(nb, nb), 0.04)), nb.y); n = normalize(n);
+	float slope = 1.0 - n.y, var = d1.b * 0.6 + d2.b * 0.4, var2 = d2.b;
+	// what the ground is made of
+	float sand = smoothstep(0.62, 0.92, ctl.b), red = smoothstep(0.12, 0.42, ctl.b) * (1.0 - sand), tmp = 1.0 - sand - red;
+	float steep = smoothstep(0.17, 0.30, slope + (var - 0.5) * 0.10), sheer = smoothstep(0.30, 0.46, slope + (var2 - 0.5) * 0.12);
+	float bare = clamp(ctl.g * 1.15 + (var - 0.5) * 0.35 * ctl.g, 0.0, 1.0), fo = clamp(veg.r * 1.5, 0.0, 1.0);
+	float snow = smoothstep(0.30, 0.62, ctl.r + (0.18 - slope) * 0.5 * step(0.04, ctl.r) + (var - 0.5) * 0.30);
+	snow = max(snow, smoothstep(0.75, 0.95, ctl.r)) * (1.0 - sheer * 0.85);
+	float nr = 1.0 - snow; steep *= 1.0 - fo * 0.45 * (1.0 - sheer);
+	float near = 1.0 - smoothstep(detail_end * 0.25, detail_end, dist);
+	float mid = 1.0 - smoothstep(detail_end * 2.0, detail_end * 9.0, dist);
+	vec3 alb = macro, dn = vec3(0.0); float ao = 1.0, rough = mix(0.92, 0.6, snow);
+	vec3 T1 = vec3(0.0); float relief = 0.0;
+	if (near > 0.0) {
+		vec3 A = vec3(0.0), N = vec3(0.0); vec2 M = vec2(0.0); float W = 1e-4, top = 0.0;
+		// side projection for walls, chosen per pixel and dithered at the change-over
+		bool sx = abs(n.x) > abs(n.z); vec2 su = sx ? wp.zy : wp.xy; vec2 sdx = dFdx(su), sdy = dFdy(su); su.y = -su.y; sdx.y = -sdx.y; sdy.y = -sdy.y;
+		vec2 u = wp.xz, u2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wp.xz * 0.31 + 7.3;
+		float gr = tmp * (1.0 - bare) * (1.0 - fo) * nr * (1.0 - steep);
+		layer(0, gr, u, dx, dy, macro, 0.72, A, N, M, W, top);
+		layer(1, tmp * fo * (1.0 - steep) * nr, u, dx, dy, macro * 1.25, 0.35, A, N, M, W, top);
+		layer(3, tmp * bare * (1.0 - fo) * (1.0 - steep) * nr, u, dx, dy, macro, 0.70, A, N, M, W, top);
+		layer(8, tmp * steep * (1.0 - sheer) * nr, u, dx, dy, macro, 0.60, A, N, M, W, top);
+		layer(4, snow, u, dx, dy, macro, 0.30, A, N, M, W, top);
+		layer(5, sand * nr, u, dx, dy, macro, 0.75, A, N, M, W, top);
+		layer(6, red * (1.0 - steep) * nr, u, dx, dy, macro, 0.72, A, N, M, W, top);
+		float wall = tmp * sheer * nr, rw = red * steep * nr;
+		if (wall + rw > 0.02) {
+			vec3 A2 = vec3(0.0), N2 = vec3(0.0); vec2 M2 = vec2(0.0); float W2 = 0.0;
+			layer(2, wall, su, sdx, sdy, macro, 0.62, A2, N2, M2, W2, top); layer(7, rw, su, sdx, sdy, macro, 0.72, A2, N2, M2, W2, top);
+			vec3 sN = sx ? vec3(0.0, -N2.y, N2.x) : vec3(N2.x, -N2.y, 0.0);
+			A += A2; M += M2; W += W2; T1 = sN;
+		}
+		A /= W; M /= W; vec3 fl = vec3(N.x, 0.0, -N.y) / W + T1 / W;
+		dn = fl; ao = M.x; rough = mix(rough, M.y, near); alb = mix(alb, A, near);
+	}
+	if (mid > 0.0) {                            // broad breakup so the 8 m map never looks smeared
+		bool sx = abs(n.x) > abs(n.z); vec2 su = mix(wp.xz, sx ? wp.zy : wp.xy, step(0.30, slope)); float li = tmp > 0.5 ? mix(0.0, 2.0, step(0.16, slope)) : mix(6.0, 7.0, step(0.16, slope)); li = snow > 0.5 ? 4.0 : (sand > 0.5 ? 5.0 : li);
+		float k = li == 2.0 || li == 7.0 ? 1.0 / 46.0 : 1.0 / 31.0; vec3 l = vec3(su * k, li);
+		vec4 a = texture(g_alb, l), m = texture(g_nrm, l); float f = dot(a.rgb, vec3(0.333)) / dot(g_mean[int(li)].rgb, vec3(0.333));
+		alb *= mix(1.0, clamp(f, 0.45, 1.8), mid * 0.62 * (1.0 - 0.6 * snow));
+		vec2 q = m.xy * 2.0 - 1.0; vec3 e = step(0.30, slope) > 0.5 ? (sx ? vec3(0.0, q.y, q.x) : vec3(q.x, q.y, 0.0)) : vec3(q.x, 0.0, -q.y); dn += e * mid * mix(0.55, 0.95, steep) * (1.0 - 0.7 * sand - 0.5 * snow);
+	}
+	// canopy seen from afar
+	float far_f = fo * tmp * nr * (1.0 - near) ; vec2 cn = texture(g_nrm, vec3(wp.xz / 58.0, 1.0)).xy * 2.0 - 1.0; dn += vec3(cn.x, 0.0, -cn.y) * far_f * 0.9 * mid;
+	n = normalize(n + dn);
+	// shore: soaked sand and a little gloss
+	float soak = smoothstep(1.7, 0.25, wp.y + (var - 0.5) * 1.1) * step(-2.0, wp.y); float w2 = max(soak, wet * (1.0 - steep * 0.5) * (1.0 - snow));
+	alb *= mix(1.0, 0.52, w2); rough = mix(rough, 0.28, w2 * 0.85);
+	if (wp.y < -0.2) alb *= exp(-max(-wp.y, 0.0) * vec3(0.30, 0.075, 0.055));
+	float vis = terrain_sun(uv); sunv = vis * clouds_sun(wp);
+	vec3 tint; vec4 ap = aerial(cam, wp, tint);
+	ALBEDO = alb * tint; ROUGHNESS = rough; SPECULAR = mix(0.35, 0.5, max(w2, snow)); METALLIC = 0.0;
+	AO = mix(1.0, mc.b, 0.8) * mix(1.0, ao, near) * (1.0 - 0.42 * fo * near); AO_LIGHT_AFFECT = 0.18;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	FOG = ap; trans_k = 0.0;
+}

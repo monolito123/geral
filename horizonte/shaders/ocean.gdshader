@@ -1,0 +1,95 @@
+shader_type spatial;
+render_mode world_vertex_coords, blend_mix, cull_disabled, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx, shadows_disabled;
+#include "atmos.gdshaderinc"
+global uniform sampler2D w_height : filter_nearest, repeat_disable;
+global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
+global uniform float loop_time;
+uniform sampler3D disp0 : filter_linear_mipmap, repeat_enable;
+uniform sampler3D disp1 : filter_linear_mipmap, repeat_enable;
+uniform sampler3D slope0 : filter_linear_mipmap, repeat_enable;
+uniform sampler3D slope1 : filter_linear_mipmap, repeat_enable;
+uniform sampler3D slope2 : filter_linear_mipmap, repeat_enable;
+uniform sampler2D sea_tex : filter_linear, repeat_disable;      // r exposure, g distance to the shore
+uniform sampler2D low_h : filter_linear, repeat_disable;
+uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
+uniform int reflect_steps = 12;
+uniform bool lake = false;
+uniform vec4 wake[8];                         // xz of the stern path, age, strength
+varying vec3 wp; varying vec2 base; varying float amp; varying float crest; varying float lit;
+
+float hraw(ivec2 t) { vec2 v = texelFetch(w_height, clamp(t, ivec2(0), ivec2(4095)), 0).rg; return v.r * 255.0 + v.g * 65280.0; }
+float ground(vec2 xz) { vec2 g = xz / 8.0 + 2048.0; ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i); return mix(mix(hraw(i), hraw(i + ivec2(1, 0)), f.x), mix(hraw(i + ivec2(0, 1)), hraw(i + ivec2(1, 1)), f.x), f.y) * (2816.0 / 65535.0) - 256.0; }
+void vertex() {
+	vec2 p = VERTEX.xz; vec2 r = p - CAMERA_POSITION_WORLD.xz; float d = length(r), sp = lake ? 8.0 : max(d * 0.035, 0.3);
+	float ex = lake ? 0.0 : textureLod(sea_tex, (p + 16384.0) / 32768.0, 0.0).r; if (abs(p.x) > 16300.0 || abs(p.y) > 16300.0) ex = 1.0;
+	amp = lake ? 0.05 : mix(0.10, 1.0, ex); base = p;
+	float fade = 1.0 - smoothstep(1800.0, 5200.0, d); vec3 o = vec3(0.0); lit = 1.0;
+	if (fade > 0.0) {
+		o = textureLod(disp0, vec3(p / 251.0, loop_time / 24.0), max(log2(sp / 1.96), 0.0)).xyz * amp;
+		if (d < 260.0) o += textureLod(disp1, vec3(p / 47.0, loop_time / 12.0), max(log2(sp / 0.367), 0.0)).xyz * mix(0.35, 1.0, amp) * (1.0 - smoothstep(160.0, 260.0, d));
+		o *= fade;
+	}
+	crest = o.y; VERTEX += o; wp = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0);
+	lit = terrain_sun(world_uv(p)) * clouds_sun(wp);
+}
+vec3 to_lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD, V = normalize(cam - wp); float dist = distance(cam, wp);
+	float e = mix(0.45, 1.0, amp);
+	vec2 s0 = (texture(slope0, vec3(base / 251.0, loop_time / 24.0)).rg * 2.0 - 1.0) * 0.55 * amp;
+	vec2 s1 = (texture(slope1, vec3(base / 47.0, loop_time / 12.0)).rg * 2.0 - 1.0) * 0.60 * e;
+	vec2 s2 = (texture(slope2, vec3(base / 9.1, loop_time / 5.0)).rg * 2.0 - 1.0) * 0.70 * e;
+	float gust = textureLod(cloud_shadow, base / 2300.0 + loop_time * 0.0 + 0.2, 0.0).g * 0.6 + textureLod(cloud_shadow, base / 640.0, 0.0).r * 0.4;
+	float g2 = mix(0.55, 1.35, smoothstep(0.25, 0.75, gust)); s1 *= g2; s2 *= g2;
+	vec2 s = s0 + s1 + s2; float lost = smoothstep(20.0, 900.0, dist);             // slopes too small to see become roughness
+	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float nv = max(dot(n, V), 0.02);
+	n = normalize(n + V * max(0.03 - dot(n, V), 0.0));
+	float gh = dist < 6000.0 ? ground(wp.xz) : texture(low_h, world_uv(wp.xz)).r; if (abs(wp.x) > 16350.0 || abs(wp.z) > 16350.0) gh = -180.0;
+	float depth = max(wp.y - gh, 0.0);
+	// body colour: clear cold water over a pale scatter, greener and brighter near land
+	float shal = exp(-depth * 0.10); vec3 deep = vec3(0.0035, 0.0150, 0.0220), near_c = vec3(0.020, 0.070, 0.064); vec3 body = mix(deep, near_c, shal * 0.8 + 0.12 * (1.0 - amp));
+	vec3 L = sun_dir; float back = pow(max(dot(-V, normalize(L * vec3(1.0, 0.25, 1.0))), 0.0), 3.0);
+	body += vec3(0.010, 0.050, 0.040) * max(crest, 0.0) * back * 1.6 * amp;
+	// foam: folding crests and the wash along the beach
+	float foam = 0.0; float ft = texture(foam_tex, base / 13.0 + s1 * 0.12).r * 0.55 + texture(foam_tex, base / 3.7 - s2 * 0.05).r * 0.45;
+	if (!lake) {
+		float J = texture(disp0, vec3(base / 251.0, loop_time / 24.0)).a; float cap = smoothstep(0.74, 0.40, 1.0 + (J - 1.0) * amp) * smoothstep(0.35, 1.0, amp);
+		foam = cap * smoothstep(0.62, 0.20, ft * (1.15 - cap * 0.6));
+	}
+	float bank = depth; float swash = sin(bank * 3.2 + loop_time * TAU / 6.0 + gust * 7.0) * 0.5 + 0.5;
+	float wash = smoothstep(1.9, 0.05, bank) * (0.30 + 0.70 * swash) * (lake ? 0.25 : mix(0.45, 1.0, amp)); foam = max(foam, smoothstep(0.42, 0.95, wash + (0.55 - ft) * 0.75));
+	foam *= 1.0 - smoothstep(2500.0, 6000.0, dist);
+	// reflection: the real sky map, then the relief marched on the height map
+	vec3 R = reflect(-V, normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.72))); R.y = abs(R.y) + 0.002; R = normalize(R);
+	vec4 refl = vec4(0.0); float shadow_r = 1.0;
+	if (reflect_steps > 0 && R.y < 0.75) {
+		float t = 40.0, st = 0.0, pd = 0.0, pt = 0.0; bool hit = false; vec3 q;
+		for (int i = 0; i < reflect_steps; i++) {
+			q = wp + R * t; if (q.y > 2330.0) break; float hh = textureLod(low_h, world_uv(q.xz), 0.0).r, dd = q.y - hh;
+			if (dd < 0.0) { hit = true; t = mix(pt, t, clamp(pd / max(pd - dd, 1e-3), 0.0, 1.0)); break; }
+			pd = dd; pt = t; t += max(dd * 0.75, t * 0.34);
+		}
+		if (hit) {
+			q = wp + R * t; vec2 u = world_uv(q.xz); float my = textureLod(w_macro_y, u, 3.0).r; vec3 mc = textureLod(w_macro_c, u, 2.0).rgb; float co = mc.r - 0.502, cg = mc.g - 0.502;
+			vec3 al = to_lin(vec3(my + co - cg, my + cg, my - co - cg)); vec2 nn = textureLod(w_normal, u, 2.0).rg * 2.0 - 1.0; vec3 tn = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), 0.05)), nn.y);
+			vec3 J = textureLod(sky_src, vec2(0.5, 0.80), 0.0).rgb; vec3 tint; vec4 ap = aerial(wp, q, tint);
+			vec3 c = al * (max(dot(tn, L), 0.0) * terrain_sun(u) * sun_rad + J * 1.15 * mc.b); refl = vec4(mix(c * tint, ap.rgb, ap.a), 1.0);
+		}
+	}
+	RADIANCE = refl;                            // where nothing is hit the engine's sky reflection is used
+	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0) ;
+	vec3 tint; vec4 ap = aerial(cam, wp, tint);
+	ALBEDO = mix(body, vec3(0.80, 0.84, 0.86), foam) * tint; ROUGHNESS = mix(mix(0.06, 0.24, lost) * mix(0.8, 1.15, gust), 0.75, foam); SPECULAR = 0.36; METALLIC = 0.0;
+	float a = 1.0 - exp(-depth * 0.42); a = max(a, fr); a = max(a, foam); a *= smoothstep(0.0, 0.10, depth); if (wp.y < cam.y - 60000.0) a = 1.0;
+	ALPHA = dist > 5000.0 ? max(a, smoothstep(5000.0, 8000.0, dist)) : a;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.55)), 0.0)).xyz); FOG = ap;
+}
+void light() {
+	float v = LIGHT_IS_DIRECTIONAL ? lit : 1.0; vec3 irr = LIGHT_COLOR * ATTENUATION * v; float l = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += irr * l * 0.31830989;
+	vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), 0.02), a = max(ROUGHNESS * ROUGHNESS, 0.012);
+	float k = a / (1.0 - nh * nh + nh * nh * a * a), D = min(k * k * 0.31830989, 400.0), Vis = 0.5 / mix(2.0 * l * nv, l + nv, a), u = 1.0 - max(dot(LIGHT, h), 0.0), u2 = u * u;
+	SPECULAR_LIGHT += irr * l * D * Vis * (0.02 + 0.98 * u2 * u2 * u);
+}

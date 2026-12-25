@@ -128,7 +128,7 @@ def tile2(seed, c, n=512, octs=5):
     return nrm(o)
 Image.fromarray(np.dstack([(tile2(3, 5) * 255), (tile2(4, 4) * 255), (tile2(5, 9) * 255)]).astype(np.uint8)).save(f"{SKY}/weather.webp", quality=95, method=6)
 # --- terrain bounds per 64 m leaf
-h = np.asarray(Image.open(f"{WLD}/height.webp")).astype(np.int64); h = h[..., 0] * 256 + h[..., 1]
+h = np.asarray(Image.open(f"{WLD}/height.webp")).astype(np.int64); h = h[..., 0] + h[..., 1] * 256
 p = np.pad(h, ((1, 2), (1, 2)), mode="edge"); mn = np.full((512, 512), 1 << 20, np.int64); mx = np.zeros((512, 512), np.int64)
 for dy in range(-1, 10):
     for dx in range(-1, 10):

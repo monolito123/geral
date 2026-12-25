@@ -1,0 +1,146 @@
+config_version=5
+
+[application]
+
+config/name="Horizonte"
+config/description="A 32 x 32 km open world built from real elevation and satellite data."
+config/version="1.0.0"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/bg_color=Color(0.02, 0.03, 0.045, 1)
+boot_splash/show_image=false
+config/icon="res://assets/ui/icon.png"
+run/low_processor_mode=false
+
+[autoload]
+
+World="*res://src/world.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+window/vsync/vsync_mode=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=false
+pointing/android/enable_long_press_as_right_click=false
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
+common/physics_ticks_per_second=60
+3d/default_gravity=9.81
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=false
+textures/vram_compression/import_s3tc_bptc=false
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+viewport/hdr_2d=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+reflections/sky_reflections/roughness_layers=7
+reflections/sky_reflections/ggx_samples=16
+anti_aliasing/quality/msaa_3d=1
+mesh_lod/lod_change/threshold_pixels=1.0
+limits/global_shader_variables/buffer_size=65536
+
+[shader_globals]
+
+sun_dir={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.5)
+}
+sun_az={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.5)
+}
+atm={
+"type": "vec4",
+"value": Vector4(1, 0, 60, 0)
+}
+sun_rad={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+sky_src={
+"type": "sampler2D",
+"value": ""
+}
+horizon_a={
+"type": "sampler2D",
+"value": ""
+}
+horizon_b={
+"type": "sampler2D",
+"value": ""
+}
+horizon_w={
+"type": "vec4",
+"value": Vector4(0, 0.5, 0.5, 0)
+}
+cloud_shadow={
+"type": "sampler2D",
+"value": ""
+}
+cloud_off={
+"type": "vec4",
+"value": Vector4(0, 0, 0.45, 0.8)
+}
+w_height={
+"type": "sampler2D",
+"value": ""
+}
+w_normal={
+"type": "sampler2D",
+"value": ""
+}
+w_macro_y={
+"type": "sampler2D",
+"value": ""
+}
+w_macro_c={
+"type": "sampler2D",
+"value": ""
+}
+w_control={
+"type": "sampler2D",
+"value": ""
+}
+w_veg={
+"type": "sampler2D",
+"value": ""
+}
+w_detail={
+"type": "sampler2D",
+"value": ""
+}
+wind={
+"type": "vec4",
+"value": Vector4(1, 0, 0.35, 0)
+}
+loop_time={
+"type": "float",
+"value": 0.0
+}
+night={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}

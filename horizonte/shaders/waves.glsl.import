@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cokhjxcrbby7n"
+path="res://.godot/imported/waves.glsl-771bf1f3723b4f951de2896f174a7138.res"
+
+[deps]
+
+source_file="res://shaders/waves.glsl"
+dest_files=["res://.godot/imported/waves.glsl-771bf1f3723b4f951de2896f174a7138.res"]
+
+[params]
+

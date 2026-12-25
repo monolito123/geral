@@ -48,7 +48,7 @@ rocky = smooth(0.5, 0.9, slope)[..., None]; seab = seab * (1 - rocky) + np.array
 m = smooth(0.6, -0.6, h)[..., None]; col = col * (1 - m) + seab * m
 rk = smooth(1.0, 1.6, slope)[..., None] * (1 - dw[..., None]) * land[..., None]; col = col * (1 - 0.55 * rk) + (np.array([0.17, 0.165, 0.16], np.float32) * (0.8 + 0.5 * np.clip(lum[..., None] * 4, 0, 1))) * 0.55 * rk
 grassy = np.array([0.085, 0.105, 0.045], np.float32) * (1 + 0.35 * g3[..., None])
-gp = (ps * (1 - dw))[..., None]; col = col * (1 - gp) + grassy * gp
+gp = (smooth(0.2, 0.8, blur(pads, 7) + 0.45 * g4 + 0.25 * g3) * (1 - dw))[..., None]; col = col * (1 - 0.85 * gp) + grassy * 0.85 * gp      # settled land: grass, with ragged edges
 rdk = smooth(1.25, 0.55, rd)[..., None]; col = col * (1 - 0.72 * rdk) + np.array([0.115, 0.11, 0.105], np.float32) * 0.72 * rdk
 for a in J["airports"]:
     save = pads.copy(); pads[:] = 0; rect({**a, "hl": a["hl"] - 4, "hw": 3.2 if a["name"] == "city" else 1.9}, 0); r_ = blur(pads, .7)[..., None]; pads[:] = save
@@ -61,21 +61,32 @@ for s_ in (3, 8, 20): occ += np.clip((blur(h, s_) - h) / (s_ * CELL * 0.9), 0, 1
 occ = 1 - 0.42 * np.clip(occ, 0, 1.2); col *= np.where(land, occ, 1)[..., None]
 srgb = np.where(col <= .0031308, col * 12.92, 1.055 * np.clip(col, 0, 1) ** (1 / 2.4) - .055)
 rgb8 = (np.clip(srgb, 0, 1) * 255 + 0.5).astype(np.uint8)
-Image.fromarray(rgb8).save(f"{DST}/macro.webp", quality=90, method=6)
+# brightness at 8 m, tint at 16 m: what the eye needs and half the memory
+f8 = rgb8.astype(np.float32); Y = (f8[..., 0] + 2 * f8[..., 1] + f8[..., 2]) / 4; Co = (f8[..., 0] - f8[..., 2]) / 2 + 128; Cg = (2 * f8[..., 1] - f8[..., 0] - f8[..., 2]) / 4 + 128
+Image.fromarray(np.clip(Y + .5, 0, 255).astype(np.uint8)).save(f"{DST}/macro_y.webp", quality=88, method=6)
+half = lambda a: np.clip(cv2.resize(a.astype(np.float32), (2048, 2048), interpolation=cv2.INTER_AREA) + .5, 0, 255).astype(np.uint8)
+Image.fromarray(np.dstack([half(Co), half(Cg), half(np.where(land, occ, 1) * 255)])).save(f"{DST}/macro_c.webp", quality=92, method=6)
 ctl = np.stack([snowf, np.clip(bare + rocky[..., 0] * (h < 0), 0, 1), np.where(beach > des, beach * 1.0, des), np.clip(forest, 0, 1)], -1)
 ctl = (np.clip(ctl, 0, 1) * 255 + .5).astype(np.uint8)
 c2 = cv2.resize(ctl, (2048, 2048), interpolation=cv2.INTER_AREA)
-Image.fromarray(np.dstack([c2[..., :3]])).save(f"{DST}/control.webp", quality=92, method=6); Image.fromarray(c2[..., 3]).convert("L").save(f"{DST}/forest.webp", quality=92, method=6)
-# meadow and broadleaf density for the plant scatter
-mead = cv2.resize(np.clip(veg * bright, 0, 1), (2048, 2048), interpolation=cv2.INTER_AREA); Image.fromarray((mead * 255).astype(np.uint8)).save(f"{DST}/meadow.webp", quality=88, method=6)
+Image.fromarray(c2[..., :3]).save(f"{DST}/control.webp", quality=92, method=6)
+# trees, meadow plants and the strength of the 2 m relief (none on roads, runways and town ground)
+rough = (0.16 + 0.5 * smooth(0.12, 0.7, slope) + 0.22 * forest) * (1 - 0.8 * sandf) * (1 - 0.6 * dw * smooth(0.3, 0.1, slope)) * (1 - 0.6 * snowf)
+rough = rough * smooth(2.0, 4.5, rd) * (1 - smooth(0.02, 0.4, blur(pads, 3))) * smooth(0.5, 3.0, h) + (h < 0) * 0.35
+mead = np.clip(veg * bright, 0, 1); mead = np.maximum(mead, gp[..., 0] * 0.6) * smooth(1.4, 2.6, rd)
+Image.fromarray(np.dstack([half(c * 255) for c in (np.clip(forest, 0, 1), mead, np.clip(rough, 0, 1))])).save(f"{DST}/veg.webp", quality=92, method=6)
 # --- height, precision adapted to roughness (flat ground 4 cm, crags 35 cm)
 LO, RNG = -256.0, 2816.0
 q = np.clip((h - LO) / RNG * 65535 + .5, 0, 65535).astype(np.int64)
 lap = np.abs(cv2.Laplacian(h, cv2.CV_32F)); B = 16; r = cv2.resize(lap, (N // B, N // B), interpolation=cv2.INTER_AREA); r = cv2.dilate(r, np.ones((2, 2)))
 st = np.where(r < 0.35, 1, np.where(r < 1.0, 2, np.where(r < 2.4, 4, 8))); st = cv2.resize(st.astype(np.uint8), (N, N), interpolation=cv2.INTER_NEAREST).astype(np.int64)
 st = np.where(h < -12, 16, st); q = np.clip((q + st // 2) // st * st, 0, 65535)
-im = np.dstack([(q >> 8).astype(np.uint8), (q & 255).astype(np.uint8), np.zeros((N, N), np.uint8)])
+im = np.dstack([(q & 255).astype(np.uint8), (q >> 8).astype(np.uint8), np.zeros((N, N), np.uint8)])      # little-endian, so the game can read it as 16-bit integers
 Image.fromarray(im).save(f"{DST}/height.webp", lossless=True, quality=60, method=4)
+# --- sea state: how open the water is (blurred water mask) and the distance to the shore
+w_ = (h <= 0).astype(np.float32); wl = cv2.resize(w_, (1024, 1024), interpolation=cv2.INTER_AREA); wl = np.pad(wl, 200, constant_values=1.0); op = cv2.GaussianBlur(wl, (0, 0), 34) * .6 + cv2.GaussianBlur(wl, (0, 0), 14) * .4
+op = smooth(0.42, 0.93, op[200:-200, 200:-200]); sh_ = np.clip(cv2.resize(-sd, (1024, 1024), interpolation=cv2.INTER_AREA) * 8 / 250, 0, 1)
+Image.fromarray((np.dstack([op, sh_, np.zeros_like(op)]) * 255 + .5).astype(np.uint8)).save(f"{DST}/sea.webp", quality=95, method=6)
 # --- horizon angles towards four sun azimuths
 @njit(parallel=True, cache=True, fastmath=True)
 def horizon(h, dx, dy, cell, steps):

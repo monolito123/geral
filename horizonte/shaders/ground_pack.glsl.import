@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bm616fjyweekr"
+path="res://.godot/imported/ground_pack.glsl-c34d6b4b0d237c4ecb157f0ab34aa839.res"
+
+[deps]
+
+source_file="res://shaders/ground_pack.glsl"
+dest_files=["res://.godot/imported/ground_pack.glsl-c34d6b4b0d237c4ecb157f0ab34aa839.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b2w5o8lnopa2f"
+path="res://.godot/imported/height_normal.glsl-dee33cd53526f077d982e85174568944.res"
+
+[deps]
+
+source_file="res://shaders/height_normal.glsl"
+dest_files=["res://.godot/imported/height_normal.glsl-dee33cd53526f077d982e85174568944.res"]
+
+[params]
+
