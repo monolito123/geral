@@ -1,0 +1,8 @@
+.godot/
+build/
+android/
+*.tmp
+__pycache__/
+*.idsig
+*.jks
+*.keystore
