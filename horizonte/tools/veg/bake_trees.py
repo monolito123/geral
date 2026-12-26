@@ -118,19 +118,19 @@ def run(name):
     im = bake_impostor(t, np.arange(len(t.T)), sky=sky if len(fol) else None, thick=th * 1.15 if th > 1 else 1, **({'fw': 128, 'fh': 256} if W > 1024 or 'big' in s else {'fw': 64, 'fh': 64})); write(out, 'imp', im['rgb'], im['a'], im['n'])
     json.dump(dict(name=name, height=float(H), half=[float(x) for x in im['half']], cy=float(im['cy']), tris=tr, atlas=[W, HH], mats={k: v for k, v in mats.items() if k != 'leaf' and 'twig' not in k}), open(f"{out}/info.json", "w")); print(name, 'h %.1f' % H, 'atlas', W, HH, 'tris', tr, '%.0fs' % (time.time() - t0), flush=True)
 
-CLUMPS = dict(spruce=dict(fir_a=5, fir_s=6, pine_b=1), pine=dict(pine_b=7, fir_a=2, pine_s=2), mixed=dict(oak=2, ash=2, pine_b=2, fir_a=2, aspen=1), broadleaf=dict(oak=4, ash=4, aspen=1), aspens=dict(aspen=9, fir_s=2)); SCALE = dict(fir_s=2.1, pine_s=1.5)
+CLUMPS = dict(spruce=dict(fir_a=5, fir_s=6, pine_b=1), pine=dict(pine_b=7, fir_a=2, pine_s=2), mixed=dict(elm=3, ash=1, pine_b=2, fir_a=2, aspen=1), broadleaf=dict(elm=6, ash=2, oak=1, aspen=1), aspens=dict(aspen=9, fir_s=2)); SCALE = dict(fir_s=2.1, pine_s=1.5)
 def clump(name, R=13.0):
     """a patch of forest as one far impostor, assembled from the finished level-0 trees"""
     t0 = time.time(); g = np.random.default_rng(abs(hash(name)) % 1000 if False else sum(map(ord, name))); tx = Textures(); parts = []; pts = []
     for sp, n in CLUMPS[name].items():
         z = np.load(f"{S}/trees/out/{sp}/lod0.npz"); info = json.load(open(f"{S}/trees/out/{sp}/info.json")); a = cv2.cvtColor(cv2.imread(f"{S}/trees/out/{sp}/card_a.png", -1), cv2.COLOR_BGRA2RGBA); a[..., 3] = np.where(a[..., 3] > 110, 255, 0); tx.add(sp, a)
-        for m, v in info['mats'].items(): b = cv2.cvtColor(cv2.imread(v['base']), cv2.COLOR_BGR2RGB); tx.add(m if m != 'bark' else sp + '_bark', np.dstack([b, np.full(b.shape[:2], 255, np.uint8)]))
+        for m, v in info['mats'].items(): b = cv2.cvtColor(cv2.imread(v['base']), cv2.COLOR_BGR2RGB); tx.add(sp + '_' + m, np.dstack([b, np.full(b.shape[:2], 255, np.uint8)]))
         for _ in range(n):
             for _t in range(200):
                 q = g.uniform(-R, R, 2)
                 if np.hypot(*q) < R and all(np.hypot(*(q - o)) > 5.2 for o in pts): break
             pts.append(q); th = g.uniform(0, 6.28); k = g.uniform(.8, 1.12) * SCALE.get(sp, 1); M = np.array([[np.cos(th), 0, np.sin(th)], [0, 1, 0], [-np.sin(th), 0, np.cos(th)]])
-            for i, m in enumerate(z['names']): parts.append((sp if m == 'cards' else (m if m != 'bark' else sp + '_bark'), z[f'P{i}'] @ M.T * k + [q[0], 0, q[1]], z[f'N{i}'] @ M.T, z[f'U{i}'], z[f'I{i}']))
+            for i, m in enumerate(z['names']): parts.append((sp if m == 'cards' else sp + '_' + m, z[f'P{i}'] @ M.T * k + [q[0], 0, q[1]], z[f'N{i}'] @ M.T, z[f'U{i}'], z[f'I{i}']))
     P, N, U, T, mt = merge(parts); t = Tree(P, N, U, T.astype(np.int64), np.array([tx.key[m] for m in mt]), mt, tx.pack()); im = bake_impostor(t, np.arange(len(T)), sky=occlusion(t, np.arange(len(T)), cell=1.0), fw=128, fh=128, soft=.25); out = f"{S}/trees/out/clump_{name}"; os.makedirs(out, exist_ok=True); write(out, 'imp', im['rgb'], im['a'], im['n'])
     json.dump(dict(name=name, half=[float(x) for x in im['half']], cy=float(im['cy'])), open(f"{out}/info.json", "w")); print('clump', name, len(T), 'tris %.0fs' % (time.time() - t0), flush=True)
 if __name__ == "__main__":
