@@ -69,6 +69,16 @@ static func material() -> ShaderMaterial:
 	if _mat == null: _mat = Surf.mat("solid")
 	return _mat
 
+## thin ropes: [from, to, radius, colour]; they stay smooth lines at any distance
+static func ropes(parent: Node3D, list: Array, far := 0.0) -> MeshInstance3D:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var I := PackedInt32Array()
+	for r: Array in list:
+		var ax: Vector3 = (r[1] - r[0]).normalized(); var b := V.size(); var c: Vector3 = r[3]; var k := Color(sqrt(c.x), sqrt(c.y), sqrt(c.z))
+		for p: Vector3 in [r[0], r[1]]: for e: float in [-1.0, 1.0]: V.append(p); N.append(ax); U.append(Vector2(e, r[2])); C.append(k)
+		I.append_array([b, b + 1, b + 2, b + 2, b + 1, b + 3])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = I
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, Surf.mat("rope")); var n := place(parent, m, Transform3D.IDENTITY, far, false); n.extra_cull_margin = 2.0; return n
+
 static func place(parent: Node3D, m: Mesh, at := Transform3D.IDENTITY, far := 0.0, shadow := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.mesh = m; n.transform = at; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; n.visibility_range_end = far; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(n); return n
 

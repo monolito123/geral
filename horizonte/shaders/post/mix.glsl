@@ -12,7 +12,7 @@ layout(set = 0, binding = 0) uniform sampler2D src;
 layout(set = 0, binding = 1) uniform sampler2D ao;
 layout(set = 0, binding = 2) uniform sampler2D shaft;
 layout(set = 0, binding = 3) uniform sampler2D depth;
-layout(push_constant, std430) uniform P { vec2 size; vec2 sun; vec4 light; vec2 tanv; float n; float f; float amount; float sharp; float expo; float seed; float vig; float grain; float show; float copy; } p;
+layout(push_constant, std430) uniform P { vec2 size; vec2 sun; vec4 light; vec2 tanv; float n; float f; float amount; float sharp; float expo; float seed; float vig; float grain; float show; float copy; vec4 up; } p;      // up: the vertical in camera space, w: height of the camera above the water
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 q) { vec3 a = fract(vec3(q.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 void main() {
@@ -28,10 +28,11 @@ void main() {
 	c *= clamp((ls / max(1.0 - ls, 0.02)) / max(lc / max(1.0 - lc, 0.02), 1e-4), 0.5, 1.8);
 	} else c = vec3(1.0);
 	// occlusion from the four nearest samples at the same depth; sunlit surfaces keep more of their light
-	if (d > 0.0) {
+	float dry = dot(p.up.xyz, vec3((uv * 2.0 - 1.0) * vec2(p.tanv.x, -p.tanv.y), -1.0)) * z + p.up.w; dry = smoothstep(-0.9, -0.1, dry);      // nothing under water darkens its surface
+	if (d > 0.0 && dry > 0.0) {
 		vec2 hs = vec2(textureSize(ao, 0)), q = uv * hs - 0.5, fr = fract(q); ivec2 i = ivec2(floor(q)), m = ivec2(hs) - 1; float zz = log2(1.0 + z) / 16.0, s = 0.0, w = 0.0;
 		for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec4 t = texelFetch(ao, clamp(i + ivec2(x, y), ivec2(0), m), 0); float v = (x == 0 ? 1.0 - fr.x : fr.x) * (y == 0 ? 1.0 - fr.y : fr.y) * (max(1.0 - abs(t.y + t.z / 255.0 - zz) * 260.0, 0.0) + 0.002); s += t.x * v; w += v; }
-		float o = s / max(w, 1e-6), li = blend ? 0.4 : smoothstep(0.25, 1.6, lum(c) * p.expo), far = exp(-z / 9000.0); o = mix(1.0, max(o * mix(o, 1.0, smoothstep(25.0, 90.0, z)), 0.2), p.amount * far * mix(1.0, 0.45, li)); if (p.show > 0.5) { col = vec4(vec3(o) / max(p.expo, 1e-3), 1.0); return; }
+		float o = s / max(w, 1e-6), li = blend ? 0.4 : smoothstep(0.25, 1.6, lum(c) * p.expo), far = exp(-z / 9000.0); o = mix(1.0, max(o * mix(o, 1.0, smoothstep(25.0, 90.0, z)), 0.2), p.amount * dry * far * mix(1.0, 0.45, li)); if (p.show > 0.5) { col = vec4(vec3(o) / max(p.expo, 1e-3), 1.0); return; }
 		c *= mix(vec3(1.0), vec3(o * (1.06 - 0.06 * o), o, o), 1.0);
 	}
 	vec3 add = vec3(0.0);

@@ -126,7 +126,14 @@ void fragment() {
 	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0) ;
 	vec3 tint; vec4 ap = aerial(cam, wp, tint);
 	ALBEDO = mix(body, vec3(0.80, 0.84, 0.86), foam) * tint; ROUGHNESS = mix(mix(0.06, 0.24, lost) * mix(0.8, 1.15, gust), 0.75, foam); SPECULAR = 0.36; METALLIC = 0.0;
-	float a = 1.0 - exp(-depth * 0.42); a = max(a, fr); a = max(a, foam); a *= smoothstep(0.0, 0.10, depth); if (wp.y < cam.y - 60000.0) a = 1.0;
+	// what lies under water is hidden by all the water on the way to it, not only by what is straight below the surface
+	float thru = depth;
+#ifdef MIRROR
+	{ float raw = textureLod(dep, SCREEN_UV, 0.0).r; thru = raw > 0.0 ? max((1.0 / (raw * INV_PROJECTION_MATRIX[2][3] + INV_PROJECTION_MATRIX[3][3]) / max(-VERTEX.z, 1e-3) - 1.0) * dist * max(V.y, 0.0), 0.0) : 1e3; }
+#else
+	if (dist < 400.0 && V.y > 0.0) thru = max(depth, wp.y - ground(wp.xz - V.xz / max(V.y, 0.06) * min(depth, 25.0)));
+#endif
+	float a = 1.0 - exp(-thru * 0.46); a = max(a, fr); a = max(a, foam); a *= smoothstep(0.0, 0.10, depth); if (wp.y < cam.y - 60000.0) a = 1.0;
 	ALPHA = dist > 5000.0 ? max(a, smoothstep(5000.0, 8000.0, dist)) : a;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.55)), 0.0)).xyz); FOG = ap;
 }

@@ -11,6 +11,7 @@ var grain := 0.018
 var expo := 1.7
 var sun := Vector3.UP                          # direction to the light
 var light := Vector3.ZERO                      # colour of the shafts, zero: none
+var water := 0.0                               # level of the sea or of the lake near the camera
 var show := false                              # draws only the occlusion (tests)
 var lum := PackedFloat32Array()                # last reading, 32 x 18 fields
 var count := 0
@@ -82,6 +83,7 @@ func _render_callback(type: int, data: RenderData) -> void:
 	if on > 0.0:
 		var g := (q + Vector2i(7, 7)) / 8; var a := float(s.x) / s.y
 		_run("shaft", [_tex(0, _near, dep), _img(1, s1)], [q.x, q.y, uv.x, uv.y, 1.0, 0.75, a, 0.0], g); _run("shaft", [_tex(0, _lin, s1), _img(1, s2)], [q.x, q.y, uv.x, uv.y, 0.0, 0.75, a, 0.0], g)
-	var push := PackedFloat32Array([s.x, s.y, uv.x, uv.y, light.x, light.y, light.z, on, tn.x, tn.y, n, f, amount, sharp, expo, fmod(_t * 7.31, 91.0), vig, grain, float(show), 0.0]).to_byte_array()
+	var up := sd.get_cam_transform().basis.inverse() * Vector3.UP
+	var push := PackedFloat32Array([s.x, s.y, uv.x, uv.y, light.x, light.y, light.z, on, tn.x, tn.y, n, f, amount, sharp, expo, fmod(_t * 7.31, 91.0), vig, grain, float(show), 0.0, up.x, up.y, up.z, sd.get_cam_transform().origin.y - water]).to_byte_array()
 	if lite: push.encode_float(76, 2.0); _draw(col, [_tex(0, _near, ao2), _tex(1, _near, ao2), _tex(2, _lin, s2), _tex(3, _near, dep)], push, true); return
 	var tmp := b.get_texture(c, &"tmp"); _draw(tmp, [_tex(0, _lin, col), _tex(1, _near, ao2), _tex(2, _lin, s2), _tex(3, _near, dep)], push); push.encode_float(76, 1.0); _draw(col, [_tex(0, _near, tmp), _tex(1, _near, ao2), _tex(2, _lin, s2), _tex(3, _near, dep)], push)

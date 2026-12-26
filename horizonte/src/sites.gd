@@ -105,7 +105,7 @@ func _bridge() -> void:
 			s.box(Vector3(x, top + 0.8, z + e * hz), Vector3(1.4, 1.0, 1.0)); glow.add(Vector3(x, top + 3.0, z + e * hz), Color(1.0, 0.03, 0.02), 0.9, 0.2, 2.0, 0.25)
 		for k: float in [y - 6.0, y + 20.0, y + 43.0, top - 2.0]: s.box(Vector3(x, k, z), Vector3(1.5, 1.9 if k > y else 1.5, hz)); for e: float in [-1.0, 1.0]: s.box(Vector3(x + 1.5 * e, k, z), Vector3(0.12, 1.2, hz - 2.4))
 	for x: float in [b.x0 + 2.0, b.x1 - 2.0]: var g := World.height(x, z) - 8.0; s.look(1, P * 1.4, 0.9, 0.0, 0.25); s.box(Vector3(x, (g + y - 0.3) * 0.5, z), Vector3(9.0, (y - 0.3 - g) * 0.5, 9.5), Basis.IDENTITY, true)
-	var hang := Solid.new(); hang.look(-1, red * 0.9, 0.5, 0.2); var cab := func(x: float) -> float:
+	var rope := []; var hang := Solid.new(); hang.look(-1, red * 0.9, 0.5, 0.2); var cab := func(x: float) -> float:
 		if x < b.wa: var t: float = (x - b.x0) / (b.wa - b.x0); return lerpf(y + 1.0, top + 1.0, t) - 12.0 * t * (1.0 - t)
 		if x > b.wb: var t: float = (b.x1 - x) / (b.x1 - b.wb); return lerpf(y + 1.0, top + 1.0, t) - 12.0 * t * (1.0 - t)
 		var u: float = (x - (b.wa + b.wb) * 0.5) / ((b.wb - b.wa) * 0.5); return y + 3.4 + (top - y - 2.4) * u * u
@@ -115,13 +115,13 @@ func _bridge() -> void:
 		while x <= b.x1 + 0.1: p.append(Vector3(x, cab.call(x), z + e * hz)); x += 10.0 if x < b.x1 - 10.0 else maxf(b.x1 - x, 0.2)
 		s.tube(p, 0.34, 7); x = b.x0 + 12.0
 		while x < b.x1 - 6.0:
-			var c: float = cab.call(x); if absf(x - b.wa) > 4.0 and absf(x - b.wb) > 4.0 and c - y > 0.8: hang.box(Vector3(x, (c + y - 0.5) * 0.5, z + e * hz), Vector3(0.05, (c - y + 0.5) * 0.5, 0.05))
+			var c: float = cab.call(x); if absf(x - b.wa) > 4.0 and absf(x - b.wb) > 4.0 and c - y > 0.8: rope.append([Vector3(x, y - 0.5, z + e * hz), Vector3(x, c, z + e * hz), 0.075, red * 0.9])
 			x += 10.0
 		s.box(Vector3((b.x0 + b.x1) * 0.5, y + 0.05, z + e * 7.25), Vector3((b.x1 - b.x0) * 0.5, 0.2, 0.12)); hang.box(Vector3((b.x0 + b.x1) * 0.5, y + 1.15, z + e * 7.25), Vector3((b.x1 - b.x0) * 0.5, 0.06, 0.05)); hang.box(Vector3((b.x0 + b.x1) * 0.5, y + 0.7, z + e * 7.25), Vector3((b.x1 - b.x0) * 0.5, 0.03, 0.03)); x = b.x0 + 2.0; st.box(Transform3D(Basis.IDENTITY, Vector3((b.x0 + b.x1) * 0.5, y + 0.7, z + e * 7.3)), Vector3((b.x1 - b.x0) * 0.5, 0.8, 0.15))
 		while x < b.x1: hang.box(Vector3(x, y + 0.6, z + e * 7.25), Vector3(0.05, 0.6, 0.05)); x += 4.0
 		x = b.x0 + 20.0
 		while x < b.x1: glow.add(Vector3(x, y + 7.6, z + e * 5.6), Color(1.0, 0.62, 0.3), 0.6, 0.06); hang.beam(Vector3(x, y, z + e * 7.0), Vector3(x, y + 7.8, z + e * 7.0), 0.14, 0.14); hang.beam(Vector3(x, y + 7.8, z + e * 7.0), Vector3(x, y + 7.75, z + e * 5.4), 0.1, 0.1); x += 40.0
-	Solid.place(self, s.mesh(Solid.material())); Solid.place(self, hang.mesh(Solid.material()), Transform3D.IDENTITY, 1400.0, q > 1); st.solid(s); spawn.bridge = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(b.x1 + 30.0, y + 0.6, z + 1.8))
+	Solid.place(self, s.mesh(Solid.material())); Solid.place(self, hang.mesh(Solid.material()), Transform3D.IDENTITY, 1400.0, q > 1); Solid.ropes(self, rope, 7000.0); st.solid(s); spawn.bridge = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(b.x1 + 30.0, y + 0.6, z + 1.8))
 
 # ---- harbour -----------------------------------------------------------------------------------------------------
 func _harbour() -> void:

@@ -18,12 +18,13 @@ vec3 rings(vec2 p, float f) {
 }
 #ifdef SSR
 // The ray o + R t (camera space) against the depth of the picture. rgb: what it meets, smeared up and down by sp (a rough film draws long streaks); a: distance, -1 if it leaves the picture
-vec4 follow(vec3 o, vec3 R, mat4 pm, vec2 iz, float j, float sp, float rows) {
+vec4 follow(vec3 o, vec3 nv, vec3 R, mat4 pm, vec2 iz, float j, float sp, float rows) {
 	vec4 c0 = pm * vec4(o, 1.0), c1 = pm * vec4(R, 0.0); float t0 = clamp(-o.z * 0.02, 0.10, 3.0), g = pow(240.0 / t0, 1.0 / float(steps)), t = t0 * pow(g, j), pt = 0.0;
 	for (int i = 0; i < steps; i++) {
 		vec4 c = c0 + c1 * t; vec2 u = c.xy / c.w * 0.5 + 0.5; if (c.w < 0.05 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) break;
-		float raw = textureLod(dep, u, 0.0).r, dz = c.w - 1.0 / (raw * iz.x + iz.y);
-		if (raw > 0.0 && dz > 0.02 && dz < 0.5 + (t - pt) * 1.2 + c.w * 0.004) {
+		float raw = textureLod(dep, u, 0.0).r, zd = 1.0 / (raw * iz.x + iz.y), dz = c.w - zd; bool hit = raw > 0.0 && dz > 0.02 && dz < 0.5 + (t - pt) * 1.2 + c.w * 0.004;
+		if (hit) { vec2 ts = vec2(textureSize(dep, 0)), uc = (floor(u * ts) + 0.5) / ts * 2.0 - 1.0; hit = dot(vec3(uc.x / pm[0][0], uc.y / pm[1][1], -1.0) * zd - o, nv) > 0.05; }      // not the ground itself, of which one pixel can span metres
+		if (hit) {
 			float a = pt, b = t; for (int k = 0; k < 5; k++) { float m = (a + b) * 0.5; c = c0 + c1 * m; float r2 = textureLod(dep, c.xy / c.w * 0.5 + 0.5, 0.0).r; if (r2 > 0.0 && c.w > 1.0 / (r2 * iz.x + iz.y)) b = m; else a = m; }
 			c = c0 + c1 * b; u = c.xy / c.w * 0.5 + 0.5; float y = sp * b / (b - o.z) * abs(pm[1][1]) * 0.5, lod = clamp(log2(max(y * rows / 4.0, 1.0)), 0.0, 5.0), w = 0.0; vec3 s = vec3(0.0);
 			for (int k = 0; k < 6; k++) { float q = (float(k) + j) / 3.0 - 1.0, e = exp(-2.2 * q * q); vec2 v = u + vec2((fract(j * 7.0 + float(k) * 0.618) - 0.5) * y * 0.10, q * y); e *= step(0.0, min(v.y, 1.0 - v.y)); s += min(textureLod(scr, v, lod).rgb, vec3(30.0)) * e; w += e; }
@@ -46,7 +47,7 @@ vec4 soak(bool town, vec3 wp, vec3 rel, vec3 n0, vec2 tn, float film, float pud,
 	float j2 = fract(j * 13.7 + 0.31), sm = 1.0 - pud; vec3 side = normalize(vec3(V.z, 0.0, -V.x) + 1e-5), R = reflect(-V, normalize(n + (side * (j2 - 0.5) * 0.030 + normalize(vec3(V.x, 0.0, V.z) + 1e-5) * (j - 0.5) * 0.085) * sm + side * (j2 - 0.5) * 0.006)); R.y = max(R.y, 0.006); R = normalize(R);
 	vec3 c = vec3(0.0); float far = 1e4;
 #ifdef SSR
-	float lost = smoothstep(town ? 90.0 : 50.0, town ? 200.0 : 120.0, dist); vec4 m = lost < 1.0 ? follow(vo, mat3(vm) * R, pm, iz, j, mix(0.17, 0.012, pud), rows) : vec4(0.0); if (m.a > 0.0) far = m.a; else lost = 1.0;
+	float lost = smoothstep(town ? 90.0 : 50.0, town ? 200.0 : 120.0, dist); vec4 m = lost < 1.0 ? follow(vo, mat3(vm) * n0, mat3(vm) * R, pm, iz, j, mix(0.17, 0.012, pud), rows) : vec4(0.0); if (m.a > 0.0) far = m.a; else lost = 1.0;
 	if (lost > 0.0)
 #endif
 	c = town ? mirror(R, wp, open) : sky_at(vec3(R.x, max(R.y, 0.03), R.z), wp.y);

@@ -179,7 +179,7 @@ func height(x: float, z: float) -> float:
 
 func normal(x: float, z: float, e := 1.5) -> Vector3: return Vector3(height(x - e, z) - height(x + e, z), 2.0 * e, height(x, z - e) - height(x, z + e)).normalized()
 
-func water_level(x: float, z: float) -> float:
+func water_level(x: float, z: float, more := 0.0) -> float:
 	for l: Dictionary in info.lakes:
-		if x > l.x0 and x < l.x1 and z > l.z0 and z < l.z1: return l.level
+		if x > l.x0 - more and x < l.x1 + more and z > l.z0 - more and z < l.z1 + more: return l.level
 	return 0.0

@@ -7,6 +7,7 @@ const CHUNK := 48                              # samples per chunk
 var chunks := []                               # {road, from, to, c, lod, node, body}
 var pts := []                                  # per road: resampled positions
 var len_ := []
+var _lay := PackedInt32Array()                 # which of two roads lies on top where they overlap (tools/world/layers.py)
 var ends := PackedVector3Array(); var _way := PackedVector2Array()
 var mat: ShaderMaterial
 var rail_mat: ShaderMaterial
@@ -25,9 +26,9 @@ func setup(quality: int) -> void:
 	var c: Dictionary = World.info.city
 	var bridge: Dictionary = World.info.bridge; var list: Array = World.info.roads.duplicate(); var ga: float = World.height(bridge.x0 - 7.0, bridge.z) - 0.03; var gb: float = World.height(bridge.x1 + 7.0, bridge.z) - 0.03; var bp := []; var bn := roundi((bridge.x1 - bridge.x0 + 14.0) / 8.0)
 	for i in bn + 1: var x: float = lerpf(bridge.x0 - 7.0, bridge.x1 + 7.0, float(i) / bn); bp.append([x, bridge.deck if i > 0 and i < bn else (ga if i == 0 else gb), bridge.z])
-	list.append({name = "bridge", pts = bp}); _bridge = list.size() - 1
+	list.append({name = "bridge", pts = bp, k = bridge.k}); _bridge = list.size() - 1
 	for r: Dictionary in list:
-		var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); _way.append(Vector2(p[1][0] - p[0][0], p[1][2] - p[0][2]).normalized()); _way.append(Vector2(p[-2][0] - p[-1][0], p[-2][2] - p[-1][2]).normalized()); var out := PackedVector3Array(); var carry := 0.0
+		_lay.append(int(r.k)); var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); _way.append(Vector2(p[1][0] - p[0][0], p[1][2] - p[0][2]).normalized()); _way.append(Vector2(p[-2][0] - p[-1][0], p[-2][2] - p[-1][2]).normalized()); var out := PackedVector3Array(); var carry := 0.0
 		for i in p.size() - 1:
 			var q := []
 			for k: int in [i - 1, i, i + 1, i + 2]: var a: Array = p[clampi(k, 0, p.size() - 1)]; q.append(Vector3(a[0], a[1], a[2]))
@@ -65,11 +66,11 @@ func _build(j: Dictionary) -> void:
 		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on: bool = j.road == _bridge or _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
 		var e := 1e9
 		for q in ends: e = minf(e, Vector2(q.x - p.x, q.z - p.z).length())
-		var lift := 0.014 * (int(j.road) % 4) * clampf(1.6 - e / 40.0, 0.0, 1.0)             # where two roads overlap one lies on top
+		var lift := 0.014 * _lay[j.road] * clampf(1.6 - e / 40.0, 0.0, 1.0)             # where two roads overlap one lies on top
 		for x: float in X:
 			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)) + _ramp(q) + lift;
 			if on and a > W + 1.0 and p.y - World.height(q.x, q.z) < 8.0: q.y = World.height(q.x, q.z) - 0.8
-			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, (1.0 if on else 0.0) + 2.0 * (int(j.road) % 4)))
+			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, (1.0 if on else 0.0) + 2.0 * _lay[j.road]))
 		if r > 0:
 			for x in n - 1:
 				var b := (r - 1) * n + x; I.append_array([b, b + n, b + 1, b + 1, b + n, b + n + 1])
