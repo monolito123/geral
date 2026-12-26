@@ -26,7 +26,7 @@ static func inside(x: float, z: float) -> bool: return x > -3720.0 and x < -250.
 func setup(quality: int, flora: Flora = null) -> void:
 	q = quality; _near = [130.0, 200.0, 300.0, 430.0][q]; _old_r = [34.0, 46.0, 62.0, 90.0][q]
 	cells = World.bytes("res://data/city/cells.bin").to_float32_array(); blds = World.bytes("res://data/city/buildings.bin").to_float32_array(); olds = World.bytes("res://data/city/old.bin").to_float32_array(); n_cells = cells.size() / 12; dims = JSON.parse_string(FileAccess.get_file_as_string("res://data/city/old.json"))
-	World._set_global(&"w_yards", World._tex(World.gray("res://data/city/yards.webp"))); _roof_map(); _ground(); _buildings(); _old_town(); _collide()
+	World._set_global(&"w_yards", World._tex(World.gray("res://data/city/yards.webp"))); World._set_global(&"w_lamp", ImageTexture.create_from_image(World.gray("res://data/city/lamps.webp"))); _roof_map(); _ground(); _buildings(); _old_town(); _collide()
 	if flora: _trees(flora)
 
 ## heights of the roofs seen from above, for far shadows and sky occlusion
@@ -92,13 +92,14 @@ static func _wall(b: Surf.Builder, y0 := 0.0, y1 := 1.0, o0 := 0.0, o1 := 0.0, i
 		var e := func(p: Vector3, o: float) -> Vector4: return Vector4(signf(p.x) * inset, o, signf(p.z) * inset, part)
 		b.vert(a + Vector3.UP * y0, nn, e.call(a, o0)); b.vert(c + Vector3.UP * y0, nn, e.call(c, o0)); b.vert(c + Vector3.UP * y1, nn, e.call(c, o1)); b.vert(a + Vector3.UP * y1, nn, e.call(a, o1)); b.quad(v, v + 1, v + 2, v + 3, [a, c, c + Vector3.UP])
 
-static func _ring(b: Surf.Builder, y: float, o0: float, o1: float, out: float, inn := 0.0, part := 2.0) -> void:
+static func _ring(b: Surf.Builder, y: float, o0: float, o1: float, out: float, inn := 0.0, part := 2.0, face := 2.0) -> void:
 	for f: Array in [[Vector3.BACK, Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, 0.5)], [Vector3.FORWARD, Vector3(0.5, 0, -0.5), Vector3(-0.5, 0, -0.5)], [Vector3.RIGHT, Vector3(0.5, 0, 0.5), Vector3(0.5, 0, -0.5)], [Vector3.LEFT, Vector3(-0.5, 0, -0.5), Vector3(-0.5, 0, 0.5)]]:
 		var n: Vector3 = f[0]; var a: Vector3 = f[1]; var c: Vector3 = f[2]; var up := Vector3.UP * y
 		var o := func(p: Vector3, k: float, h: float) -> Vector4: return Vector4(signf(p.x) * k, h, signf(p.z) * k, part)
 		for s: Array in [[n, out, o0, out, o1], [Vector3.UP, out, o1, inn, o1], [Vector3.DOWN, inn, o0, out, o0], [-n, inn, o1, inn, o1 - 1.3]]:
 			if s[0] == -n and inn >= 0.0: continue
-			var v := b.V.size(); b.vert(a + up, s[0], o.call(a, s[1], s[2])); b.vert(c + up, s[0], o.call(c, s[1], s[2])); b.vert(c + up, s[0], o.call(c, s[3], s[4])); b.vert(a + up, s[0], o.call(a, s[3], s[4])); var w := []
+			var v := b.V.size(); for e: Array in [[a, 1, 2], [c, 1, 2], [c, 3, 4], [a, 3, 4]]: var g4: Vector4 = o.call(e[0], s[e[1]], s[e[2]]); g4.w = face if s[0] == n else part; b.vert(e[0] + up, s[0], g4)
+			var w := []
 			for j in 4: var p: Vector3 = (a if j == 0 or j == 3 else c) * 20.0; var g: float = s[1] if j < 2 else s[3]; w.append(p + Vector3(signf(p.x) * g, s[2] if j < 2 else s[4], signf(p.z) * g))
 			b.quad(v, v + 1, v + 2, v + 3, w)
 
@@ -164,7 +165,8 @@ static func shell(kind: int, near: bool, m: Material) -> ArrayMesh:
 			for sx: float in [-1.0, 1.0]: _boxat(b, Vector3(0, 0, 0.5), Vector3(0.2 + sx * 1.2, 1.45, 1.35), Vector3(0.06, 1.25, 0.06), 2.0)
 	elif not near: _wall(b); _flat(b, 0.0)
 	else:
-		_wall(b, 0.0, 1.0); _flat(b, -0.9, -0.3); _ring(b, 0.0, 0.0, 0.5, 0.05)
+		_wall(b, 0.0, 1.0); _flat(b, -0.9, -0.3); _ring(b, 0.0, 0.0, 0.5 if kind == 4 else 0.07, 0.05)
+		if kind < 2: _ring(b, 0.0, 3.17, 3.99, 0.13, 0.0, 10.0, 8.0)                             # board over the shops
 		if kind == 0: _ring(b, 1.0, -0.42, 0.06, 0.38, -0.3); _ring(b, 0.0, 4.02, 4.28, 0.16)
 		else: _ring(b, 1.0, -0.25, 0.04, 0.06, -0.3)
 		if kind == 4: _boxat(b, Vector3(-0.25, 0, 0.5), Vector3(0, 2.1, 0.02), Vector3(2.0, 2.1, 0.06), 3.0); _boxat(b, Vector3(0.05, 0, 0.5), Vector3(0, 2.1, 0.02), Vector3(2.0, 2.1, 0.06), 3.0); _boxat(b, Vector3(0.34, 0, 0.5), Vector3(0, 1.1, 0.02), Vector3(0.5, 1.1, 0.06), 3.0); for i in 4: _boxat(b, Vector3(-0.36 + i * 0.24, 1, 0.0), Vector3(0, -0.4, 0), Vector3(0.7, 0.7, 0.7), 3.0)

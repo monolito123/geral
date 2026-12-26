@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode skip_vertex_transform, cull_back, diffuse_lambert, specular_schlick_ggx;
+#define ROOMS
 #include "city.gdshaderinc"
 // Every ordinary building: a stretched shell whose mouldings keep their size, with windows cut in by ray casting.
 // VERTEX: corner of the unit box. CUSTOM0: offset in metres, part (0 wall, 1 roof, 2 trim, 3 roof unit, 4 pitched roof and gables, 5 door, 6 garage door, 7 zinc, 9 pane). Instance custom: style, tint, seed, sides with windows.
@@ -15,7 +16,7 @@ vec3 pal(int s, float t) {
 }
 void vertex() {
 	vec3 sz = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); mat3 R = mat3(MODEL_MATRIX[0].xyz / sz.x, MODEL_MATRIX[1].xyz / sz.y, MODEL_MATRIX[2].xyz / sz.z);
-	vec3 p = VERTEX * sz + CUSTOM0.xyz; part = floor(CUSTOM0.w + 0.5); p.y += (1.0 - 2.0 * abs(VERTEX.z)) * sz.z * 0.36 * step(0.5, UV2.x);
+	vec3 p = VERTEX * sz + CUSTOM0.xyz; part = floor(CUSTOM0.w + 0.5); if (part == 8.0 || part == 10.0) { int k = int(INSTANCE_CUSTOM.x + 0.5); if (k > 3 || (int(INSTANCE_CUSTOM.w + 0.5) & 4) != 0) p = vec3(0.0, 1.0, 0.0); part = part == 8.0 ? 0.0 : 2.0; } p.y += (1.0 - 2.0 * abs(VERTEX.z)) * sz.z * 0.36 * step(0.5, UV2.x);
 	wp = R * p + MODEL_MATRIX[3].xyz; N0 = normalize(R * NORMAL); vec3 tl = abs(NORMAL.x) > 0.5 ? vec3(0.0, 0.0, -sign(NORMAL.x)) : vec3(NORMAL.z < -0.5 ? -1.0 : 1.0, 0.0, 0.0); T0 = R * tl; bool sx = abs(NORMAL.x) > 0.5; float w = sx ? sz.z : sz.x;
 	fuv = vec2(dot(p, tl) + w * 0.5, p.y); dim = vec4(w, sz.y, sz.z, sx ? 1.0 : 0.0); int s = int(INSTANCE_CUSTOM.x + 0.5); float sd = INSTANCE_CUSTOM.z; tint = pal(s, INSTANCE_CUSTOM.y); trim = vec3(1.0); int fl = int(INSTANCE_CUSTOM.w + 0.5); blind = sx ? ((NORMAL.x > 0.0 ? (fl / 2) % 2 : fl % 2) == 0 ? 1.0 : 0.0) : 0.0; float r1 = h11(sd * 7.1 + 1.0), r2 = h11(sd * 3.7 + 5.0), r3 = h11(sd * 1.9 + 11.0); bool upper = (fl & 4) != 0; snowy = (fl & 8) != 0 ? 1.0 : 0.0;
 	// bay, floor height, window width, window height | sill, recess, frame, ground floor | wall layer, scale, frame tone, seed
@@ -29,21 +30,21 @@ void vertex() {
 	if (upper) { P1.w = 0.0; } if (s == 6 || s == 5) trim = vec3(1.3); else trim = s == 0 ? vec3(0.95, 0.9, 0.8) : tint;
 	NORMAL = mat3(VIEW_MATRIX) * N0; VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
-// a furnished box behind the pane; q from the lower left corner of the room, d.z into it
-vec3 room(vec2 q, vec3 d, vec3 r, float s, float lit) {
-	d.xy = mix(d.xy, vec2(d.x < 0.0 ? -1e-3 : 1e-3, d.y < 0.0 ? -1e-3 : 1e-3), lessThan(abs(d.xy), vec2(1e-3))); vec3 a = vec3(d.x > 0.0 ? r.x - q.x : -q.x, d.y > 0.0 ? r.y - q.y : -q.y, r.z) / d; float t = min(a.x, min(a.y, a.z)); vec3 h = vec3(q, 0.0) + d * t; float dp = h.z / r.z; vec3 wall = mix(vec3(0.62, 0.56, 0.46), vec3(0.50, 0.53, 0.55), h11(s * 5.3)) * (0.75 + 0.4 * h11(s * 2.1)); vec3 c;
-	if (t == a.z) { vec2 e = h.xy / r.xy; c = mix(textureLod(c_alb, vec3(vec2(h11(s) > 0.5 ? e.x : 1.0 - e.x, 1.0 - e.y) * vec2(0.98, 0.96) + 0.01, 16.0), 1.0).rgb * 3.2, wall, 0.25); }
-	else if (t == a.y) c = d.y > 0.0 ? wall * 1.15 : vec3(0.20, 0.13, 0.08) * (0.7 + 0.5 * step(0.5, fract(h.x * 1.6)));
-	else c = wall * (0.72 + 0.2 * step(0.35, fract(h.z * 0.9)));
-	float day = mix(0.75, 0.10, sqrt(clamp(dp, 0.0, 1.0))); vec2 lp = h.xz - vec2(r.x * 0.5, r.z * 0.5); float lamp = 1.1 / (1.0 + dot(lp, lp) * 0.35 + pow(r.y - h.y, 2.0) * 0.3) + 0.25; return c * mix(day, lamp, lit);
+// colours of shop fronts: woodwork and board, letters
+void shop_paint(float h, out vec3 c, out vec3 l) {
+	int i = int(h * 12.0);
+	if (i == 0) { c = vec3(0.018, 0.050, 0.034); l = vec3(0.66, 0.46, 0.17); } else if (i == 1) { c = vec3(0.016, 0.028, 0.070); l = vec3(0.80, 0.78, 0.72); } else if (i == 2) { c = vec3(0.022, 0.022, 0.024); l = vec3(0.70, 0.52, 0.24); } else if (i == 3) { c = vec3(0.110, 0.014, 0.018); l = vec3(0.82, 0.76, 0.60); }
+	else if (i == 4) { c = vec3(0.42, 0.395, 0.335); l = vec3(0.045, 0.040, 0.036); } else if (i == 5) { c = vec3(0.17, 0.095, 0.045); l = vec3(0.80, 0.72, 0.55); } else if (i == 6) { c = vec3(0.060, 0.066, 0.072); l = vec3(0.82, 0.82, 0.80); } else if (i == 7) { c = vec3(0.070, 0.118, 0.128); l = vec3(0.84, 0.82, 0.74); }
+	else if (i == 8) { c = vec3(0.50, 0.49, 0.465); l = vec3(0.10, 0.016, 0.018); } else if (i == 9) { c = vec3(0.050, 0.085, 0.060); l = vec3(0.78, 0.74, 0.62); } else if (i == 10) { c = vec3(0.028, 0.028, 0.030); l = vec3(0.82, 0.82, 0.81); } else { c = vec3(0.19, 0.078, 0.034); l = vec3(0.86, 0.80, 0.66); }
 }
 void fragment() {
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wp), n = N0, U = vec3(0.0, 1.0, 0.0); float dist = distance(CAMERA_POSITION_WORLD, wp); vec2 f = fuv, fw = max(fwidth(fuv), vec2(1e-4)); float open = city_open(wp + n * 2.0); vec4 d1 = texture(w_detail, vec2(f.x, f.y * 0.35) / 11.0 + P2.w * 0.13), d2 = texture(w_detail, (wp.xz + wp.y * vec2(0.7, 0.4)) / 47.0);
 	vec3 alb, em = vec3(0.0); float rough = 0.85, spec = 0.35, occ = 1.0, metal = 0.0; vec2 tuv = f * vec2(P2.y, -P2.y); vec4 w0 = mat_c(tuv, P2.x); vec3 wall = w0.rgb * tint; vec3 tn = vec3(0.0, 0.0, 1.0); if (dist < detail_end) tn = mat_n(tuv, P2.x);
 	float W = dim.x, HH = dim.y;
 	if (part < 0.5) {
-		float cw = W / max(floor(W / P0.x + 0.5), 1.0), gh = P1.w, nf = floor((HH - gh + (gh < 1.0 && gh > 0.1 ? 0.1 : -0.5)) / P0.y); float col = floor(f.x / cw), lx = f.x - (col + 0.5) * cw, vy = f.y - gh, fl = floor(vy / P0.y), ly = vy - fl * P0.y; bool up = vy > 0.0 && fl < nf; vec2 hf = vec2(min(P0.z, cw - 0.10), P0.w) * 0.5, c = vec2(lx, ly - P1.x - hf.y); float sd = h21(vec2(col + P2.w * 13.0, fl + dim.w * 31.0)); float shop = 0.0, rec = P1.y, frame = P1.z; bool ribbon = P0.x < 2.4;
-		if (!up && vy < 0.0 && gh > 1.0) { float sw = W / max(floor(W / (ribbon ? 3.0 : 5.4) + 0.5), 1.0); col = floor(f.x / sw); lx = f.x - (col + 0.5) * sw; hf = vec2(sw * 0.5 - (ribbon ? 0.06 : 0.38), ribbon ? 2.3 : 1.42); c = vec2(lx, f.y - (ribbon ? 2.45 : 1.72)); shop = 1.0; rec = 0.35; frame = 0.07; sd = h21(vec2(col, P2.w * 3.0)); cw = sw; up = true; }
+		float cw = W / max(floor(W / P0.x + 0.5), 1.0), gh = P1.w, nf = floor((HH - gh + (gh < 1.0 && gh > 0.1 ? 0.1 : -0.5)) / P0.y); float col = floor(f.x / cw), lx = f.x - (col + 0.5) * cw, vy = f.y - gh, fl = floor(vy / P0.y), ly = vy - fl * P0.y; bool up = vy > 0.0 && fl < nf; vec2 hf = vec2(min(P0.z, cw - 0.10), P0.w) * 0.5, c = vec2(lx, ly - P1.x - hf.y); float sd = h21(vec2(col + P2.w * 13.0, fl + dim.w * 31.0)); float shop = 0.0, rec = P1.y, frame = P1.z; bool ribbon = P0.x < 2.4; vec3 sc_ = vec3(0.1), lc_ = vec3(0.8); float sk = 0.0, name_ = 0.0;
+		if (!up && vy < 0.0 && gh > 1.0) { float sw = W / max(floor(W / (ribbon ? 3.0 : 5.4) + 0.5), 1.0); col = floor(f.x / sw); lx = f.x - (col + 0.5) * sw; hf = vec2(sw * 0.5 - (ribbon ? 0.06 : 0.28), ribbon ? 2.3 : 1.52); c = vec2(lx, f.y - (ribbon ? 2.45 : 1.54)); shop = 1.0; rec = ribbon ? 0.35 : 0.20; frame = 0.07; sd = h21(vec2(col + 5.0 * floor(dot(N0, vec3(1.0, 0.0, 2.0)) + 0.5), P2.w * 3.0)); cw = sw; up = true; }
+		if (shop > 0.5) { float hk = h11(sd * 41.0 + 3.0); sk = ribbon ? 9.0 : (hk < 0.09 ? -1.0 : floor((hk - 0.09) / 0.91 * 11.0)); if (sk == 9.0 && !ribbon && h11(sd * 43.0) > 0.35) sk = 10.0; }
 		up = up && blind < 0.5; float cov = 0.0;
 		if (up) { cov = box1(c.x, hf.x, fw.x) * box1(c.y, hf.y, fw.y); float far = smoothstep(0.30, 0.9, max(fw.x / cw, fw.y / P0.y) * 1.6); cov = mix(cov, 4.0 * hf.x * hf.y / (cw * (shop > 0.5 ? gh : P0.y)), far); }
 		// the wall itself
@@ -58,7 +59,13 @@ void fragment() {
 				}
 				occ *= 1.0 - 0.45 * exp(-max(under - 0.12, 0.0) * 5.0) * step(0.12, under) * box1(c.x, hf.x + 0.10, 0.1); stain = exp(-max(under, 0.0) * 1.3) * step(0.0, under) * smoothstep(0.05, 0.0, abs(abs(c.x) - hf.x - 0.02) - 0.05) * smoothstep(0.35, 0.7, d1.b);
 				if (P2.x < 3.5 && P2.x > 1.5) { float belt = box1(ly - 0.10, 0.10, fw.y); alb = mix(alb, vec3(0.36, 0.345, 0.31), belt * 0.8); occ *= 1.0 - 0.4 * smoothstep(P0.y - 0.5, P0.y, ly); }
-			} else if (shop > 0.5 && !ribbon) { float fas = box1(f.y - 3.62, 0.36, fw.y); float hs = h11(sd * 9.0); vec3 sg = hs < 0.2 ? vec3(0.022, 0.024, 0.028) : (hs < 0.36 ? vec3(0.020, 0.060, 0.042) : (hs < 0.5 ? vec3(0.018, 0.035, 0.085) : (hs < 0.62 ? vec3(0.13, 0.018, 0.022) : (hs < 0.76 ? vec3(0.42, 0.39, 0.33) : (hs < 0.9 ? vec3(0.16, 0.10, 0.06) : vec3(0.10, 0.11, 0.12)))))); alb = mix(alb, sg, fas * step(0.25, sd)); em += sg * LAMP * 5.0 * fas * night * step(0.55, sd); occ *= 1.0 - 0.35 * smoothstep(3.0, 3.24, f.y) * step(f.y, 3.24); }
+			} else if (shop > 0.5 && !ribbon) {
+				// woodwork beside the panes, the board above them with the name of the shop
+				shop_paint(h11(sd * 9.0 + 1.0), sc_, lc_); float timber = step(h11(sd * 11.0 + 2.0), 0.62), side_ = box1(f.y - 1.55, 1.62, fw.y) * timber, top_ = box1(f.y - 3.58, 0.41, fw.y), edge = box1(abs(f.y - 3.58) - 0.385, 0.028, fw.y); float grain = 0.86 + 0.28 * d1.g, cell = min(cw - 0.5, 4.5); vec2 lu = vec2(c.x / cell + 0.5, (f.y - 3.575) * 8.0 / cell + 0.5); name_ = sk < 0.0 ? 33.0 + floor(h11(sd * 77.0) * 4.99) : sk * 3.0 + floor(h11(sd * 77.0) * 2.99);
+				float ld = lettering(lu, name_, fw.x / cell) * cell, ls = lettering(lu + vec2(-0.010, 0.016 * 8.0) / cell, name_, fw.x / cell) * cell, on = clamp(ld / max(max(fw.x, fw.y), 0.002) + 0.5, 0.0, 1.0), sha = clamp(ls / 0.02 + 0.5, 0.0, 1.0);
+				float pan = side_ * smoothstep(0.012 + fw.x, 0.0, abs(abs(abs(c.x) - hf.x - 0.14) - 0.085)) * step(0.45, f.y) * step(f.y, 2.95); alb = mix(alb, sc_ * grain * (1.0 - 0.45 * pan), max(side_, top_)); tn = mix(tn, vec3(0.0, 0.0, 1.0), max(side_, top_)); rough = mix(rough, 0.42, max(side_, top_)); alb = mix(alb, sc_ * 1.7 + 0.02, edge * top_ * 0.7); alb *= 1.0 - 0.55 * sha * (1.0 - on) * top_; alb = mix(alb, lc_ * (0.9 + 0.2 * d1.g), on * top_); rough = mix(rough, 0.35, on * top_);
+				float glow = step(0.45, h11(sd * 19.0)) * night * step(0.0, sk); em += (lc_ * on * 13.0 * glow + sc_ * (3.0 * (1.0 - glow) * night + 1.6 * glow * exp(min(ld, 0.0) * 16.0)) + lc_ * on * (1.0 - glow) * night * 2.5) * LAMP * top_;
+				occ *= 1.0 - 0.45 * smoothstep(2.95, 3.16, f.y) * step(f.y, 3.17); }
 		}
 		alb *= 1.0 - 0.45 * stain - 0.30 * smoothstep(1.4, 0.0, f.y) * (0.4 + 0.6 * d1.b) * step(0.5, P1.w); 
 		float streak = smoothstep(0.55, 0.8, texture(w_detail, vec2(f.x / 3.1, f.y / 46.0) + P2.w).g) * smoothstep(HH - 7.0, HH, f.y); alb *= 1.0 - 0.35 * streak;
@@ -70,15 +77,25 @@ void fragment() {
 			if (side > 0.5) { wc = mix(wall * 0.9, vec3(0.34, 0.325, 0.29), 0.5); wn = sn; wo = mix(0.9, 0.42, dp); alb = mix(alb, wc, cov); n = normalize(mix(n, wn, cov)); occ *= mix(1.0, wo, cov); rough = 0.85; }
 			else {
 				// frames, then glass
-				vec2 e = hf - abs(q); float wide = hf.x * 2.0, m = clamp((frame - min(e.x, e.y)) / max(max(fw.x, fw.y), 0.004) + 0.5, 0.0, 1.0); if (!ribbon) { float mu = wide > 2.4 ? abs(abs(q.x) - wide / 6.0) : abs(q.x); m = max(m, box1(mu, frame * 0.5, fw.x)); m = max(m, box1(q.y - hf.y * (shop > 0.5 ? 0.55 : 0.34), frame * 0.45, fw.y)); } m = mix(m, 0.18, smoothstep(0.12, 0.4, fw.x));
-				float lit = night * step(shop > 0.5 ? 0.25 : (ribbon ? 0.52 : 0.60), h11(sd * 17.0 + 3.0)); vec3 rs = vec3(ribbon ? cw * 3.0 : cw, shop > 0.5 ? 3.3 : (ribbon ? 3.0 : 2.7), ribbon ? 7.0 : 4.6); float rx = ribbon ? (mod(col, 3.0) + 0.5) * cw + q.x : q.x + cw * 0.5; float cs = ribbon ? h21(vec2(floor(col / 3.0) + P2.w * 13.0, fl + 7.0)) : sd; if (ribbon) lit = night * step(0.45, h11(cs * 17.0 + 3.0));
-				vec3 skyl = sky_at(normalize(N0 + vec3(0.0, 0.7, 0.0)), wp.y) * open, inr; skyl = mix(skyl, vec3(dot(skyl, vec3(0.25, 0.6, 0.15))), 0.65); float warm = h11(sd * 23.0); vec3 lamp = mix(LAMP, LAMP.rrr * vec3(0.95, 1.0, 1.0), ribbon ? 0.8 : warm * 0.5) * (0.6 + 1.2 * h11(sd * 31.0));
-				if (near) inr = room(vec2(rx, clamp(q.y + hf.y + (shop > 0.5 ? 0.25 : P1.x), 0.02, rs.y - 0.02)), normalize(td), rs, cs, step(0.01, lit)); else inr = vec3(0.16);
-				inr *= mix(skyl * 0.30, lamp * 1.6, step(0.01, lit));
+				vec2 e = hf - abs(q); float wide = hf.x * 2.0, fa = max(max(fw.x, fw.y), 0.004), m; vec3 fc = vec3(P2.z) * (0.8 + 0.3 * d1.g), over = vec3(0.0); float oa = 0.0, fr = 0.5;
+				if (shop > 0.5 && !ribbon) {
+					fc = sc_ * (0.85 + 0.3 * d1.g); fr = 0.42; float yy = q.y + 1.54, hd = h11(sd * 29.0), dx = cw > 4.6 && hd > 0.66 ? 0.0 : (hd < 0.33 ? -1.0 : 1.0) * (hf.x - 0.60), xd = q.x - dx, ind = box1(xd, 0.52, fa), a0 = q.x < dx ? -hf.x : dx + 0.56, a1 = q.x < dx ? dx - 0.56 : hf.x, nn = max(floor((a1 - a0) / 1.7 + 0.5), 1.0), mu = (q.x - a0) / max((a1 - a0) / nn, 0.1); mu = abs(mu - floor(mu + 0.5)) * max((a1 - a0) / nn, 0.1);
+					float riser = (1.0 - ind) * box1(yy, 0.44, fa), bars = max(max(box1(e.x, 0.06, fa), box1(yy - 3.04, 0.07, fa)), max(box1(yy - 2.44, 0.032, fa), (1.0 - ind) * max(box1(mu, 0.026, fa), box1(yy - 0.45, 0.04, fa)))), leaf = max(box1(abs(xd) - 0.54, 0.045, fa), ind * step(yy, 2.44) * max(max(box1(abs(xd) - 0.47, 0.055, fa), box1(yy - 2.36, 0.055, fa)), box1(yy, 0.24, fa)));
+					m = clamp(max(max(riser, bars), leaf), 0.0, 1.0); float gr = riser * smoothstep(0.012 + fa, 0.0, abs(max(abs(mod(mu, 10.0) - 0.0) * -1.0 + 0.11, abs(yy - 0.21) - 0.13))); fc *= 1.0 - 0.45 * gr; float han = box1(xd - 0.40 * (dx > 0.0 ? -1.0 : 1.0), 0.014, fa) * box1(yy - 1.10, 0.27, fa); oa = han; over = vec3(0.32, 0.31, 0.29); fc = mix(fc, vec3(0.20, 0.19, 0.175), box1(yy, 0.035, fa));
+					if (sk < 0.0) { float sl = fract(yy / 0.095); fc = mix(vec3(0.36, 0.37, 0.38), vec3(0.17, 0.20, 0.22), step(0.5, h11(sd * 83.0))) * (0.75 + 0.5 * d1.r) * (1.0 - 0.45 * smoothstep(0.80, 1.0, sl) * smoothstep(0.030, 0.012, fw.y)); m = max(m * 0.0, 1.0); wn = normalize(N0 + U * (0.5 - sl) * 0.5 * smoothstep(0.030, 0.012, fw.y)); fr = 0.5; oa = 0.0; }
+				} else { m = clamp((frame - min(e.x, e.y)) / fa + 0.5, 0.0, 1.0); if (!ribbon) { float mu = wide > 2.4 ? abs(abs(q.x) - wide / 6.0) : abs(q.x); m = max(m, box1(mu, frame * 0.5, fw.x)); m = max(m, box1(q.y - hf.y * 0.34, frame * 0.45, fw.y)); } }
+				m = mix(m, shop > 0.5 && !ribbon ? 0.26 : 0.18, smoothstep(0.12, 0.4, fw.x));
+				float lit = night * step(shop > 0.5 ? 0.16 : (ribbon ? 0.52 : 0.60), h11(sd * 17.0 + 3.0)); vec3 rs = vec3(ribbon ? cw * 3.0 : cw, shop > 0.5 ? (ribbon ? 5.2 : 3.3) : (ribbon ? 3.0 : 2.7), shop > 0.5 ? 6.5 : (ribbon ? 7.0 : 4.6)); float rx = ribbon ? (mod(col, 3.0) + 0.5) * cw + q.x : q.x + cw * 0.5; float cs = ribbon ? h21(vec2(floor(col / 3.0) + P2.w * 13.0, fl + 7.0)) : sd; if (ribbon) lit = night * step(0.45, h11(cs * 17.0 + 3.0));
+				vec3 skyl = sky_at(normalize(N0 + vec3(0.0, 0.7, 0.0)), wp.y) * open, inr; skyl = mix(skyl, vec3(dot(skyl, vec3(0.25, 0.6, 0.15))), 0.65); float warm = h11(sd * 23.0); vec3 lamp = mix(LAMP, LAMP.rrr * vec3(0.95, 1.0, 1.0), ribbon ? 0.8 : (shop > 0.5 ? 0.35 + 0.35 * warm : warm * 0.5)) * (0.6 + 1.2 * h11(sd * 31.0));
+				vec2 ry = vec2(rx, q.y + hf.y + (shop > 0.5 ? (ribbon ? 0.15 : 0.02) : P1.x)) / rs.xy; float rl = shop > 0.5 ? max(sk, 0.0) : (ribbon ? 15.0 + step(0.72, h11(cs * 5.0)) : 11.0 + floor(h11(cs * 5.0) * 3.999)); if (fract(cs * 91.7) > 0.5) rl += 100.0;
+				vec4 pic = vec4(0.26, 0.25, 0.23, 0.6); if (near) { vec3 dn = td; pic = interior(clamp(ry, vec2(0.004), vec2(0.996)), dn.xy / dn.z * rs.z / rs.xy, rl, log2(max(max(fw.x * 1024.0 / rs.x, fw.y * 512.0 / rs.y) * 0.8, 1.0)), dist < relief_end); }
+				inr = pic.rgb * mix(skyl * (shop > 0.5 ? mix(0.62, 0.26, pic.a) : mix(0.46, 0.13, pic.a)), lamp * (ribbon ? 1.5 : (shop > 0.5 ? 2.3 : 2.4)), step(0.01, lit));
 				// curtains and blinds just behind the pane
-				if (shop < 0.5) { float bl = h11(sd * 41.0), ct = h11(sd * 53.0); float y01 = (hf.y - q.y) / (2.0 * hf.y); vec3 cl = vec3(0.62, 0.60, 0.55); float cc = 0.0; if (bl < 0.35) cc = smoothstep(0.01, 0.0, y01 - bl * 2.2 - 0.12); else if (ct < 0.55 && !ribbon) { float cx = abs(q.x) / hf.x; cc = smoothstep(0.0, 0.03, cx - 0.35 - ct); vec3 cv = textureLod(c_alb, vec3(vec2(fract(q.x * 0.35 + ct * 3.0) * 0.45 + 0.02, y01 * 0.72 + 0.03), 15.0), 1.5).rgb; cl = cv; } inr = mix(inr, cl * mix(skyl * 0.42 + sun_rad * max(dot(sun_dir, N0), 0.0) * 0.10 * open, lamp * 1.1, step(0.01, lit)), cc); }
+				if (shop < 0.5) { float bl = h11(sd * 41.0), ct = h11(sd * 53.0); float y01 = (hf.y - q.y) / (2.0 * hf.y); vec3 cl = vec3(0.62, 0.60, 0.55); float cc = 0.0; if (bl < 0.30) { cc = smoothstep(0.01, 0.0, y01 - bl * 2.5 - 0.12); cl *= ribbon || bl < 0.12 ? 0.80 + 0.28 * smoothstep(0.02, 0.008, fw.y) * smoothstep(0.2, 0.8, fract(q.y / 0.05)) : 1.0; } else if (ct < 0.55 && !ribbon) { float cx = abs(q.x) / hf.x; cc = smoothstep(0.0, 0.03, cx - 0.35 - ct); vec3 cv = textureLod(c_alb, vec3(vec2(fract(q.x * 0.35 + ct * 3.0) * 0.45 + 0.02, y01 * 0.72 + 0.03), 15.0), 1.5).rgb; cl = cv; } inr = mix(inr, cl * mix(skyl * 0.42 + sun_rad * max(dot(sun_dir, N0), 0.0) * 0.10 * open, lamp * 1.1, step(0.01, lit)), cc); }
+				// the name once more on the pane, in small letters
+				else if (!ribbon && sk > -0.5 && h11(sd * 59.0) < 0.45) { float vl = lettering(vec2(q.x / 1.7 + 0.5, (q.y + 1.54 - 2.72) * 8.0 / 1.7 + 0.5), name_, fw.x / 1.7) * 1.7; inr = mix(inr, vec3(0.75) * (skyl * 0.8 + lamp * 1.5 * lit), clamp(vl / fa + 0.5, 0.0, 1.0) * 0.9); }
 				float nv = max(dot(V, N0), 0.0), F0 = ribbon && P2.x == 11.0 ? 0.24 : 0.075, F = F0 + (1.0 - F0) * pow(1.0 - nv, 5.0); vec3 wob = (vec3(h11(sd * 61.0), h11(sd * 67.0), h11(sd * 71.0)) - 0.5) * 0.02; vec3 rn = normalize(N0 + wob + (texture(w_detail, f * 0.12).rgb - 0.5) * 0.012); vec3 rf = mirror(reflect(-V, rn), wp, open); if (ribbon && P2.x == 11.0) rf *= mix(vec3(0.85, 0.95, 1.0), vec3(0.95, 0.9, 0.8), h11(P2.w * 77.0));
-				vec3 glass = inr * (1.0 - F) * (ribbon ? vec3(0.55, 0.62, 0.62) : vec3(0.9)) + rf * F; float g = cov * (1.0 - m), sh = dp < 1.0 ? 1.0 : 1.0; em = mix(em, glass, g); vec3 fc = vec3(P2.z) * (0.8 + 0.3 * d1.g); alb = mix(alb, fc, cov * m); alb *= 1.0 - g; n = normalize(mix(n, N0, cov)); rough = mix(rough, mix(0.5, 0.08, g / max(cov, 1e-3)), cov); spec = mix(spec, 0.0, g); occ *= mix(1.0, 0.62, cov * m);
+				vec3 glass = inr * (1.0 - F) * (ribbon ? vec3(0.55, 0.62, 0.62) : vec3(0.9)) + rf * F; m = max(m, oa); fc = mix(fc, over, oa); float g = cov * (1.0 - m); em = mix(em, glass, g) * mix(1.0, 1.0 - cov, m); alb = mix(alb, fc, cov * m); alb *= 1.0 - g; n = normalize(mix(n, wn, cov)); rough = mix(rough, mix(mix(fr, 0.25, oa), 0.08, g / max(cov, 1e-3)), cov); spec = mix(spec, 0.0, g); occ *= mix(1.0, 0.62, cov * m);
 			}
 		}
 		occ *= mix(1.0, 0.55, smoothstep(0.9, 0.0, HH - f.y) * step(0.5, P1.w));
@@ -95,7 +112,7 @@ void fragment() {
 	else { vec2 q = vec2(dot(wp, T0), wp.y * 1.6 + dot(wp, cross(T0, U)) * 0.9); float l = P2.w > 170.0 ? 9.0 : 8.0; if (abs(N0.y) < 0.25) { alb = wall; } else { float rk = h11(P2.w * 5.0); vec3 rc = P2.x == 4.0 || rk < 0.36 ? vec3(3.4, 1.35, 0.85) : (rk < 0.52 ? vec3(1.75, 1.05, 0.75) : (rk < 0.68 ? vec3(0.78, 0.84, 0.95) : vec3(1.1))); alb = mat_c(q * 0.45, 8.0).rgb * rc * (0.7 + 0.6 * d2.r); n = bump(N0, wp, q * 0.45, mat_n(q * 0.45, 8.0)); } rough = 0.8; }
 	if (snowy > 0.5) { float sn = smoothstep(0.35, 0.6, N0.y + (d2.r - 0.5) * 0.25) * smoothstep(0.18, 0.42, d1.r + 0.25); alb = mix(alb, vec3(0.80, 0.84, 0.90), sn); rough = mix(rough, 0.75, sn); n = normalize(mix(n, N0, sn * 0.8)); }
 	// street lamps wash the lowest floors
-	if (night > 0.01 && part < 0.5) em += alb * LAMP * 1.6 * night * exp(-f.y * 0.16) * step(0.5, P1.w);
+	if (night > 0.01 && f.y < 30.0) { float lp_ = lamp_pool(wp.xz + N0.xz * 3.6); em += alb * LAMP * night * (0.10 + 5.2 * lp_ * (0.75 + 0.25 * N0.y)) * smoothstep(17.0, 4.0, f.y) * (0.35 + 0.65 * smoothstep(12.0, 7.0, f.y)) * occ; }
 	float wt = wet * 0.6; alb *= 1.0 - 0.3 * wt; rough = mix(rough, 0.4, wt * 0.6);
 	float sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (dot(N0, sun_dir) > 0.0 && sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N0 * 1.5, 5.0, 8), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; EMISSION = em * tt; ROUGHNESS = rough; SPECULAR = spec; f0_v = mix(0.02, 0.10, step(rough, 0.2)); METALLIC = metal; AO = occ * open; AO_LIGHT_AFFECT = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun; trans_k = 0.0;

@@ -3,15 +3,18 @@ extends Object
 ## Textures shared by all built surfaces, and a small mesh builder.
 static var alb: Texture2DArray
 static var nrm: Texture2DArray
+static var rooms: Texture2DArray; static var signs: Texture2D; static var relief := 0.0            # interiors behind windows, names of shops
 static var shadow_end := 240.0
 
 static func load_all(small: bool) -> void:
 	var a := []; var n := []
 	for i in 23: a.append("res://data/city/a_%02d.ktx2" % i); n.append("res://data/city/n_%02d.ktx2" % i)
 	alb = Tex.array(a, 1 if small else 0); nrm = Tex.array(n, 1 if small else 0)
+	var r := []; for i in 17: r.append("res://data/city/room_%02d.ktx2" % i)
+	rooms = Tex.array(r, 1 if small else 0); var g := World.gray("res://data/city/signs.webp"); g.generate_mipmaps(); signs = ImageTexture.create_from_image(g)
 
 static func bind(m: ShaderMaterial) -> ShaderMaterial:
-	m.set_shader_parameter("c_alb", alb); m.set_shader_parameter("c_nrm", nrm); m.set_shader_parameter("SHADOW_END", shadow_end); return m
+	m.set_shader_parameter("c_alb", alb); m.set_shader_parameter("c_nrm", nrm); m.set_shader_parameter("SHADOW_END", shadow_end); m.set_shader_parameter("rooms", rooms); m.set_shader_parameter("signs", signs); m.set_shader_parameter("relief_end", relief); return m
 
 static func mat(shader: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % shader); return bind(m)

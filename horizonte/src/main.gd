@@ -20,7 +20,7 @@ func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
 func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
 func build() -> void:
-	Tex.skip = 1 if q < 2 else 0; sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); cliffs.setup(q, terrain.mat); add_child(cliffs); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
+	Tex.skip = 1 if q < 2 else 0; sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); cliffs.setup(q, terrain.mat); add_child(cliffs); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.relief = [0.0, 0.0, 26.0, 60.0][q]; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
 
 ## everything around a point, at once
 func settle(p: Vector3) -> void:

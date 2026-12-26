@@ -146,6 +146,10 @@ w_yards={
 "type": "sampler2D",
 "value": ""
 }
+w_lamp={
+"type": "sampler2D",
+"value": ""
+}
 w_detail={
 "type": "sampler2D",
 "value": ""

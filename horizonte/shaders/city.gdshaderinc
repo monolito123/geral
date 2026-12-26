@@ -12,6 +12,33 @@ float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return f
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec4 mat_c(vec2 uv, float l) { return texture(c_alb, vec3(uv, l)); }
 vec3 mat_n(vec2 uv, float l) { return texture(c_nrm, vec3(uv, l)).xyz * 2.0 - 1.0; }
+#ifdef ROOMS
+// Furnished rooms behind the panes (tools/city/rooms.py): pictures taken from one room depth in front of the window; alpha: how deep every point lies.
+uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D signs : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float relief_end = 0.0;
+float room_depth(vec2 x, vec2 g, float b, float l) { vec2 u = x + g * b; return textureLod(rooms, vec3(0.5 + u.x, 0.5 - u.y, l), 0.0).a; }
+// q: where the ray meets the pane, 0..1 from the lower left corner; k: its slope in room sizes per room depth; l: which room, + 100: mirrored. rgb and the depth reached
+vec4 interior(vec2 q, vec2 k, float l, float lod, bool deep) {
+	if (l > 99.0) { l -= 100.0; q.x = 1.0 - q.x; k.x = -k.x; }
+	vec2 x = q - 0.5; k = mix(k, vec2(1e-4), lessThan(abs(k), vec2(1e-4))); vec2 e = (0.5 * sign(k) - x) / k; float s = min(min(e.x, e.y), 1.0), t = 2.0 * s / (1.0 + s);                          // where it leaves the empty box
+	if (deep) {
+		vec2 g = (k - x) * 0.5; float px = length(g * vec2(1024.0, 512.0)), n = clamp(ceil(px * t / 9.0), 8.0, 40.0), dt = t / n, a = 0.0, was = 1.0; bool hit = false;
+		for (float i = 0.0; i < n; i++) {
+			float b = a + dt, d = room_depth(x, g, b, l) - b;
+			if (d < 0.0 && was >= 0.0) {
+				float lo = a, hi = b; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; if (room_depth(x, g, m, l) < m) hi = m; else lo = m; }
+				float st = 3.0 / max(px, 20.0); if (room_depth(x, g, hi + st, l) - hi - st > -st * 1.6 - 0.02) { t = hi; hit = true; break; }      // a surface; otherwise the ray slips past the edge of something
+			}
+			was = d; a = b;
+		}
+		if (!hit && was < -0.02) lod = max(lod, 4.0);                                                 // what the picture does not show: a soft guess
+	}
+	return vec4(textureLod(rooms, vec3(0.5 + x.x * (1.0 - t * 0.5) + k.x * t * 0.5, 0.5 - x.y * (1.0 - t * 0.5) - k.y * t * 0.5, l), lod).rgb, t);
+}
+// a name of the sign sheet: distance to the edge of the letters in cell widths, positive inside. u: 0..1 across the cell, i: number of the name
+float lettering(vec2 u, float i, float fu) { if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return -1.0; return (textureLod(signs, vec2((mod(i, 2.0) + clamp(u.x, 0.002, 0.998)) * 0.5, (floor(i * 0.5) + 1.0 - clamp(u.y, 0.01, 0.99)) / 20.0), log2(max(fu * 512.0, 1.0))).r - 0.5) * 10.0 / 512.0; }
+#endif
 // sky seen from here, from the mean height of what stands around
 float city_open(vec3 p) {
 	vec2 u = city_uv(p.xz); if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return 1.0;
