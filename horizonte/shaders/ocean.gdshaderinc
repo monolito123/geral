@@ -44,14 +44,16 @@ vec3 to_lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 uniform sampler2D scr : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D dep : hint_depth_texture, filter_nearest, repeat_disable;
 /* What the picture itself shows of the far shore, of ships and houses: the mirrored ray is followed through the depth buffer. */
-vec4 mirror(vec3 o, vec3 R, mat4 vp, vec2 iz, float dist, vec2 px) {
-	vec4 c0 = vp * vec4(o, 1.0), c1 = vp * vec4(R, 0.0); float t0 = clamp(dist * 0.03, 0.7, 60.0), g = pow(6000.0 / t0, 1.0 / 22.0), j = fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))), t = t0 * pow(g, j), pt = t0 * 0.5;
+vec4 mirror(vec3 o, vec3 R, mat4 vp, vec2 iz, float dist, float j) {
+	vec4 c0 = vp * vec4(o, 1.0), c1 = vp * vec4(R, 0.0); float t0 = clamp(dist * 0.03, 0.7, 60.0), g = pow(6000.0 / t0, 1.0 / 22.0), t = t0 * pow(g, j), pt = 0.0;
 	for (int i = 0; i < 22; i++) {
 		vec4 c = c0 + c1 * t; vec2 u = c.xy / c.w * 0.5 + 0.5; if (c.w <= 0.0 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0);
 		float raw = textureLod(dep, u, 0.0).r, dz = c.w - 1.0 / (raw * iz.x + iz.y);
-		float lim = 0.8 + (t - pt) * 1.1 + c.w * 0.004; if (raw > 0.0 && dz > 0.0 && dz < lim) {
-			float a = pt, b = t; for (int k = 0; k < 5; k++) { float m = (a + b) * 0.5; c = c0 + c1 * m; float r2 = textureLod(dep, c.xy / c.w * 0.5 + 0.5, 0.0).r; if (r2 > 0.0 && c.w > 1.0 / (r2 * iz.x + iz.y)) b = m; else a = m; }
-			c = c0 + c1 * b; u = c.xy / c.w * 0.5 + 0.5; vec2 e = min(u, 1.0 - u); return vec4(min(textureLod(scr, u, 0.0).rgb, vec3(40.0)), smoothstep(0.0, 0.07, min(e.x, e.y * 1.4)) * (1.0 - smoothstep(0.55, 1.0, dz / lim)));
+		if (raw > 0.0 && dz > 0.0 && dz < 0.8 + (t - pt) * 1.1 + c.w * 0.004) {
+			float a = pt, b = t; for (int k = 0; k < 6; k++) { float m = (a + b) * 0.5; c = c0 + c1 * m; float r2 = textureLod(dep, c.xy / c.w * 0.5 + 0.5, 0.0).r; if (r2 > 0.0 && c.w > 1.0 / (r2 * iz.x + iz.y)) b = m; else a = m; }
+			// a surface really met lies right at the ray; far off it the ray only slipped behind an edge and goes on
+			c = c0 + c1 * b; u = c.xy / c.w * 0.5 + 0.5; float r3 = textureLod(dep, u, 0.0).r, off = c.w - 1.0 / (max(r3, 1e-7) * iz.x + iz.y), tol = 0.3 + (b - a) * 1.5 + min(c.w * 0.06, 6.0);      // crowns of trees are some metres deep
+			if (r3 > 0.0 && off < tol * 2.5) { vec2 e = min(u, 1.0 - u); return vec4(min(textureLod(scr, u, 0.0).rgb, vec3(40.0)), smoothstep(0.0, 0.07, min(e.x, e.y * 1.4)) * (1.0 - smoothstep(tol, tol * 2.5, off))); }
 		}
 		pt = t; t *= g;
 	}
@@ -120,7 +122,12 @@ void fragment() {
 		}
 	}
 #ifdef MIRROR
-	if (foam < 0.95) { vec4 m = mirror(wp, R, PROJECTION_MATRIX * VIEW_MATRIX, vec2(INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]), dist, FRAGCOORD.xy); float a2 = m.a + refl.a * (1.0 - m.a); refl = vec4((m.rgb * m.a + refl.rgb * refl.a * (1.0 - m.a)) / max(a2, 1e-4), a2); }
+	// the four pixels of a block take their steps along the ray at different places and share what they find; if three of them meet something the fourth has only missed it
+	vec2 px = floor(FRAGCOORD.xy), qd = mod(px, 2.0), qs = 0.5 - qd; qs.y *= sign(dFdyFine(FRAGCOORD.y)); vec4 m = vec4(0.0);
+	if (foam < 0.95) { m = mirror(wp, R, PROJECTION_MATRIX * VIEW_MATRIX, vec2(INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]), dist, 0.25 * (qd.x * 2.0 + abs(qd.x - qd.y) + fract(52.9829189 * fract(dot(floor(px * 0.5), vec2(0.06711056, 0.00583715))) + floor(TIME * 60.0) * 0.618034))); m.rgb *= m.a; }
+	vec4 mq = m + dFdxFine(m) * qs.x; mq += dFdyFine(mq) * qs.y; float reach = length(fwidthFine(wp.xz)), px_m = abs(INV_PROJECTION_MATRIX[1][1]) * 2.0 / VIEWPORT_SIZE.y * dist;
+	if (reach < 4.0 * px_m * max(dist / max(cam.y - wp.y, 0.5), 1.0)) m = mq;      // not where a crest is seen edge-on and its neighbours lie metres away
+	{ float a1 = smoothstep(0.0, 0.74, m.a), a2 = a1 + refl.a * (1.0 - a1); refl = vec4((m.rgb / max(m.a, 1e-4) * a1 + refl.rgb * refl.a * (1.0 - a1)) / max(a2, 1e-4), a2); }
 #endif
 	if (under > 0.0) { vec3 J = textureLod(sky_src, sky_uv(vec3(R.x, max(R.y, 0.02), R.z), cam.y), 0.0).rgb * 0.75; refl = vec4(mix(J, refl.rgb, refl.a), mix(refl.a, 1.0, under)); }      // steep waves mirror other waves, not the land
 	RADIANCE = refl;                            // where nothing is hit the engine's sky reflection is used
