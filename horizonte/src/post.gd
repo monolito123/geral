@@ -71,7 +71,9 @@ func _render_callback(type: int, data: RenderData) -> void:
 	if not full: return
 	var dep := b.get_depth_layer(0)
 	if b.get_msaa_3d() != RenderingServer.VIEWPORT_MSAA_DISABLED and _rd.texture_get_format(dep).format == RenderingDevice.DATA_FORMAT_R32_SFLOAT: full = false; return      # this chip cannot hand over the depth
-	var P := sd.get_cam_projection(); var n := P.get_z_near(); var f := P.get_z_far(); var tn := Vector2(1.0 / P.x.x, 1.0 / P.y.y).abs(); var h := (s + Vector2i.ONE) / 2; var q := (s + Vector2i(3, 3)) / 4
+	var P := sd.get_cam_projection(); var n := P.w.z / (1.0 + P.z.z); var f := P.w.z / maxf(P.z.z, 1e-9)      # the depth that is stored: B / distance - A
+	if P.z.z < -0.5: n = P.get_z_near(); f = P.get_z_far()      # not turned round yet
+	var tn := Vector2(1.0 / P.x.x, 1.0 / P.y.y).abs(); var h := (s + Vector2i.ONE) / 2; var q := (s + Vector2i(3, 3)) / 4
 	var st := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT; var c := &"horizonte"
 	if not b.has_texture(c, &"ao"):
 		for k: Array in [[&"ao", h], [&"ao2", h], [&"s1", q], [&"s2", q]]: b.create_texture(c, k[0], RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, st, RenderingDevice.TEXTURE_SAMPLES_1, k[1], 1, 1, true, false)

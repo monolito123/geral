@@ -37,7 +37,7 @@ void main() {
 	}
 	vec3 add = vec3(0.0);
 	if (p.light.a > 0.0) {
-		vec3 v = normalize(vec3((uv * 2.0 - 1.0) * vec2(p.tanv.x, -p.tanv.y), -1.0)), l = normalize(vec3((p.sun * 2.0 - 1.0) * vec2(p.tanv.x, -p.tanv.y), -1.0)); float m = max(dot(v, l), 0.0), ph = 0.55 * pow(m, 6.0) + 0.45 * pow(m, 40.0), th = d <= 0.0 ? 0.25 : 1.0 - exp(-z / 55.0);
+		vec3 v = normalize(vec3((uv * 2.0 - 1.0) * vec2(p.tanv.x, -p.tanv.y), -1.0)), l = normalize(vec3((p.sun * 2.0 - 1.0) * vec2(p.tanv.x, -p.tanv.y), -1.0)); float m = max(dot(v, l), 0.0), ph = 0.55 * pow(m, 6.0) + 0.45 * pow(m, 40.0), th = d <= 0.0 ? 0.25 : 0.25 - 0.25 * exp(-z / 90.0);
 		add = p.light.rgb * p.light.a * ph * th * textureLod(shaft, uv, 0.0).r;
 	}
 	vec2 w = (uv - 0.5) * vec2(1.0, 0.8); float g2 = (1.0 - p.vig * smoothstep(0.10, 0.62, dot(w, w) * 1.6)) * (1.0 + (hash(gl_FragCoord.xy + p.seed) + hash(gl_FragCoord.yx + p.seed * 1.7 + 11.0) - 1.0) * p.grain); if (!blend) c += add; c *= g2;
