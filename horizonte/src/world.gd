@@ -106,7 +106,13 @@ func _load_ground(small: bool) -> void:
 		else:
 			var a := webp("res://data/ground/%d_a.webp" % i); a.convert(Image.FORMAT_RGBA8); var h := webp("res://data/ground/%d_h.webp" % i); h.convert(Image.FORMAT_L8)
 			if small: a.resize(n, n, Image.INTERPOLATE_LANCZOS); h.resize(n, n, Image.INTERPOLATE_LANCZOS)
-			var r := Gpu.run("res://shaders/ground_pack.glsl", [a.get_data(), h.get_data()], [n * n * 4, n * n * 4], Gpu.bytes([n, float(L[i].bump), L[i].rough, 0.0]), Vector3i(n / 16, n / 16, 1))
+			var hd := h.get_data(); var own := FileAccess.file_exists("res://data/ground/%d_x.webp" % i)
+			if own:
+				for c: String in ["x", "y"]:
+					var e := webp("res://data/ground/%d_%s.webp" % [i, c]); e.convert(Image.FORMAT_L8)
+					if small: e.resize(n, n, Image.INTERPOLATE_LANCZOS)
+					hd.append_array(e.get_data())
+			var r := Gpu.run("res://shaders/ground_pack.glsl", [a.get_data(), hd], [n * n * 4, n * n * 4], Gpu.bytes([n, float(L[i].bump), L[i].rough, 1.0 if own else 0.0]), Vector3i(n / 16, n / 16, 1))
 			A.append(Gpu.etc2(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[0]))); M.append(Gpu.etc2(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[1]), true)); out.append_array(A[i].get_data()); out.append_array(M[i].get_data())
 			progress.emit(0.75 + 0.15 * i / L.size(), "ground"); await get_tree().process_frame
 		mean.append(Vector4(L[i].mean[0], L[i].mean[1], L[i].mean[2], 1.0 / float(L[i].tile)))

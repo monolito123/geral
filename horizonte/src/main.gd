@@ -1,6 +1,6 @@
 extends Node3D
 ## Builds the world and keeps it running around the camera. With --shots or --test it is only a test bench.
-var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new(); var traffic := Traffic.new(); var props := Props.new()
+var sky := SkySystem.new(); var terrain := Terrain.new(); var cliffs := Cliffs.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new(); var traffic := Traffic.new(); var props := Props.new()
 var cam := Camera3D.new(); var args := {}; var q := 2; var vehicles: Array[Vehicle] = []; var game: Game; var ui: UI; var _dolls: Array[Walker] = []; var _next := 0.0
 var _scale := 1.0; var _dyn := 1.0; var _gpu := 0.0; var _cpu := 0.0; var _hold := 4.0; var _best := 1.0
 
@@ -20,11 +20,11 @@ func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
 func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
 func build() -> void:
-	Tex.skip = 1 if q < 2 else 0; sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
+	Tex.skip = 1 if q < 2 else 0; sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); cliffs.setup(q, terrain.mat); add_child(cliffs); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
 
 ## everything around a point, at once
 func settle(p: Vector3) -> void:
-	cam.global_position = p; sky.flush(p); terrain.update(p); flora.update(p, true); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true)
+	cam.global_position = p; sky.flush(p); terrain.update(p); cliffs.update(p, true); flora.update(p, true); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true)
 	for i in 90:
 		if ground.ready_at(p): break
 		await get_tree().physics_frame; ground.update(p, true)
@@ -33,7 +33,7 @@ func settle(p: Vector3) -> void:
 func tick(dt: float) -> void:
 	var p := cam.global_position; var fwd := -cam.global_basis.z; var f := game.here(); if game.mode in ["menu", "photo"]: f = p
 	elif game.veh != null: f += game.veh.linear_velocity * 0.35
-	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); var vw := Flora.cone(cam); flora.update(p, false, vw); ground.update(f); grass.update(p); scatter.update(p, false, vw); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
+	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); var vw := Flora.cone(cam); flora.update(p, false, vw); cliffs.update(p, false, vw); ground.update(f); grass.update(p); scatter.update(p, false, vw); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
 	for v in vehicles: if v.global_position.distance_squared_to(p) < 22500.0 and not v is Ship: th.append([v.global_position, v.linear_velocity, 2.4 if v is Car else 6.0, 1.05 if v is Car else 1.6, -v.global_basis.z])
 	var me := game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0); crowd.night = sky.dark; traffic.night = sky.dark; traffic.wet = sky.wetness
 	if game.mode != "photo" or dt > 0.0: traffic.update(p, fwd, dt, f, me, vehicles)
@@ -91,7 +91,9 @@ func _shots() -> void:
 		var p := Vector3(s.pos[0], s.pos[1], s.pos[2])
 		if s.get("agl", false): p.y += maxf(World.height(p.x, p.z), 0.0)
 		cam.fov = s.get("fov", 60.0); cam.global_position = p; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); sky.time = s.get("t", 11.0); sky.coverage = s.get("cov", 0.42); sky.mist = s.get("mist", 0.0); sky.wetness = s.get("wet", 0.0); sky.update(p, 0.0); sky.shade = s.get("shade", sky.gloom(p, -cam.global_basis.z, city.openness(p)))
-		sky.flush(p); terrain.update(p); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true, Flora.cone(cam)); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true, Flora.cone(cam)); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
+		sky.flush(p); terrain.update(p); cliffs.update(p, true, Flora.cone(cam)); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true, Flora.cone(cam)); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true, Flora.cone(cam)); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
+		for k: String in ["cliffs", "terrain", "grass", "scatter", "flora", "ground"]: (get(k) as Node3D).visible = not k in s.get("hide", [])
+		sky.sun.shadow_enabled = not s.has("noshadow")
 		for k: String in s.get("glob", {}): RenderingServer.global_shader_parameter_set(k, s.glob[k])
 		if cam.get_parent() != self: cam.reparent(self)
 		for v: Vehicle in vehicles: v.queue_free()

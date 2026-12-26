@@ -132,7 +132,9 @@ func _land(cam: Vector3, dt: float) -> void:
 	var c := Vector3.ZERO
 	for o: Vector2 in [Vector2.ZERO, Vector2(130, 0), Vector2(-130, 0), Vector2(0, 130), Vector2(0, -130)]: c += World.land_colour(cam.x + o.x, cam.z + o.y) * 0.2
 	var town := 1.0 - smoothstep(-40.0, 200.0, maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0)); c = c.lerp(Vector3(0.20, 0.19, 0.175), town * 0.8); _bounce = c if dt <= 0.0 else _bounce.lerp(c, 1.0 - exp(-dt * 0.8))
+var _white := 0.0
 func update(cam: Vector3, dt: float) -> void:
+	_white = smoothstep(0.3, 0.8, World.snow(cam.x, cam.z))
 	_land(cam, dt); time = fposmod(time + day_speed * dt, 24.0); dir = sun_vector(time); var hk := maxf(cam.y, 0.0) / 1000.0
 	var moon := -dir; day = smoothstep(-0.10, 0.06, dir.y); var use_moon := dir.y < -0.055; light_dir = moon if use_moon else dir
 	var T := transmittance(hk, light_dir.y); var E := Vector3.ZERO
@@ -168,13 +170,14 @@ func update(cam: Vector3, dt: float) -> void:
 	if _tile >= tot: _tile = 0; _cur = (_cur + 1) % 3; _period = now - _start; _start = now; _bind_maps()
 
 ## The meter of the image effects tells how bright the picture came out; dark woods and streets are opened up, snow is held back.
+## The light meter: opens up in the shade, closes a little in the glare; snow may stay bright.
 func _meter() -> void:
 	var L := post.lum; var g := 0.0; var w := 0.0
 	if L.size() < 576: return
 	for j in 18:
 		var a := lerpf(0.35, 1.0, smoothstep(0.0, 9.0, float(j)))
 		for i in 32: var k := a * (1.0 - absf(i - 15.5) * 0.03); g += log(maxf(L[j * 32 + i] * exposure, 1e-4)) * k; w += k
-	var m := log(exp(g / w) / 0.20) / log(2.0); var nt := smoothstep(0.02, -0.12, dir.y); _ev_t = clampf(-0.62 * minf(m + 0.20, 0.0), 0.0, lerpf(1.7, 1.5, nt)) - clampf(0.36 * maxf(m - 0.40, 0.0), 0.0, 0.9)
+	var m := log(exp(g / w) / 0.20) / log(2.0); var nt := smoothstep(0.02, -0.12, dir.y); _ev_t = clampf(-0.62 * minf(m + 0.20, 0.0), 0.0, lerpf(1.7, 1.5, nt)) - clampf(lerpf(0.36, 0.20, _white) * maxf(m - 0.40, 0.0), 0.0, 0.9)
 
 func _dispatch(a: Array, tn: int, count: int) -> void:
 	var d: Vector3 = a[0]; var l: Vector3 = a[1]; var cam: Vector3 = _cam_at[(_cur + 1) % 3]; var moonE := 0.0022 if d.y < 0.0 else 0.0

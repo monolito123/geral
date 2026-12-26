@@ -22,3 +22,6 @@ float coarse_h(vec2 xz) {
 	vec2 g = xz / 8.0 + 2048.0; ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i);
 	return mix(mix(hraw(i), hraw(i + ivec2(1, 0)), f.x), mix(hraw(i + ivec2(0, 1)), hraw(i + ivec2(1, 1)), f.x), f.y) * (2816.0 / 65535.0) - 256.0;
 }
+// how much snow a place gets: the map, and more of it higher up where it is not too steep
+float snow_at(vec2 xz, float y, float slope, float map, float desert) { return clamp(map + smoothstep(780.0, 1500.0, y + (textureLod(w_detail, xz / 1210.0 + 0.37, 0.0).b - 0.5) * 420.0) * (0.75 - smoothstep(0.10, 0.34, slope) * 0.9) * (1.0 - desert), 0.0, 1.0); }
+float white(vec3 c) { return smoothstep(0.38, 0.56, min(c.r, c.b * 1.12)); }          // snow in the satellite picture
