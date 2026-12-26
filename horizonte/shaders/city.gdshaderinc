@@ -74,4 +74,6 @@ vec3 mirror(vec3 r, vec3 p, float open) { vec4 m = across(r, p, open); return mi
 vec3 bump(vec3 n, vec3 p, vec2 uv, vec3 t) {
 	vec3 px = dFdx(p), py = dFdy(p); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(py, n), b = cross(n, px), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); return normalize(T * m * t.x + B * m * t.y + n * max(t.z, 0.2));
 }
+// where water stands: hollows of the ground, first of all along the kerb. sd: metres inside the kerb line, lev: 0 street, 1 pavement
+float puddle(float hollow, float small, float sd, float lev) { float g = lev < 0.5 ? 0.13 * smoothstep(-1.1, -0.05, sd) : 0.0; return smoothstep(0.55, 0.625, hollow + 0.20 * small + g - 0.05 * lev); }
 float box1(float x, float hw, float f) { return clamp((hw - abs(x)) / max(f, 1e-4) + 0.5, 0.0, 1.0); }

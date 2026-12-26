@@ -57,5 +57,8 @@ void sky() {
 		vec4 cl = mix(cloud(cloud_a, d, cam_a, cloud_max.x), cloud(cloud_b, d, cam_b, cloud_max.y), cloud_mix);
 		L = L * cl.a + cl.rgb;
 	}
+	if (atm.y > 0.0) {      // the mist of the valley, the same sum as in aerial()
+		float mi = exp(-atm.y * atm.z * exp(-max(cam.y - atm.w, 0.0) / atm.z) / max(d.y, 0.002)); vec3 J = textureLod(sky_src, sky_uv(vec3(d.x, max(d.y, -0.06), d.z), cam.y), 0.0).rgb; L = mix(mist_light(J), L, mi);
+	}
 	COLOR = L * (AT_CUBEMAP_PASS ? cube_gain : eye_gain);
 }

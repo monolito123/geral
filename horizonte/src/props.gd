@@ -69,8 +69,8 @@ func _streets() -> void:
 			var at := func(t: float, o: float) -> Vector2: return Vector2(a0 + o, b0 + t) if s == 0 else (Vector2(a1 - o, b0 + t) if s == 1 else (Vector2(a0 + t, b0 + o) if s == 2 else Vector2(a0 + t, b1 - o)))
 			for j in n:
 				var p: Vector2 = at.call((j + 0.5) * st, 0.6); var sc := 1.0 if hw > 8.0 else 0.76
-				if old: put("lantern", p.x, p.y, yaw); glows.add(Vector3(p.x, City.STREET + 4.55, p.y), Color(1.0, 0.70, 0.40), 0.42, 0.045)
-				else: put("lamp", p.x, p.y, yaw, sc); glows.add(Vector3(p.x + sin(yaw) * 2.05 * sc, City.STREET + 0.1 + 8.80 * sc, p.y + cos(yaw) * 2.05 * sc), Color(1.0, 0.66, 0.34), 0.55, 0.05)
+				if old: put("lantern", p.x, p.y, yaw); Wet.head(Vector3(p.x, City.STREET + 4.55, p.y), 0.45); glows.add(Vector3(p.x, City.STREET + 4.55, p.y), Color(1.0, 0.70, 0.40), 0.42, 0.045)
+				else: put("lamp", p.x, p.y, yaw, sc); Wet.head(Vector3(p.x + sin(yaw) * 2.05 * sc, City.STREET + 0.1 + 8.80 * sc, p.y + cos(yaw) * 2.05 * sc)); glows.add(Vector3(p.x + sin(yaw) * 2.05 * sc, City.STREET + 0.1 + 8.80 * sc, p.y + cos(yaw) * 2.05 * sc), Color(1.0, 0.66, 0.34), 0.55, 0.05)
 				if old or L < 24.0: continue
 				var u := _rng.randf(); var busy := zone == 1 or zone == 2 or zone == 4
 				if u < (0.62 if busy else 0.28): p = at.call((j + 0.61) * st, 0.62); put("bin", p.x, p.y, yaw)

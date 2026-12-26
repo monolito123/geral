@@ -41,6 +41,7 @@ common/physics_ticks_per_second=60
 
 [rendering]
 
+reflections/specular_occlusion/enabled=false
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 rendering_device/fallback_to_opengl3=false

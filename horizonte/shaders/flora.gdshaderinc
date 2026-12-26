@@ -12,6 +12,7 @@ vec3 macro_at(vec2 xz, float lod) {
 	vec2 u = world_uv(xz); float y = textureLod(w_macro_y, u, lod).r; vec3 c = textureLod(w_macro_c, u, max(lod - 1.0, 0.0)).rgb; float co = c.r - 0.502, cg = c.g - 0.502;
 	return pow(clamp(vec3(y + co - cg, y + cg, y - co - cg), 0.0, 1.0), vec3(2.2));
 }
+const vec3 ARID = vec3(2.05, 1.85, 2.0);
 // slow sway of the whole plant plus leaf flutter; k = how far out the branch is, ph = its phase. Loops with loop_time (120 s).
 vec3 sway(vec3 base, float h, float k, float ph) {
 	float t = loop_time * TAU / 120.0, w = wind.z, g = 0.6 + 0.4 * sin(t * 11.0 - dot(base.xz, wind.xy) * 0.021) ;

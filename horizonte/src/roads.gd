@@ -20,7 +20,7 @@ var _bridge := -1
 
 func setup(quality: int) -> void:
 	_reach = [420.0, 650.0, 950.0, 1400.0][quality]; _near = [110.0, 170.0, 240.0, 340.0][quality]
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); Surf.bind(mat)
+	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); Surf.bind(mat); Wet.pair(mat, "road_wet", quality)
 	rail_mat = ShaderMaterial.new(); rail_mat.shader = load("res://shaders/metal.gdshader")
 	var c: Dictionary = World.info.city
 	var bridge: Dictionary = World.info.bridge; var list: Array = World.info.roads.duplicate(); var ga: float = World.height(bridge.x0 - 7.0, bridge.z) - 0.03; var gb: float = World.height(bridge.x1 + 7.0, bridge.z) - 0.03; var bp := []; var bn := roundi((bridge.x1 - bridge.x0 + 14.0) / 8.0)
@@ -65,8 +65,9 @@ func _build(j: Dictionary) -> void:
 		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on: bool = j.road == _bridge or _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
 		var e := 1e9
 		for q in ends: e = minf(e, Vector2(q.x - p.x, q.z - p.z).length())
+		var lift := 0.014 * (int(j.road) % 4) * clampf(1.6 - e / 40.0, 0.0, 1.0)             # where two roads overlap one lies on top
 		for x: float in X:
-			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)) + _ramp(q);
+			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)) + _ramp(q) + lift;
 			if on and a > W + 1.0 and p.y - World.height(q.x, q.z) < 8.0: q.y = World.height(q.x, q.z) - 0.8
 			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, (1.0 if on else 0.0) + 2.0 * (int(j.road) % 4)))
 		if r > 0:

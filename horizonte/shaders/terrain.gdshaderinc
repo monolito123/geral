@@ -4,6 +4,7 @@
 #include "relief.gdshaderinc"
 global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_yards : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_paved : filter_linear, repeat_disable;
 global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
@@ -90,6 +91,7 @@ void fragment() {
 	float my = (hq && dist < 1400.0) ? bspline(w_macro_y, uv, 4096.0) : texture(w_macro_y, uv).r;
 	float co = mc.r - 0.50196, cg = mc.g - 0.50196;
 	vec3 macro = to_lin(clamp(vec3(my + co - cg, my + cg, my - co - cg), 0.0, 1.0));
+	float mown = (1.0 - smoothstep(11.0, 21.0, textureLod(w_paved, uv, 0.0).r * 32.0)) * (1.0 - smoothstep(0.12, 0.40, ctl.b)) * (1.0 - smoothstep(0.35, 0.75, ctl.g)) * (1.0 - smoothstep(0.15, 0.45, ctl.r)) * (1.0 - smoothstep(0.2, 0.6, veg.r)); macro = mix(macro, LAWN * clamp(dot(macro, vec3(0.3, 0.6, 0.1)) / 0.085, 0.8, 1.25), mown * 0.85);
 	vec2 nb = texture(w_normal, uv).rg * 2.0 - 1.0;
 	vec4 d1 = texture(w_detail, wp.xz / 256.0), d2 = texture(w_detail, wp.xz / 1210.0 + 0.37);
 	float amp = veg.b * 2.2;
@@ -179,12 +181,12 @@ void fragment() {
 		if (k > 0.0) { vec3 g = texture(g_alb, vec3(wp.xz * g_mean[9].w, 9.0)).rgb / g_mean[9].rgb * vec3(0.30, 0.25, 0.185) * (0.75 + 0.5 * texture(w_detail, wp.xz / 9.0).r); alb = mix(alb, g, k); rough = mix(rough, 0.92, k); }
 	}
 	// shore: soaked sand and a little gloss
-	float soak = smoothstep(1.7, 0.25, wp.y + (var - 0.5) * 1.1) * step(-2.0, wp.y); float w2 = max(soak, wet * (1.0 - steep * 0.5) * (1.0 - snow));
-	alb *= mix(1.0, 0.52, w2); rough = mix(rough, 0.28, w2 * 0.85);
+	float soak = smoothstep(1.7, 0.25, wp.y + (var - 0.5) * 1.1) * step(-2.0, wp.y); float w1 = wet * (1.0 - steep * 0.5) * (1.0 - snow), w2 = max(soak, w1);
+	alb *= mix(1.0, 0.52, w2); rough = mix(mix(rough, 0.55, w1), 0.28, soak * 0.85);
 	if (wp.y < -0.2) alb *= exp(-max(-wp.y, 0.0) * vec3(0.30, 0.075, 0.055));
 	float vis = terrain_sun(uv); sunv = vis * clouds_sun(wp) * smoothstep(-0.10, 0.10, dot(n0, sun_dir));            // no sun on ledges of a wall that faces away
 	vec3 tint; vec4 ap = aerial(cam, wp, tint);
-	ALBEDO = alb * tint; ROUGHNESS = rough; SPECULAR = mix(0.30, 0.5, max(w2, snow)); f0_v = 0.16 * SPECULAR * SPECULAR; METALLIC = 0.0;
+	ALBEDO = alb * tint; ROUGHNESS = rough; SPECULAR = mix(0.30, 0.5, max(soak, snow)); f0_v = 0.16 * SPECULAR * SPECULAR; METALLIC = 0.0;
 	AO = mix(mix(1.0, mc.b, 0.8) * ao * (1.0 - 0.22 * fo * near), 1.0, (1.0 - n0.y) * 0.45); AO_LIGHT_AFFECT = 0.18;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	FOG = ap; trans_k = 0.0;

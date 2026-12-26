@@ -15,8 +15,8 @@ layout(push_constant, std430) uniform P {
 	vec4 off;      // drift xy, evolution, unused
 	ivec4 tile;    // origin, size, map size
 	vec4 az;       // sun direction for the sky table, brightest value the map can hold
-	vec4 amb;      // ambient from the sky above
-	vec4 gnd;      // light bounced from the ground
+	vec4 amb;      // ambient from the sky above, share of closed clouds
+	vec4 gnd;      // light bounced from the ground, light falling on closed clouds from above
 } p;
 const float RG = 6360000.0, BASE = 3300.0, TOP = 6900.0, PI = 3.14159265;
 
@@ -83,7 +83,7 @@ void main() {
 		const float K = 0.028;
 		float tau = od * K, hh = clamp((alt - BASE) / (TOP - BASE), 0.0, 1.0);
 		vec3 S = sunE * (exp(-tau) * ph1 + 0.52 * exp(-tau * 0.42) * ph2 + 0.30 * exp(-tau * 0.14) * ph3) * (1.0 - 0.55 * exp(-s * 9.0) * step(-0.2, c)) * 1.55;
-		S += p.amb.rgb * mix(0.42, 1.0, sqrt(hh)) + p.gnd.rgb * (1.0 - hh) * 0.6;
+		S += p.amb.rgb * mix(0.42, 1.0, sqrt(hh)); S = mix(S, vec3(0.97, 1.0, 1.04) * p.gnd.w * (0.03 + 0.95 / (1.0 + 0.10 * tau)), p.amb.w) + p.gnd.rgb * (1.0 - hh) * 0.6;      // light that has wandered through a closed deck is grey
 		float tr = exp(-s * K * dt);
 		L += T * (1.0 - tr) * S; depth += T * (1.0 - tr) * t; dw += T * (1.0 - tr); T *= tr; t += dt;
 		if (T < 0.012) { T = 0.0; break; }

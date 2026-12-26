@@ -19,7 +19,7 @@ var L1 := 58.0
 var _map: PackedByteArray
 var _mix := PackedInt32Array()
 var _near := []                                # [kind][lod] -> MultiMeshInstance3D
-var _rings := []
+var _rings := []; var _far: Array[ShaderMaterial] = []
 var _blocks := {}
 var _task := -1
 var _out := {}
@@ -52,7 +52,7 @@ func setup(quality: int) -> void:
 				var base: String = DIR + KINDS[k] + "_card" if card else DIR + "bark_" + i.mats[n]
 				mt.set_shader_parameter("alb", Tex.load2d(base + "_a.ktx2")); var hn := FileAccess.file_exists(base + "_n.ktx2"); mt.set_shader_parameter("has_n", hn)
 				if hn: mt.set_shader_parameter("nrm", Tex.load2d(base + "_n.ktx2"))
-				if card: mt.set_shader_parameter("mean_col", Vector3(0.048, 0.060, 0.030)); mt.set_shader_parameter("tint_k", TINT[k]); mt.set_shader_parameter("reach", i.half[0]); mt.set_shader_parameter("leaf", 0.5 if k < 4 else 0.85); mt.set_shader_parameter("gloss", 0.5 if k < 4 else 1.0)
+				if card: mt.set_shader_parameter("mean_col", Vector3(0.048, 0.060, 0.030)); mt.set_shader_parameter("tint_k", TINT[k]); mt.set_shader_parameter("reach", i.half[0]); mt.set_shader_parameter("arid", 1.0 if k < 4 else 0.0); mt.set_shader_parameter("leaf", 0.5 if k < 4 else 0.85); mt.set_shader_parameter("gloss", 0.5 if k < 4 else 1.0)
 				else: mt.set_shader_parameter("sway_k", 1.0 if k != 9 else 0.0); mt.set_shader_parameter("crown", tw); mt.set_shader_parameter("snows", k < 7 or k == 10)
 				m.surface_set_material(s, mt)
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visible = false; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -65,12 +65,13 @@ func _imp_mat(info: Dictionary, names: Array, suffix: String, patch: bool, quali
 	var a := []; var n := []; var dim := PackedVector4Array(); var look := PackedVector4Array(); var top := 0.0
 	for k in names.size():
 		var key: String = ("clump_" if patch else "") + names[k]; a.append(DIR + key + "_imp_a.ktx2"); n.append(DIR + key + "_imp_n.ktx2"); var i: Dictionary = info[key]; var s: Array = [1.0, 1.3] if patch else SIZE[k]
-		dim.append(Vector4(i.half[0], i.half[1], i.cy, s[0])); look.append(Vector4(s[1], 0.75 if patch else TINT[k], 0.050, 0)); top = maxf(top, (i.cy + i.half[1]) * s[1])
+		dim.append(Vector4(i.half[0], i.half[1], i.cy, s[0])); look.append(Vector4(s[1], 0.75 if patch else TINT[k], 0.050, 1.0 if k < 4 and not patch else 0.0)); top = maxf(top, (i.cy + i.half[1]) * s[1])
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/impostor.gdshader"); m.set_shader_parameter("alb", Tex.array(a, 1 if quality == 0 else 0)); m.set_shader_parameter("nrm", Tex.array(n, 0)); m.set_shader_parameter("patch", patch)
 	m.set_shader_parameter("dim", dim); m.set_shader_parameter("look", look); m.set_meta("top", top); return m
 
 func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: int, radius: float, band: Vector4, patch: bool, quality: int) -> void:
 	var m := _imp_mat(info, names, suffix, patch, quality); var top: float = m.get_meta("top"); m.set_shader_parameter("cell", cell); m.set_shader_parameter("side", side); m.set_shader_parameter("band", band); m.set_shader_parameter("kinds", _mix)
+	if not patch: _far.append(m)
 	# one mesh holds all quads of a tile; the shader derives the cell from the vertex number
 	var v := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); v.resize(side * side * 4); uv.resize(side * side * 4)
 	for q in side * side:
@@ -85,7 +86,7 @@ func _ring(info: Dictionary, names: Array, suffix: String, cell: float, side: in
 ## adds trees at given places: [x, y, z, kind, scale, angle] each
 func plant(list: PackedFloat32Array, quality: int) -> void:
 	var by := {}; var m := _imp_mat(_info, KINDS, "_imp", false, quality); m.shader = load("res://shaders/city_tree.gdshader"); m.set_shader_parameter("band", Vector4(L1, 1.6, [420.0, 700.0, 1100.0, 1700.0][quality], [200.0, 300.0, 400.0, 500.0][quality]))
-	var qm := ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-5, 0, -5), Vector3(5, 0, -5), Vector3(5, 14, 5), Vector3(-5, 14, 5)]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); qm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); qm.surface_set_material(0, m)
+	_far.append(m); var qm := ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-5, 0, -5), Vector3(5, 0, -5), Vector3(5, 14, 5), Vector3(-5, 14, 5)]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); qm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); qm.surface_set_material(0, m)
 	for i in range(0, list.size(), 6):
 		var p := Vector3(list[i], list[i + 1], list[i + 2]); var k := int(list[i + 3]); if k == 4 and fposmod(list[i] * 0.37 + list[i + 2] * 0.91, 1.0) > 0.2: k = 10   # old gnarled trees are rare in town
 		var s := list[i + 4]; var an := list[i + 5]; var ca := cos(an) * s; var sa := sin(an) * s; var rk := fposmod(p.x * 0.731 + p.z * 1.317, 1.0); var t := 0.84 + 0.30 * rk
@@ -183,6 +184,13 @@ func trunks(p: Vector3, r: float) -> Array:
 			for t: Array in b.get(Vector2i(bx, bz), []):
 				if Vector2(t[1].x - p.x, t[1].z - p.z).length() < r: o.append([t[1], TRUNK[t[0]] * t[2]])
 	return o
+
+## for comparisons: other distances at which the detailed trees end
+func bands(a: float, b: float) -> void:
+	L0 = a; L1 = b; _last = Vector3(1e9, 0, 0)
+	for row: Array in _near:
+		for l in 2: for s in (row[l] as MultiMeshInstance3D).multimesh.mesh.get_surface_count(): (row[l].multimesh.mesh.surface_get_material(s) as ShaderMaterial).set_shader_parameter("band", Vector2(-10.0, a) if l == 0 else Vector2(a, b))
+	for m: ShaderMaterial in _far: var v: Vector4 = m.get_shader_parameter("band"); v.x = b; m.set_shader_parameter("band", v)
 
 func _exit_tree() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)

@@ -29,6 +29,11 @@ var light_dir := Vector3.UP
 var day := 1.0                                     # 0 at night, 1 by day
 var dark := 0.0                                    # 1 when lamps are lit
 var flash := 0.0                                   # lightning
+var closed := 0.0                                  # 1 under an unbroken deck of clouds
+var _deck := Vector3.ZERO                          # radiance of that deck seen from below
+var _top := 0.0                                    # light falling on it from above
+var _hz := 1.0                                     # haze in use
+var _floor := 0.0                                  # level of the valley: mist lies on it
 var _rd: RenderingDevice
 var _t := {}
 var _sv := {}
@@ -116,7 +121,7 @@ var _ha: Image; var _hb: Image; var _wt: Image; var _hw := Vector4.ZERO
 func sunlit(p: Vector3) -> float:
 	if _ha == null: _ha = World.keep.a; _hb = World.keep.b; _wt = World.keep.w
 	var u := (p.x / 8.0 + 2048.5) / 4096.0; var v := (p.z / 8.0 + 2048.5) / 4096.0; var n := _ha.get_width(); var x := clampi(int(u * n), 0, n - 1); var y := clampi(int(v * n), 0, n - 1); var a := _ha.get_pixel(x, y); var b := _hb.get_pixel(x, y).r; var t := (a.r * a.r * _hw.x + a.g * a.g * _hw.y + a.b * a.b * _hw.z + b * b * _hw.w) * 0.7853982; var land := smoothstep(-0.012, 0.012, asin(clampf(light_dir.y, -1.0, 1.0)) - t)
-	var q := Vector2(p.x, p.z) + Vector2(light_dir.x, light_dir.z) / maxf(light_dir.y, 0.12) * (3600.0 - p.y); var c := _w_at((q + _drift) / 26000.0).r * 0.72 + _w_at((q + _drift * 1.2) / 7300.0).g * 0.28; return land * (1.0 - 0.86 * smoothstep(1.0 - coverage - 0.10, 1.0 - coverage + 0.16, c))
+	var q := Vector2(p.x, p.z) + Vector2(light_dir.x, light_dir.z) / maxf(light_dir.y, 0.12) * (3600.0 - p.y); var c := _w_at((q + _drift) / 26000.0).r * 0.72 + _w_at((q + _drift * 1.2) / 7300.0).g * 0.28; return land * (1.0 - lerpf(0.86, 1.0, closed) * smoothstep(1.0 - coverage - 0.10, 1.0 - coverage + 0.16, c))
 func _w_at(u: Vector2) -> Color: var n := _wt.get_width(); return _wt.get_pixel(posmod(int(floorf(u.x * n)), n), posmod(int(floorf(u.y * n)), n))
 ## how far the eye has to open at a place: woods and streets, cloud shadow, the far side of a mountain
 func gloom(p: Vector3, fwd: Vector3, open: float) -> float:
@@ -140,14 +145,22 @@ func update(cam: Vector3, dt: float) -> void:
 	var T := transmittance(hk, light_dir.y); var E := Vector3.ZERO
 	if use_moon: E = T * Vector3(0.55, 0.72, 1.0) * 0.0022 * smoothstep(-0.055, -0.16, dir.y)
 	else: E = T * SUN_E * PI * smoothstep(-0.03, 0.012, dir.y)
-	E *= lerpf(1.0, 0.25, storm); var m := maxf(maxf(E.x, E.y), maxf(E.z, 1e-6))
+	# weather in the air: rain fills it with haze, mist lies in the valley and swallows part of the sunlight
+	closed = smoothstep(0.55, 0.90, coverage) * (1.0 - smoothstep(2900.0, 4300.0, cam.y)); _hz = haze * (1.0 + 9.0 * closed) + 95.0 * storm * wetness + 14.0 * mist; var mx := mist * 0.012; var mh := lerpf(60.0, 300.0, storm)
+	if mist > 0.0 and (dt <= 0.0 or Engine.get_process_frames() % 12 == 0):
+		var lo := World.height(cam.x, cam.z)
+		for i in 8: lo = minf(lo, World.height(cam.x + cos(i * TAU / 8.0) * 350.0, cam.z + sin(i * TAU / 8.0) * 350.0))
+		_floor = maxf(lo, 0.0) if dt <= 0.0 else lerpf(_floor, maxf(lo, 0.0), 1.0 - exp(-dt * 12.0 / 6.0))
+	E *= lerpf(1.0, 0.25, storm) * exp(-0.6 * mx * mh * exp(-maxf(cam.y - _floor, 0.0) / mh) / maxf(light_dir.y, 0.12)); var m := maxf(maxf(E.x, E.y), maxf(E.z, 1e-6))
 	var up := Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT; sun.global_transform = Transform3D(Basis.looking_at(-light_dir, up), Vector3.ZERO)
 	sun.light_color = Color(E.x / m, E.y / m, E.z / m).linear_to_srgb(); sun.light_energy = m / PI * 1.0; sun.visible = m > 2e-5
 	# ambient estimates for the clouds
 	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y); _amb = Vector3(0.105, 0.155, 0.26) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = _bounce * (E / PI * maxf(light_dir.y, 0.0) + _amb)
+	var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); var lamps := Vector3(1.0, 0.66, 0.40) * 0.00016 * (1.0 - smoothstep(-0.10, 0.02, dir.y)) * (1.0 - smoothstep(-400.0, 5000.0, qt))      # the city lights its own clouds
+	var Tc := transmittance(4.8, light_dir.y) * (SUN_E * smoothstep(-0.06, 0.03, dir.y) if not use_moon else 0.0022 / PI); _top = (Tc.x + Tc.y + Tc.z) / 3.0 * maxf(light_dir.y, 0.0) + (_amb.x + _amb.y + _amb.z) / 3.0; _deck = Vector3(0.97, 1.0, 1.04) * _top * lerpf(0.38, 0.13, storm) + lamps * closed; _gnd += lamps * 1.5
 	_drift += Vector2(6.5, 2.4) * dt
-	RenderingServer.global_shader_parameter_set("sun_dir", light_dir); RenderingServer.global_shader_parameter_set("sun_az", dir); RenderingServer.global_shader_parameter_set("sun_rad", E / PI); RenderingServer.global_shader_parameter_set("atm", Vector4(haze, mist, 60.0, 0.0))
-	RenderingServer.global_shader_parameter_set("cloud_off", Vector4(_drift.x, _drift.y, coverage, 0.86)); RenderingServer.global_shader_parameter_set("wet", wetness)
+	RenderingServer.global_shader_parameter_set("sun_dir", light_dir); RenderingServer.global_shader_parameter_set("sun_az", dir); RenderingServer.global_shader_parameter_set("sun_rad", E / PI); RenderingServer.global_shader_parameter_set("atm", Vector4(_hz, mx, mh, _floor))
+	RenderingServer.global_shader_parameter_set("cloud_off", Vector4(_drift.x, _drift.y, coverage, lerpf(0.86, 1.0, closed))); RenderingServer.global_shader_parameter_set("wet", wetness)
 	var az := fposmod(rad_to_deg(atan2(light_dir.x, -light_dir.z)), 360.0); var w := Vector4.ZERO; var hz := [90.0, 150.0, 210.0, 270.0]
 	if az <= 90.0 or az >= 315.0: w.x = 1.0
 	elif az >= 270.0: w.w = 1.0
@@ -157,7 +170,7 @@ func update(cam: Vector3, dt: float) -> void:
 	sky_mat.set_shader_parameter("cam", cam); sky_mat.set_shader_parameter("ground_rgb", _gnd); sky_mat.set_shader_parameter("moon_dir", moon); sky_mat.set_shader_parameter("stars", smoothstep(-0.05, -0.16, dir.y)); sky_mat.set_shader_parameter("star_turn", time / 24.0 * TAU)
 	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
 	# exposure follows the light the way a camera would
-	var ev := smoothstep(-0.13, 0.40, dir.y); var base := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.70, sqrt(ev)); var ex := base * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); if post.count != _seen: _seen = post.count; _meter()
+	var ev := smoothstep(-0.13, 0.40, dir.y); var base := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.70, sqrt(ev)); var ex := base * lerpf(lerpf(0.8, 1.5, day), 1.0, 1.0 - storm) * lerpf(1.0, 2.1, shade); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); if post.count != _seen: _seen = post.count; _meter()
 	_ev = _ev_t if dt <= 0.0 else lerpf(_ev, _ev_t, 1.0 - exp(-dt * (0.9 if _ev_t > _ev else 2.0))); env.tonemap_exposure = exposure * pow(2.0, _ev) * gain * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
 	post.expo = env.tonemap_exposure; post.sun = light_dir; post.light = E / PI * (0.10 if dir.y > -0.02 else 0.0)
 	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); var cg := clampf(base / 3.4, 1.0, 80.0); var bm := lerpf(1.0, 2.1, smoothstep(0.0, -0.14, dir.y)) / cg; env.background_energy_multiplier = bm; sky_mat.set_shader_parameter("cube_gain", cg / bm); sky_mat.set_shader_parameter("eye_gain", 1.0 / bm); RenderingServer.global_shader_parameter_set("night", dark)
@@ -181,7 +194,7 @@ func _meter() -> void:
 
 func _dispatch(a: Array, tn: int, count: int) -> void:
 	var d: Vector3 = a[0]; var l: Vector3 = a[1]; var cam: Vector3 = _cam_at[(_cur + 1) % 3]; var moonE := 0.0022 if d.y < 0.0 else 0.0
-	var b := Gpu.bytes([d.x, d.y, d.z, a[2], PI * SUN_E * lerpf(1.0, 0.35, storm), haze, moonE, 0.0])
+	var b := Gpu.bytes([d.x, d.y, d.z, a[2], PI * SUN_E, _hz, moonE, closed, _deck.x, _deck.y, _deck.z, storm])
 	var cl := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.skyview_p); _rd.compute_list_bind_uniform_set(cl, _sc.sky_set, 0); _rd.compute_list_set_push_constant(cl, b, b.size()); _rd.compute_list_dispatch(cl, 32, 18, 1); _rd.compute_list_end()
 	var E := PI * SUN_E if d.y > -0.055 else 0.0022
 	cl = _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.clouds_p); _rd.compute_list_bind_uniform_set(cl, _sc["c%d" % ((_cur + 1) % 3)], 0)
@@ -189,7 +202,7 @@ func _dispatch(a: Array, tn: int, count: int) -> void:
 	for i in count:
 		var t: int = a[5] + i
 		if t >= tn * tn: break
-		var p := Gpu.bytes([l.x, l.y, l.z, E, cam.x, cam.y, cam.z, haze, coverage, lerpf(1.0, 1.6, storm), storm, cirrus, _drift.x, _drift.y, time * 40.0, 0.0, (t % tn) * 128, (t / tn) * 128, 128, cloud_res, d.x, d.y, d.z, _max_at[(_cur + 1) % 3], _amb.x, _amb.y, _amb.z, 0.0, gr.x, gr.y, gr.z, 0.0])
+		var p := Gpu.bytes([l.x, l.y, l.z, E, cam.x, cam.y, cam.z, _hz, coverage, lerpf(1.0, 1.6, storm), storm, cirrus, _drift.x, _drift.y, time * 40.0, 0.0, (t % tn) * 128, (t / tn) * 128, 128, cloud_res, d.x, d.y, d.z, _max_at[(_cur + 1) % 3], _amb.x, _amb.y, _amb.z, closed, gr.x, gr.y, gr.z, _top])
 		_rd.compute_list_set_push_constant(cl, p, p.size()); _rd.compute_list_dispatch(cl, 16, 16, 1)
 	_rd.compute_list_end()
 

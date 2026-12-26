@@ -24,14 +24,15 @@ float path(float h0, float h1, float hs, float d) {
 	return abs(dh) < 2.0 ? a * d : d * hs * (a - exp(-max(h1, 0.0) / hs)) / dh;
 }
 // rgb = light scattered in, a = 1 - transmittance; tint corrects the surface colour for red-ward extinction
+// light coming out of thick mist: scattered many times, so the glare around the sun is wide and soft
+vec3 mist_light(vec3 J) { float g = dot(J, vec3(0.3, 0.6, 0.1)), m = 3.2 * dot(textureLod(sky_src, vec2(0.45, 0.66), 0.0).rgb, vec3(0.3, 0.6, 0.1)) + 1e-6; return mix(J, vec3(g) * vec3(1.02, 1.0, 0.98), 0.55) * m * (1.0 - exp(-g / m)) / max(g, 1e-6); }
 vec4 aerial(vec3 cam, vec3 p, out vec3 tint) {
 	vec3 v = p - cam; float d = length(v); vec3 dir = v / max(d, 0.01);
 	vec3 tau = BETA_R * path(cam.y, p.y, 8000.0, d) + BETA_M * atm.x * path(cam.y, p.y, 1200.0, d);
 	float mist = atm.y * path(cam.y - atm.w, p.y - atm.w, atm.z, d);
 	vec3 T = exp(-tau - mist);
 	vec3 J = textureLod(sky_src, sky_uv(vec3(dir.x, max(dir.y, -0.06), dir.z), cam.y), 0.0).rgb;
-	float g = dot(J, vec3(0.3, 0.6, 0.1)); vec3 Jm = mix(J, vec3(g) * vec3(1.02, 1.0, 0.98), 0.55);
-	vec3 L = J * (1.0 - exp(-tau)) * exp(-mist) + Jm * (1.0 - exp(-mist));
+	vec3 L = J * (1.0 - exp(-tau)); if (mist > 1e-4) L = L * exp(-mist) + mist_light(J) * (1.0 - exp(-mist));
 	float a = 1.0 - dot(T, vec3(0.3333));
 	tint = T / max(1.0 - a, 1e-3);
 	return vec4(L / max(a, 1e-4), a);

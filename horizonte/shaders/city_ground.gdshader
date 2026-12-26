@@ -5,7 +5,7 @@ render_mode skip_vertex_transform, cull_back, diffuse_lambert, specular_schlick_
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D w_yards : filter_linear_mipmap, repeat_disable;                    // metres inside the edge of drives and paths, 128 = edge
-uniform vec4 g_mean[16];
+uniform vec4 g_mean[16]; uniform float over = 0.0;                                            // 1: city_wet.gdshader mirrors on top
 uniform sampler2D covers : source_color, filter_linear_mipmap_anisotropic, repeat_disable;       // tools/city/covers.py: 0 manhole, 1 gully, 2 tree grate, 3 service hatch
 uniform sampler2D covers_n : filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 wp; varying flat vec4 cell; varying flat vec4 hw; varying flat vec4 kd; varying flat vec3 N0;
@@ -70,11 +70,11 @@ void fragment() {
 		}
 		if (kd.z < 1.5 && sd > 0.24) occ *= mix(0.72, 1.0, smoothstep(0.24, 0.6, sd)) ; 
 	}
-	float open = city_open(wp + vec3(0.0, 0.5, 0.0)); float w = wet * (kd.z > 1.5 ? 0.6 : 1.0), pud = w * pud_k * smoothstep(0.54, 0.68, d1.r + 0.22 * d2.g * near); alb *= 1.0 - 0.42 * w; rough = mix(mix(rough, 0.36, w), 0.035, pud); tn.xy *= (1.0 - pud) * near;
+	float open = city_open(wp + vec3(0.0, 0.5, 0.0)); float w = wet * (kd.z > 1.5 ? 0.6 : 1.0), pud = w * pud_k * puddle(d1.r, d2.g * near, sd, kd.z); alb *= 1.0 - 0.42 * w; rough = mix(mix(rough, 0.36, w), 0.035, pud); tn.xy *= (1.0 - pud) * near;
 	if (kd.z < 1.5) n = normalize(vec3(tn.x * 0.9, 1.0, -tn.y * 0.9));
 	// pools of lamp light
 	vec3 em = vec3(0.0); if (night > 0.01) { float LX = in_c.y - in_c.x, LZ = in_c.w - in_c.z; float L = lamps(e.x - hw.x - 0.6, p.y - in_c.z, LZ) + lamps(e.y - hw.y - 0.6, p.y - in_c.z, LZ) + lamps(e.z - hw.z - 0.6, p.x - in_c.x, LX) + lamps(e.w - hw.w - 0.6, p.x - in_c.x, LX); L += lamps(e.x + hw.x + 0.6, p.y - in_c.z, LZ) + lamps(e.y + hw.y + 0.6, p.y - in_c.z, LZ) + lamps(e.z + hw.z + 0.6, p.x - in_c.x, LX) + lamps(e.w + hw.w + 0.6, p.x - in_c.x, LX); em = alb * LAMP * 5.0 * L * night; }
 	float sun = terrain_sun(world_uv(p)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + vec3(0.0, 0.4, 0.0), 4.0, 9), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
-	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); vec3 V = normalize(CAMERA_POSITION_WORLD - wp); if (pud > 0.05 || w > 0.4) { float F = 0.02 + 0.98 * pow(1.0 - max(dot(V, n), 0.0), 5.0); em += mirror(reflect(-V, n), wp, open) * F * mix(0.25 * w, 1.0, pud); }
+	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); vec3 V = normalize(CAMERA_POSITION_WORLD - wp); if (over < 0.5 && (pud > 0.05 || w > 0.4)) { float F = 0.02 + 0.98 * pow(1.0 - max(dot(V, n), 0.0), 5.0); em += mirror(reflect(-V, n), wp, open) * F * mix(0.25 * w, 1.0, pud); }
 	ALBEDO = alb * tt; EMISSION = em * tt; ROUGHNESS = rough; SPECULAR = mix(0.35, 0.0, w); f0_v = 0.03; METALLIC = 0.0; AO = occ * open; AO_LIGHT_AFFECT = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun; trans_k = 0.0;
 }

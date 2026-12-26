@@ -56,7 +56,7 @@ func _airfield(a: Dictionary) -> void:
 			var n := ceili((w.y - w.x if t == 1 else w.w - w.z) / 45.0)
 			for i in n + 1:
 				for e: float in [-1.0, 1.0]: var p: Vector3 = L.call(lerpf(w.x, w.y, float(i) / n), (w.z + w.w) * 0.5 + e * ((w.w - w.z) * 0.5 + 0.8)) if t == 1 else L.call((w.x + w.y) * 0.5 + e * ((w.y - w.x) * 0.5 + 0.8), lerpf(w.z, w.w, float(i) / n)); glow.add(f * (p + Vector3.UP * 0.3), Color(0.03, 0.12, 1.0), 0.28, 0.035)
-	var mt := Surf.mat("tarmac"); Solid.place(self, b.commit(1, mt), f, 9000.0, false); var c0 := (float(rw[3]) + float(rw[4])) * 0.5; var hw := (float(rw[4]) - float(rw[3])) * 0.5; var lamps := []; var n := int((rw[2] - rw[1]) / 60.0)
+	var mt := Surf.mat("tarmac"); Wet.pair(mt, "tarmac_wet", q); Solid.place(self, b.commit(1, mt), f, 9000.0, false); var c0 := (float(rw[3]) + float(rw[4])) * 0.5; var hw := (float(rw[4]) - float(rw[3])) * 0.5; var lamps := []; var n := int((rw[2] - rw[1]) / 60.0)
 	for i in n + 1:
 		for e: float in [-1.0, 1.0]: var p: Vector3 = L.call(lerpf(rw[1], rw[2], float(i) / n), c0 + e * (hw + 1.2)); lamps.append(f * Transform3D(Basis.IDENTITY, p)); glow.add(f * (p + Vector3.UP * 0.35), Color(1.0, 0.85, 0.6), 0.4, 0.07)
 	for e: float in [-1.0, 1.0]:                                              # threshold: green towards the approach; red bars behind; approach line
@@ -143,7 +143,7 @@ func _harbour() -> void:
 	for i in 12: _post(s, Vector3(x0 + 25.0 + i * 50.0, y, z0 + 8.0), 9.0)
 	# sheds, containers and two gantry cranes
 	for i in 2: _hangar(s, Vector3(-2520.0 + i * 70.0, y, 12568.0), 58.0, 24.0, 8.0, [Vector3(1.7, 2.0, 2.3), Vector3(2.4, 2.2, 1.9)][i])
-	Solid.place(self, s.mesh(Solid.material()), Transform3D.IDENTITY, 6000.0); st.solid(s); var mt := Surf.mat("tarmac"); Solid.place(self, b.commit(1, mt), Transform3D.IDENTITY, 6000.0, false)
+	Solid.place(self, s.mesh(Solid.material()), Transform3D.IDENTITY, 6000.0); st.solid(s); var mt := Surf.mat("tarmac"); Wet.pair(mt, "tarmac_wet", q); Solid.place(self, b.commit(1, mt), Transform3D.IDENTITY, 6000.0, false)
 	var c := Solid.new(); c.look(9, P * 4.0, 0.5, 0.0, 0.4); c.box(Vector3(0, 1.3, 0), Vector3(6.05, 1.24, 1.19)); c.look(-1, P * 0.8, 0.5)
 	for e: float in [-1.0, 1.0]:
 		for g: float in [-1.0, 1.0]: c.box(Vector3(6.04 * e, 1.3, 1.17 * g), Vector3(0.09, 1.3, 0.07)); c.box(Vector3(0, 1.3 + 1.24 * g, 1.17 * e), Vector3(6.1, 0.07, 0.06))

@@ -56,7 +56,7 @@ static func _outline(x0: float, x1: float, z0: float, z1: float, r: float, seg :
 	return o
 
 func _ground() -> void:
-	var mt := Surf.mat("city_ground"); mt.set_shader_parameter("g_alb", World.ground.alb); mt.set_shader_parameter("g_nrm", World.ground.nrm); mt.set_shader_parameter("g_mean", World.ground.mean); mt.set_shader_parameter("covers", Tex.load2d("res://data/city/covers_a.ktx2", 0)); mt.set_shader_parameter("covers_n", Tex.load2d("res://data/city/covers_n.ktx2", 0)); var bs := {}
+	var mt := Surf.mat("city_ground"); mt.set_shader_parameter("g_alb", World.ground.alb); mt.set_shader_parameter("g_nrm", World.ground.nrm); mt.set_shader_parameter("g_mean", World.ground.mean); mt.set_shader_parameter("covers", Tex.load2d("res://data/city/covers_a.ktx2", 0)); mt.set_shader_parameter("covers_n", Tex.load2d("res://data/city/covers_n.ktx2", 0)); Wet.pair(mt, "city_wet", q); var bs := {}
 	for i in n_cells:
 		var k := i * 12; var c := Vector4(cells[k], cells[k + 1], cells[k + 2], cells[k + 3]); var h := Vector4(cells[k + 4], cells[k + 5], cells[k + 6], cells[k + 7]); var kind := int(cells[k + 8]); var out := int(cells[k + 9]); var r := 2.2 if kind == 3 else 5.0; cells[k + 11] = r
 		var key := Vector2i(floori((c.x - OX) / CH), floori((c.z - OZ) / CH)); if not bs.has(key): bs[key] = Surf.Builder.new()

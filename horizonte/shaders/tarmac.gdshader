@@ -4,6 +4,7 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 // Runways, taxiways, aprons, car parks and quays, painted from their own coordinates.
 // UV: metres across (from the centre line) and along (from the start). CUSTOM0: half width, length, type (0 runway, 1 taxiway, 3 apron, 4 car park, 5 quay), runway number at the start.
 global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
+uniform float over = 0.0;                      // 1: tarmac_wet.gdshader mirrors on top
 varying vec3 wp; varying vec2 u; varying flat vec4 K;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; u = UV; K = CUSTOM0; vec3 v = CAMERA_POSITION_WORLD - wp; float d = length(v); vec3 p = wp + v / d * min(max(d - 20.0, 0.0) * 0.003, 6.0); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz; }
 float rect(vec2 p, vec2 c, vec2 h, vec2 f) { return box1(p.x - c.x, h.x, f.x) * box1(p.y - c.y, h.y, f.y); }
@@ -34,6 +35,6 @@ void fragment() {
 	alb = mix(alb, paint * (0.75 + 0.4 * d2.g), line * worn); rough = mix(rough, 0.55, line);
 	float ed = smoothstep(0.7, 0.0, K.x - abs(u.x) + (d2.r - 0.5) * 0.8) * (t < 2.0 ? 1.0 : 0.0); alb = mix(alb, vec3(0.075, 0.072, 0.045) * (0.7 + 0.7 * d2.b), ed * 0.8);
 	vec4 ctl = texture(w_control, world_uv(wp.xz)); float dry = smoothstep(0.2, 0.6, ctl.b); alb = mix(alb, vec3(0.40, 0.255, 0.145) * (0.8 + 0.4 * d2.r), dry * 0.45 * smoothstep(0.45, 0.75, d1.g + 0.3 * smoothstep(K.x * 0.5, K.x, abs(u.x)))); float sn = smoothstep(0.4, 0.8, ctl.r) * smoothstep(0.42, 0.7, d1.g + 0.25); alb = mix(alb, vec3(0.74, 0.78, 0.84), sn);
-	vec3 n = vec3(0.0, 1.0, 0.0); float pud = wet * smoothstep(0.52, 0.66, d1.r + 0.1 * d2.g), w = wet * (1.0 - sn); alb *= 1.0 - 0.4 * w; rough = mix(mix(rough, 0.32, w), 0.04, pud); tn.xy *= 1.0 - pud; n = normalize(n + vec3(tn.x, 0.0, -tn.y) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist)));
-	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = rough; SPECULAR = 0.42; f0_v = 0.03; METALLIC = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); trans_k = 0.0;
+	vec3 n = vec3(0.0, 1.0, 0.0); float w = wet * (1.0 - sn), pud = w * smoothstep(0.52, 0.60, d1.r + 0.1 * d2.g); alb *= 1.0 - 0.4 * w; rough = mix(mix(rough, 0.32, w), 0.04, pud); tn.xy *= 1.0 - pud; n = normalize(n + vec3(tn.x, 0.0, -tn.y) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist)));
+	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = rough; SPECULAR = 0.42 * (1.0 - over * w); f0_v = 0.03; METALLIC = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); trans_k = 0.0;
 }

@@ -333,7 +333,7 @@ func update(c: Vector3, fwd: Vector3, dt: float, focus: Vector3, player: Vector3
 func _leave(a: Auto) -> void: a.alive = false; if a.node >= 0 and _in.has(a.node): (_in[a.node] as Array).erase(a)
 
 func _draw(c: Vector3, fwd: Vector3) -> void:
-	var cnt := PackedInt32Array(); cnt.resize(21); var ns := PackedInt32Array(); ns.resize(7); var nb := 0; var ng := 0; var nl := 0; var lit := clampf(maxf(night * 3.0, wet * 1.5), 0.0, 1.0)
+	var cnt := PackedInt32Array(); cnt.resize(21); var ns := PackedInt32Array(); ns.resize(7); var nb := 0; var ng := 0; var nl := 0; var lit := clampf(maxf(night * 3.0, wet * 1.5), 0.0, 1.0); Wet.cars.clear()
 	for a in cars:
 		if not a.alive: continue
 		var v := a.f - c; var d := v.length(); a.dist = d
@@ -349,6 +349,7 @@ func _draw(c: Vector3, fwd: Vector3) -> void:
 			var w := float(D[4]) * 0.78; var y := 0.72 if a.kind != 6 else 0.75; var face := clampf(-v.dot(a.fwd) / maxf(d, 1.0) * 1.35, -1.0, 1.0)
 			for s: float in [-1.0, 1.0]:
 				if ng >= _glow.instance_count: break
+				if Wet.active and d < 130.0: var at := O + B * Vector3(s * w, y if face > 0.0 else y + 0.12, float(D[0]) - float(D[2]) - 0.05 if face > 0.0 else float(D[1]) + float(D[3]) + 0.05); Wet.cars.append([at, Wet.LAMP.x * night * absf(face) * (Vector3(1.0, 0.93, 0.80) * 230.0 * absf(face) if face > 0.0 else Vector3(1.0, 0.03, 0.015) * (75.0 if brake else 16.0))])
 				var front := face > 0.0; var st := absf(face) * lit * (0.10 if front else (0.05 if brake else 0.018))
 				if st < 0.002: continue
 				_glow.set_instance_transform(ng, Transform3D(Basis.IDENTITY, O + B * Vector3(s * w, y if front else y + 0.12, float(D[0]) - float(D[2]) - 0.05 if front else float(D[1]) + float(D[3]) + 0.05))); _glow.set_instance_color(ng, Color(1.0, 0.92, 0.78, 0.14) if front else Color(1.0, 0.03, 0.015, 0.10)); _glow.set_instance_custom_data(ng, Color(st, 0, 0, 1)); ng += 1

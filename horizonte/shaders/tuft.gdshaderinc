@@ -34,7 +34,7 @@ void vertex() {
 		if (k3 < wood) { if (k1 < conifer) kind = g < 0.42 ? 11 : (g < 0.58 ? 8 : (g < 0.86 ? 13 : 10)); else kind = g < 0.24 ? 9 : (g < 0.40 ? 8 : (g < 0.56 ? 12 : (g < 0.70 ? 10 : (g < 0.84 ? 13 : 6)))); }
 		else if (k3 * 0.98 < arid) kind = dry > 0.5 ? (k2 < 0.35 ? 5 : 7) : (g < 0.55 ? 4 : (g < 0.88 ? 5 : 7));
 		float alp = smoothstep(0.45, 0.85, ctl.g) * (1.0 - dry); if (alp > k1) kind = k3 < 0.50 ? 13 : (k3 < 0.72 ? 5 : (k3 < 0.88 ? 11 : 4));      // thin growth between the stones
-		float lawn = 1.0 - smoothstep(11.0, 21.0, pv); if (lawn > k1) kind = k2 < 0.72 ? 14 : 15;                  // mown: verges, parks, airfields
+		float lawn = 1.0 - smoothstep(11.0, 21.0, pv); if (lawn > k1) kind = k2 < 0.94 - 0.30 * smoothstep(0.5, 0.7, n2) ? 14 : 15;                  // mown: verges, parks, airfields
 		bool low = kind > 7; float s = mix(size.x, size.y, k1) * (kind > 13 ? 1.0 : (0.78 + 0.44 * n2) * (1.0 - 0.40 * smoothstep(900.0, 1700.0, y)) * (1.0 - 0.42 * alp)) * far;
 		// each patch turns its front edge towards the viewer, not quite the same way
 		vec2 to = normalize(cam.xz - p + 1e-4); float a = (fract(UV2.x + float(r >> 8u & 255u) / 256.0) - 0.5) * PI * 0.50; vec2 f = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a)), side = vec2(-f.y, f.x);
@@ -43,7 +43,7 @@ void vertex() {
 		o += lean * hh; VERTEX = vec3(p.x + o.x, y - 0.012 - clamp(dot(sl, o) / sqrt(max(1.0 - steep, 0.2)), -0.5, 0.5) + hh, p.y + o.y); up = t;
 		float fl = k3 * 7.0 - floor(k3 * 7.0) > 0.5 ? -e : e; vec2 at = low ? vec2(float(kind & 3) * 0.25, 0.6 + float((kind - 8) >> 2) * 0.2) : vec2(float(kind & 3) * 0.25, float(kind >> 2) * 0.3); UV = at + (vec2(fl * 0.5 + 0.5, 1.0 - t) * 0.988 + 0.006) * vec2(0.25, low ? 0.2 : 0.3);
 		vec3 m = macro_at(p, 0.0), c = mean_col[kind]; if (white(m) > 0.4) VERTEX.y = -2000.0; float lm = dot(m, vec3(0.3, 0.6, 0.1)), lc = dot(c, vec3(0.3, 0.6, 0.1)); vec3 hue = clamp((m / max(lm, 1e-3)) / (c / lc), vec3(0.6), vec3(1.5));
-		tint = mix(vec3(1.0), hue, low && kind < 14 ? 0.10 : 0.30) * mix(clamp(lm * 1.05 / lc, 0.30, 1.4), 0.95, 0.75 * wood) * (0.84 + 0.32 * k3);
+		tint = mix(vec3(1.0), hue, low && kind < 14 ? 0.10 : 0.30) * mix(clamp(lm * 1.05 / lc, 0.30, 1.4), 0.95, 0.75 * wood) * (0.84 + 0.32 * k3); if (kind > 13) tint = mix(tint, LAWN * clamp(lm / 0.085, 0.8, 1.25) / c * (0.88 + 0.24 * k3), 0.85);
 		vec3 n = normalize(vec3(sl.x, 1.0, sl.y) + vec3(f.x, 0.0, f.y) * 0.35 + vec3(side.x, 0.0, side.y) * e * 0.25); NORMAL = n; sunv = terrain_sun(u) * clouds_sun(vec3(p.x, y, p.y)); trans_k = 0.5; dark = wood;
 #ifndef TREE_SHADE
 		sunv *= 1.0 - 0.80 * wood;

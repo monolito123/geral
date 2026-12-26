@@ -7,7 +7,7 @@ layout(rgba16f, set = 0, binding = 0) uniform restrict writeonly image2D rad_img
 layout(rgba16f, set = 0, binding = 1) uniform restrict writeonly image2D src_img;
 layout(set = 0, binding = 2) uniform sampler2D trans_lut;
 layout(set = 0, binding = 3) uniform sampler2D ms_lut;
-layout(push_constant, std430) uniform P { vec4 sun; vec4 a; } p;   // sun.xyz direction, sun.w camera height km; a.x energy, a.y haze, a.z moon energy
+layout(push_constant, std430) uniform P { vec4 sun; vec4 a; vec4 deck; } p;   // sun.xyz direction, sun.w camera height km; a.x energy, a.y haze, a.z moon energy, a.w share of closed clouds; deck: their radiance from below, storm
 
 const float RG = 6360.0, RT = 6460.0, PI = 3.14159265;
 const vec3 RAY = vec3(5.802e-3, 13.558e-3, 33.1e-3), OZO = vec3(0.650e-3, 1.881e-3, 0.085e-3);
@@ -48,6 +48,8 @@ void main() {
 		S += (sr + sm) * vec3(0.55, 0.75, 1.0) * 6.0e-5;                                   // airglow, so nights are never pure black
 		L += T * (S - S * st) / max(ext, vec3(1e-7)); T *= st;
 	}
-	imageStore(rad_img, id, vec4(L, dot(T, vec3(0.3333))));
-	imageStore(src_img, id, vec4(L / max(1.0 - T, vec3(1e-4)), 1.0));
+	// under closed clouds the air is lit by the grey deck: brighter towards the horizon and a little towards the sun
+	vec3 G = p.deck.rgb * (0.82 + 0.45 * exp(-abs(el) * 5.0) * (0.4 + 0.6 * p.deck.w)) * (1.0 + 0.22 * max(c, 0.0) * max(c, 0.0)) * (hit ? 0.88 : 1.0);
+	imageStore(rad_img, id, vec4(mix(L, G, p.a.w), dot(T, vec3(0.3333)) * (1.0 - p.a.w)));
+	imageStore(src_img, id, vec4(mix(L / max(1.0 - T, vec3(1e-4)), G, p.a.w), 1.0));
 }

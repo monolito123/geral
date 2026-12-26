@@ -1,3 +1,4 @@
+const vec3 LAWN = vec3(0.066, 0.104, 0.031);          // mown grass: parks, verges, airfields
 // The drawn relief: Catmull-Rom over the 8 m heights plus a tileable 2 m detail. Same maths as World.height().
 global uniform sampler2D w_height : filter_nearest, repeat_disable;
 global uniform sampler2D w_veg : filter_linear_mipmap, repeat_disable;

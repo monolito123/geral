@@ -12,6 +12,7 @@ const LOOP := 120.0
 var mat: ShaderMaterial
 var lake_mat: ShaderMaterial
 var t := 0.0
+var state := 1.0                               # 1 a fresh breeze, 1.75 a storm; the same for the picture and for whatever floats
 var _waves := [[], [], []]
 var _cpu := PackedFloat32Array()
 var _ring: Node3D
@@ -80,7 +81,7 @@ func _sector(i: int, cnt: int, segs: int, rings: int) -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = 12.0; return o
 
 func update(cam: Vector3, dt: float) -> void:
-	t = fposmod(t + dt, LOOP); RenderingServer.global_shader_parameter_set("loop_time", t); _ring.position = Vector3(cam.x, 0, cam.z)
+	t = fposmod(t + dt, LOOP); mat.set_shader_parameter("sea", state); lake_mat.set_shader_parameter("sea", state); RenderingServer.global_shader_parameter_set("loop_time", t); _ring.position = Vector3(cam.x, 0, cam.z)
 
 ## Exposure of a place to the open sea, 0 in sheltered water.
 func exposure(x: float, z: float) -> float:
@@ -90,4 +91,4 @@ func exposure(x: float, z: float) -> float:
 func height(x: float, z: float) -> float:
 	var h := 0.0; var amp := lerpf(0.10, 1.0, exposure(x, z)); var i := 0
 	while i < _cpu.size(): h += cos(_cpu[i] * x + _cpu[i + 1] * z - _cpu[i + 2] * t + _cpu[i + 3]) * _cpu[i + 4]; i += 6
-	return h * amp
+	return h * amp * state

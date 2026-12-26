@@ -15,6 +15,7 @@ uniform sampler2D low_h : filter_linear, repeat_disable;
 uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
 uniform int reflect_steps = 12;
 uniform bool lake = false;
+uniform float sea = 1.0;                      // state of the sea: 1 a fresh breeze, 1.75 a storm
 instance uniform vec3 water : source_color = vec3(0.151, 0.293, 0.280);      // colour of the shallows
 uniform vec4 wake[16];                        // path of the stern: xz, age in seconds, strength
 uniform vec4 boat;                            // ship: xz and heading
@@ -30,8 +31,8 @@ void vertex() {
 	amp = lake ? 0.05 : mix(0.10, 1.0, ex); base = p;
 	float fade = 1.0 - smoothstep(1800.0, 5200.0, d); vec3 o = vec3(0.0); lit = 1.0;
 	if (fade > 0.0) {
-		o = textureLod(disp0, vec3(p / 251.0, loop_time / 24.0), max(log2(sp / 1.96), 0.0)).xyz * amp;
-		if (d < 260.0) o += textureLod(disp1, vec3(p / 47.0, loop_time / 12.0), max(log2(sp / 0.367), 0.0)).xyz * mix(0.35, 1.0, amp) * (1.0 - smoothstep(160.0, 260.0, d));
+		o = textureLod(disp0, vec3(p / 251.0, loop_time / 24.0), max(log2(sp / 1.96), 0.0)).xyz * amp * sea;
+		if (d < 260.0) o += textureLod(disp1, vec3(p / 47.0, loop_time / 12.0), max(log2(sp / 0.367), 0.0)).xyz * mix(0.35, 1.0, amp) * (0.4 + 0.6 * sea) * (1.0 - smoothstep(160.0, 260.0, d));
 		o *= fade;
 	}
 	crest = o.y; VERTEX += o; wp = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0);
@@ -59,11 +60,11 @@ vec4 mirror(vec3 o, vec3 R, mat4 vp, vec2 iz, float dist, vec2 px) {
 void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD, V = normalize(cam - wp); float dist = distance(cam, wp);
 	float e = mix(0.45, 1.0, amp);
-	vec2 s0 = (texture(slope0, vec3(base / 251.0, loop_time / 24.0)).rg * 2.0 - 1.0) * 0.55 * amp;
+	vec2 s0 = (texture(slope0, vec3(base / 251.0, loop_time / 24.0)).rg * 2.0 - 1.0) * 0.55 * amp * sea;
 	vec2 s1 = (texture(slope1, vec3(base / 47.0, loop_time / 12.0)).rg * 2.0 - 1.0) * 0.60 * e;
 	vec2 s2 = (texture(slope2, vec3(base / 9.1, loop_time / 5.0)).rg * 2.0 - 1.0) * 0.70 * e;
 	float gust = textureLod(cloud_shadow, base / 2300.0 + loop_time * 0.0 + 0.2, 0.0).g * 0.6 + textureLod(cloud_shadow, base / 640.0, 0.0).r * 0.4;
-	float g2 = mix(0.55, 1.35, smoothstep(0.25, 0.75, gust)); s1 *= g2; s2 *= g2;
+	float g2 = mix(0.55, 1.35, smoothstep(0.25, 0.75, gust)) * (0.55 + 0.45 * sea); s1 *= g2; s2 *= g2;
 	float wk = 0.0; vec2 ws = vec2(0.0);
 	if (boat_k.x > 0.01 && all(greaterThan(wp.xz, wake_box.xy)) && all(lessThan(wp.xz, wake_box.zw))) {
 		for (int i = 0; i < 15; i++) {
@@ -87,19 +88,22 @@ void fragment() {
 	// foam: folding crests and the wash along the beach
 	float foam = 0.0; float ft = texture(foam_tex, base / 13.0 + s1 * 0.12).r * 0.55 + texture(foam_tex, base / 3.7 - s2 * 0.05).r * 0.45;
 	if (!lake) {
-		float J = texture(disp0, vec3(base / 251.0, loop_time / 24.0)).a; float cap = smoothstep(0.74, 0.40, 1.0 + (J - 1.0) * amp) * smoothstep(0.35, 1.0, amp);
-		foam = cap * smoothstep(0.62, 0.20, ft * (1.15 - cap * 0.6));
+		// crests that fold over break; what they leave behind lies on the water for a while, drawn out by the wind when it blows hard
+		float s_ = sqrt(sea), a = 0.85 + 0.13 * (sea - 1.0), b = 0.68 + 0.08 * (sea - 1.0), lv = clamp(log2(dist / 300.0), 0.0, 1.6); vec2 q = base / 251.0; float t = loop_time / 24.0, cap = smoothstep(a, b, 1.0 + (textureLod(disp0, vec3(q, t), lv).a - 1.0) * amp * s_), old = max(smoothstep(a, b, 1.0 + (textureLod(disp0, vec3(q, t - 0.022), lv).a - 1.0) * amp * s_), 0.7 * smoothstep(a, b, 1.0 + (textureLod(disp0, vec3(q, t - 0.055), lv).a - 1.0) * amp * s_));
+		foam = max(cap * smoothstep(0.66, 0.24, ft * (1.2 - cap * 0.7)), old * 0.62 * smoothstep(0.46, 0.20, ft));
+		if (sea > 1.02) { vec2 r = vec2(0.929 * base.x + 0.371 * base.y, 0.929 * base.y - 0.371 * base.x); float st = texture(foam_tex, r / vec2(95.0, 9.0)).r * 0.6 + texture(foam_tex, r / vec2(31.0, 4.1) + 0.3).r * 0.4; foam = max(foam, (sea - 1.0) * 0.55 * smoothstep(0.30, 0.08, st) * smoothstep(0.25, 0.7, gust) * (0.5 + ft)); }
+		foam *= smoothstep(0.30, 0.9, amp);
 	}
 	float bank = depth; float swash = sin(bank * 3.2 + loop_time * TAU / 6.0 + gust * 7.0) * 0.5 + 0.5;
 	float wash = smoothstep(1.9, 0.05, bank) * (0.30 + 0.70 * swash) * (lake ? 0.25 : mix(0.45, 1.0, amp)); foam = max(foam, smoothstep(0.42, 0.95, wash + (0.55 - ft) * 0.75));
 	foam = max(foam, smoothstep(0.30, 0.85, wk * 1.05 + (0.52 - ft) * 0.9 * step(0.02, wk)) * 0.92); foam *= 1.0 - smoothstep(2500.0, 6000.0, dist);
 	// reflection: the real sky map, then the relief marched on the height map
-	vec3 R = reflect(-V, normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.72))); R.y = abs(R.y) + 0.002; R = normalize(R);
+	vec3 R = reflect(-V, normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.72))); float under = smoothstep(0.03, -0.10, R.y); R.y = abs(R.y) + 0.002; R = normalize(R);
 	vec4 refl = vec4(0.0);
 	if (reflect_steps > 0 && R.y < 0.75) {
 		int steps = lake ? 12 : reflect_steps; float t = lake ? 14.0 : 40.0, gf = pow(150.0, 1.0 / float(steps)) - 1.0, pd = 0.0, pt = 0.0, km = 1e3; int left = -1; vec3 q, qm = wp + R * 40.0, qh = qm;
 		for (int i = 0; i < steps + 2; i++) {
-			q = wp + R * t; if (q.y > 2330.0 || left == 0 || (left < 0 && i >= steps)) break; float hh; if (lake) { hh = ground(q.xz) - 0.5; hh += 9.0 * smoothstep(1.0, 7.0, hh - wp.y); } else { hh = textureLod(low_h, world_uv(q.xz), 0.0).r; hh -= 6.0 + 16.0 * exp(-max(hh, 0.0) / 18.0); }      // low coasts only show as a thin line
+			q = wp + R * t; if (q.y > 2330.0 || left == 0 || (left < 0 && i >= steps)) break; float hh; if (lake) { hh = ground(q.xz) - 0.5; hh += 9.0 * (abs(wp.x + 2215.0) < 260.0 && abs(wp.z - 10610.0) < 260.0 ? smoothstep(-0.3, 0.1, hh - wp.y) : smoothstep(1.0, 7.0, hh - wp.y)); } else { hh = textureLod(low_h, world_uv(q.xz), 0.0).r; hh -= 6.0 + 16.0 * exp(-max(hh, 0.0) / 18.0); }      // low coasts only show as a thin line
 			float dd = q.y - hh, k = dd / t;
 			if (k < km) { km = k; qm = q; }
 			if (left > 0) left--; else if (dd < 0.0) { left = 2; qh = wp + R * mix(pt, t, lake ? clamp(pd / max(pd - dd, 1e-3), 0.0, 1.0) : 1.0); }
@@ -117,6 +121,7 @@ void fragment() {
 #ifdef MIRROR
 	if (foam < 0.95) { vec4 m = mirror(wp, R, PROJECTION_MATRIX * VIEW_MATRIX, vec2(INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]), dist, FRAGCOORD.xy); float a2 = m.a + refl.a * (1.0 - m.a); refl = vec4((m.rgb * m.a + refl.rgb * refl.a * (1.0 - m.a)) / max(a2, 1e-4), a2); }
 #endif
+	if (under > 0.0) { vec3 J = textureLod(sky_src, sky_uv(vec3(R.x, max(R.y, 0.02), R.z), cam.y), 0.0).rgb * 0.75; refl = vec4(mix(J, refl.rgb, refl.a), mix(refl.a, 1.0, under)); }      // steep waves mirror other waves, not the land
 	RADIANCE = refl;                            // where nothing is hit the engine's sky reflection is used
 	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0) ;
 	vec3 tint; vec4 ap = aerial(cam, wp, tint);
