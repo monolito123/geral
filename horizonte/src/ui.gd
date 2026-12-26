@@ -131,6 +131,8 @@ func back() -> void:
 		"menu": get_tree().quit()
 func fade(on: bool) -> void: var t := create_tween(); t.tween_property(black, "modulate:a", 1.0 if on else 0.0, 0.35 if on else 0.7); await t.finished
 func hint(t: String) -> void: _hint.text = t; _hint_t = 7.0
+## what was said about the last vehicle no longer holds
+func unhint() -> void: _hint_t = 0.0
 func toast(a: String, b: String) -> void:
 	for x in _toast.get_children(): x.queue_free()
 	var l := label(a, 64, INK, f_bold); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _toast.add_child(l); var k := label(b, 32, DIM); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _toast.add_child(k); _toast_t = 2.6; _toast.position = root.size * 0.5 - Vector2(0, 160); _toast.grow_horizontal = Control.GROW_DIRECTION_BOTH

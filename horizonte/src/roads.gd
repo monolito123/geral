@@ -10,6 +10,7 @@ var pts := []                                  # per road: resampled positions
 var len_ := []
 var _lay := PackedInt32Array()                 # which of two roads lies on top where they overlap (tools/world/layers.py)
 var ends := PackedVector3Array(); var _way := PackedVector2Array()
+var _joint := {}                               # ends where a road goes on as another one, but at an angle
 var mat: ShaderMaterial
 var rail_mat: ShaderMaterial
 var _task := -1
@@ -46,7 +47,9 @@ func setup(quality: int) -> void:
 	var keep := PackedVector3Array()
 	for i in ends.size():
 		var near := 0
-		for k in ends.size(): if k != i and ends[i].distance_to(ends[k]) < 9.0: near += 1 if _way[i].dot(_way[k]) < -0.86 else 2
+		for k in ends.size():
+			if k != i and ends[i].distance_to(ends[k]) < 9.0: near += 1 if _way[i].dot(_way[k]) < -0.86 else 2
+			if k > i and ends[i].distance_to(ends[k]) < 2.0 and _way[i].dot(_way[k]) > -0.99: _joint[i] = true
 		if near != 1: keep.append(ends[i])
 	ends = keep
 
@@ -96,7 +99,9 @@ func _build(j: Dictionary) -> void:
 				if k % 12 == 0 and not on and e > 20.0: var g := Vector3(e0.x, h0, e0.z) - o; _box(RV, RN, RU, RI, g + Vector3.UP * 0.35, Vector3(0.045, 0.55, 0.03), 1.0); _box(RV, RN, RU, RI, g + Vector3.UP * 0.74, Vector3(0.049, 0.055, 0.034), 2.0 if sd > 0 else 3.0)
 	for q: Array in World.info.get("stops", []):
 		var last := int(q[1]) == 1
-		if int(q[0]) == j.road and (j.to == P.size() - 1 if last else j.from == 0): _turn(P[-1] if last else P[0], P[-4] - P[-1] if last else P[3] - P[0], o, 40 if j.want == 0 else 20, 2.0 * (_lay[j.road] + 1), V, N, U, U2, I)
+		if int(q[0]) == j.road and (j.to == P.size() - 1 if last else j.from == 0): _turn(P[-1] if last else P[0], P[-4] - P[-1] if last else P[3] - P[0], TURN, 0.09, o, 40 if j.want == 0 else 20, 2.0 * (_lay[j.road] + 1), V, N, U, U2, I)
+	for e in 2:
+		if _joint.has(j.road * 2 + e) and (j.to == P.size() - 1 if e == 1 else j.from == 0): _turn(P[-1] if e == 1 else P[0], Vector3.ZERO, W, 0.062, o, 28 if j.want == 0 else 14, -2.0, V, N, U, U2, I)      # rounds the corner, one layer below all roads
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.surface_set_material(0, mat)
 	if RI.size() > 0:
@@ -106,10 +111,16 @@ func _build(j: Dictionary) -> void:
 	_res = {mesh = m, shape = sh}
 
 ## a round place at the end of a road, open to the side where the road comes from (way); its edge crumbles like that of the road, and wheel tracks run in circles
-static func _turn(c: Vector3, way: Vector3, o: Vector3, k: int, lay: float, V: PackedVector3Array, N: PackedVector3Array, U: PackedVector2Array, U2: PackedVector2Array, I: PackedInt32Array) -> void:
-	var b := V.size(); var R := [0.0, 2.2, 4.0, 5.6, TURN, TURN + 0.5, TURN + 2.2]; var d := Vector2(way.x, way.z).normalized()
+static func _turn(c: Vector3, way: Vector3, rad: float, top: float, o: Vector3, k: int, lay: float, V: PackedVector3Array, N: PackedVector3Array, U: PackedVector2Array, U2: PackedVector2Array, I: PackedInt32Array) -> void:
+	var b := V.size(); var R := [0.0, rad * 0.31, rad * 0.57, rad * 0.8, rad, rad + 0.5, rad + 2.2]; var d := Vector2(way.x, way.z).normalized(); var ct: Dictionary = World.info.city
 	for r: float in R:
-		for a in k: var v := Vector2.from_angle(TAU * a / k) * r; var x := c.x + v.x; var z := c.z + v.y; var s := maxf(r - TURN + W, 0.0); s = minf(s, absf(v.cross(d))) if v.dot(d) > 0.0 else s; V.append(Vector3(x, World.height(x, z) + (0.09 if r <= TURN else (0.04 if r < TURN + 1.0 else -0.35)), z) - o); N.append(World.normal(x, z, 3.0)); U.append(Vector2(s, 0.0)); U2.append(Vector2(9.0, lay))
+		for a in k:
+			var v := Vector2.from_angle(TAU * a / k) * r; var x := c.x + v.x; var z := c.z + v.y; var s := maxf(r - rad + W, 0.0); s = minf(s, absf(v.cross(d))) if v.dot(d) > 0.0 else s
+			var ix: float = ct.hx - absf(x - ct.x); var iz: float = ct.hz - absf(z - ct.z)
+			if minf(ix, iz) > 0.0:      # not into the streets of the city
+				if ix < iz: x += ix * signf(x - ct.x)
+				else: z += iz * signf(z - ct.z)
+			V.append(Vector3(x, World.height(x, z) + _ramp(Vector3(x, 0.0, z)) + (top if r <= rad else (top - 0.04 if r < rad + 1.0 else -0.35)), z) - o); N.append(World.normal(x, z, 3.0)); U.append(Vector2(s, 0.0)); U2.append(Vector2(9.0, lay))
 	for i in R.size() - 1:
 		for a in k: var p := b + i * k + a; var q := b + i * k + (a + 1) % k; I.append_array([p, p + k, q + k, p, q + k, q])
 

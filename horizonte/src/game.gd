@@ -96,6 +96,7 @@ func travel(kind: String, T: Transform3D) -> void:
 	ui.fade(false); busy = false; _tip("walk" if veh == null else veh.title); save_place()
 
 func _tip(k: String) -> void:
+	ui.unhint()
 	if not _seen.has(k): _seen[k] = true; ui.hint(Lang.t("h_" + k))
 
 ## height of the ground or of a structure below a point
