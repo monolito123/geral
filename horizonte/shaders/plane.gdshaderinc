@@ -14,13 +14,13 @@ float quad4(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, float k) { return smax(smax(
 float pane(vec3 p) {
 	vec2 q = vec2(p.z, p.y - TL); float d = 9.0;
 	if (abs(p.x) > 0.42) { d = quad4(q, vec2(-0.93, 0.17), vec2(0.40, 0.17), vec2(0.40, 0.80), vec2(-0.50, 0.80), 0.12); d = min(d, quad4(q, vec2(0.52, 0.17), vec2(1.30, 0.19), vec2(1.20, 0.785), vec2(0.52, 0.80), 0.12)); d = min(d, quad4(q, vec2(1.42, 0.22), vec2(2.02, 0.29), vec2(1.80, 0.60), vec2(1.42, 0.72), 0.14)); }
-	float w = smax(smax(-(q.x + 1.155), q.x + 0.50, 0.12), smax(abs(p.x) - 0.535, 0.468 - q.y, 0.10), 0.12), b = smax(smax(1.56 - q.x, q.x - 2.24, 0.1), smax(abs(p.x) - 0.37, 0.60 - q.y, 0.1), 0.1); return min(d, min(w, b));
+	float side = max(d, 0.42 - abs(p.x)), w = smax(smax(-(q.x + 1.155), q.x + 0.50, 0.12), smax(abs(p.x) - 0.535, 0.468 - q.y, 0.10), 0.12), b = smax(smax(1.56 - q.x, q.x - 2.24, 0.1), smax(abs(p.x) - 0.37, 0.60 - q.y, 0.1), 0.1); return min(d, min(max(w, 0.042 - side), b));
 }
 float ln1(float d, float w) { float f = max(fwidth(d), 1e-5); return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / f); }
 float dial(vec2 p, vec2 c, float r, float a) { vec2 q = p - c; float s = sin(a), k = cos(a); q = vec2(q.x * k - q.y * s, q.x * s + q.y * k); return max(abs(q.x) - r * 0.035 * (1.2 - q.y / r), abs(q.y - r * 0.33) - r * 0.45); }
 void skin(vec3 p, vec3 N, float dist, vec4 d1, inout vec3 alb, inout float rough, inout vec3 em, inout float ao) {
 	if (kind == 17.0) {                          // instruments
-		vec2 u = vec2(p.x / 0.94 + 0.5, (p.y - TL - 0.035) / 0.34); vec3 t = texture(board, vec2(u.x, 1.0 - u.y)).rgb; vec2 q = vec2(p.x, p.y - TL - 0.035); alb = t * 0.5; float fw = fwidth(q.x), n = 0.0; vec2 h = q - vec2(-0.255, 0.215);
+		vec2 u = vec2(p.x / 0.94 + 0.5, (p.y - TL - 0.035) / 0.34); vec3 t = texture(board, vec2(u.x, 1.0 - u.y)).rgb; vec2 q = vec2(p.x, p.y - TL - 0.035); alb = t * 1.5; ao = 0.8; em += t * t * 0.16 * (1.0 - night); float fw = fwidth(q.x), n = 0.0; vec2 h = q - vec2(-0.255, 0.215);
 		if (abs(h.x) < 0.078 && abs(h.y) < 0.058) { float c = cos(att.x), s = sin(att.x), y = dot(h, vec2(-s, c)) + att.y * 0.10; vec3 a = y > 0.0 ? vec3(0.03, 0.16, 0.48) : vec3(0.17, 0.085, 0.03); a = mix(a, vec3(0.8), clamp((0.0008 - abs(y)) / fw + 0.5, 0.0, 1.0)); a = mix(a, vec3(0.9, 0.7, 0.05), step(abs(h.y), 0.0012) * step(0.012, abs(h.x)) * step(abs(h.x), 0.03)); em += a * (LAMP.r * 14.0 * night + 0.30 * (1.0 - night)); alb = vec3(0.01); }
 		float v = dial(q, vec2(-0.385, 0.255), 0.036, gau.x / 340.0 * 5.2); v = min(v, dial(q, vec2(-0.125, 0.255), 0.036, gau.y / 1000.0 * TAU)); v = min(v, dial(q, vec2(-0.125, 0.255), 0.024, gau.y / 10000.0 * TAU)); v = min(v, dial(q, vec2(-0.125, 0.115), 0.036, -1.5708 + clamp(gau.z / 10.0, -1.0, 1.0) * 2.8)); v = min(v, dial(q, vec2(-0.255, 0.105), 0.036, att.z)); v = min(v, dial(q, vec2(-0.385, 0.115), 0.036, -2.3 + att.w * 4.6)); n = clamp(-v / fw + 0.5, 0.0, 1.0); alb = mix(alb, vec3(0.75), n); em += (t * smoothstep(0.35, 0.7, max(t.r, max(t.g, t.b))) + n) * LAMP.r * 5.0 * night; rough = 0.25; return;
 	}

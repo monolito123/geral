@@ -2,7 +2,7 @@ class_name Ship
 extends Vehicle
 ## The yacht floats on the same waves that are drawn: twenty columns of buoyancy, two screws and a rudder.
 const MASS := 330000.0; const TOP := 16.5
-var vis := Node3D.new(); var body_mat: ShaderMaterial; var radar: Node3D; var j: Dictionary; var power := 0.0; var engine := 0.0; var rudder := 0.0; var aground := false; var _trail: Array[Vector4] = []; var _tt := 0.0; var _ms := Vector3(1, 1, 1); var _cols: Array[Vector4] = []; var _y := PackedFloat32Array(); var _n := 0; var course := 0.0; var trail_on := true
+var body_mat: ShaderMaterial; var radar: Node3D; var j: Dictionary; var power := 0.0; var engine := 0.0; var rudder := 0.0; var aground := false; var _trail: Array[Vector4] = []; var _tt := 0.0; var _ms := Vector3(1, 1, 1); var _cols: Array[Vector4] = []; var _y := PackedFloat32Array(); var _n := 0; var course := 0.0; var trail_on := true
 
 func _init(col := 0) -> void:
 	title = "ship"; mass = MASS; j = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/ship/ship.json")); center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.7, 0.6); inertia = Vector3(3.4e7, 3.6e7, 4.2e6); collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
@@ -24,7 +24,7 @@ func _init(col := 0) -> void:
 		for s: float in [-0.62, 0.62]: _cols.append(Vector4(s * hb, z, hb * 5.58, dp))
 	_y.resize(_cols.size()); _y.fill(0.0); var vol := 0.0
 	for c in _cols: vol += c.z * c.w * 0.62
-	_ms.x = MASS / (vol * 1025.0); seat = Vector3(0.35, 6.02, -6.1); door = Vector3(0, 1.6, 15.0); chase = Vector3(0, 6.5, 48.0); reach = 26.0
+	_ms.x = MASS / (vol * 1025.0); seat = Vector3(0.35, 6.06, -6.62); door = Vector3(0, 1.6, 15.0); chase = Vector3(0, 6.5, 48.0); reach = 26.0
 
 func enter() -> void: super.enter()
 func leave() -> void: super.leave(); power = 0.0; rudder = 0.0
@@ -59,3 +59,5 @@ func _process(dt: float) -> void:
 	for m: ShaderMaterial in [game.ocean.mat]: m.set_shader_parameter("wake", a); m.set_shader_parameter("boat", Vector4(X.origin.x, X.origin.z, f.x, f.y)); m.set_shader_parameter("boat_k", Vector4(maxf(k, 0.02), 18.6, 19.5, 3.95)); m.set_shader_parameter("wake_box", Vector4(lo.x - 60, lo.y - 60, hi.x + 60, hi.y + 60))
 
 func info() -> Dictionary: return {speed = absf(speed) * 1.944, unit = "kn", power = engine, rudder = rudder, course = course, aground = aground}
+
+func stance() -> Dictionary: var r := rudder * 0.5; var b := Basis(Vector3(0, 0.06, 1).normalized(), -r); var c := Vector3(0.35, 5.30, -6.89); return {clip = "idle", floor = 4.38, hips = Vector3(0.35, 0, -6.56), hands = [c + b * Vector3(-0.23, 0.07, 0.03), c + b * Vector3(0.23, 0.07, 0.03)]}

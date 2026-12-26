@@ -9,15 +9,23 @@ var chase := Vector3(0.0, 1.25, 5.6)           # look-at height and distance of 
 var reach := 4.0                               # how close one has to be to get in
 var throttle := 0.0; var brake := 0.0; var steer := 0.0; var hand := false; var lift := 0.0
 var speed := 0.0
+var vis := Node3D.new()                        # everything that is seen
 static var game: Node                          # main.gd
 
 func input(_dt: float) -> void: pass
 func enter() -> void: driven = true; sleeping = false; freeze = false
 func leave() -> void: driven = false; throttle = 0.0; brake = 0.0; steer = 0.0
 func info() -> Dictionary: return {}
+## how the driver sits or stands, see Walker._controls; and the change between inside and outside view
+func stance() -> Dictionary: return {}
+func view(_inside: bool) -> void: pass
 func place(t: Transform3D) -> void:
 	freeze = false; global_transform = t; linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO; PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, t); reset_physics_interpolation()
 
+static var _dg: Texture2D
+static func digits() -> Texture2D:
+	if _dg == null: var i := World.webp("res://data/veh/digits.webp"); i.convert(Image.FORMAT_R8); i.generate_mipmaps(); _dg = ImageTexture.create_from_image(i)
+	return _dg
 static func mesh(p: String) -> Mesh: return load("res://data/veh/%s.res" % p)
 static func paint(shader := "vehicle") -> ShaderMaterial: return Surf.mat(shader)
 static func inst(m: Mesh, parent: Node3D, mats: Array, from := 0.0, to := 0.0, shadow := true) -> MeshInstance3D:

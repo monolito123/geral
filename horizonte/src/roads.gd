@@ -16,13 +16,16 @@ var _res: Dictionary
 var _last := Vector3(1e9, 0, 0)
 var _reach := 700.0
 var _near := 220.0
+var _bridge := -1
 
 func setup(quality: int) -> void:
 	_reach = [420.0, 650.0, 950.0, 1400.0][quality]; _near = [110.0, 170.0, 240.0, 340.0][quality]
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); Surf.bind(mat)
 	rail_mat = ShaderMaterial.new(); rail_mat.shader = load("res://shaders/metal.gdshader")
 	var c: Dictionary = World.info.city
-	var bridge: Dictionary = World.info.bridge; var list: Array = World.info.roads.duplicate(); list.append({name = "bridge", pts = [[bridge.x0, bridge.deck, bridge.z], [(bridge.x0 + bridge.x1) * 0.5, bridge.deck, bridge.z], [bridge.x1, bridge.deck, bridge.z]]})
+	var bridge: Dictionary = World.info.bridge; var list: Array = World.info.roads.duplicate(); var ga: float = World.height(bridge.x0 - 7.0, bridge.z) - 0.03; var gb: float = World.height(bridge.x1 + 7.0, bridge.z) - 0.03; var bp := []; var bn := roundi((bridge.x1 - bridge.x0 + 14.0) / 8.0)
+	for i in bn + 1: var x: float = lerpf(bridge.x0 - 7.0, bridge.x1 + 7.0, float(i) / bn); bp.append([x, bridge.deck if i > 0 and i < bn else (ga if i == 0 else gb), bridge.z])
+	list.append({name = "bridge", pts = bp}); _bridge = list.size() - 1
 	for r: Dictionary in list:
 		var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); var out := PackedVector3Array(); var carry := 0.0
 		for i in p.size() - 1:
@@ -59,7 +62,7 @@ func _build(j: Dictionary) -> void:
 	else: i += st
 	var RV := PackedVector3Array(); var RN := PackedVector3Array(); var RU := PackedVector2Array(); var RI := PackedInt32Array(); var prev := {-1: null, 1: null}; var walls := PackedVector3Array(); var was := false
 	for r in rows.size():
-		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on := _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
+		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on: bool = j.road == _bridge or _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
 		var e := 1e9
 		for q in ends: e = minf(e, Vector2(q.x - p.x, q.z - p.z).length())
 		for x: float in X:
@@ -68,7 +71,7 @@ func _build(j: Dictionary) -> void:
 			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, 1.0 if on else 0.0))
 		if r > 0:
 			for x in n - 1:
-				var b := (r - 1) * n + x; I.append_array([b, b + 1, b + n, b + 1, b + n + 1, b + n])
+				var b := (r - 1) * n + x; I.append_array([b, b + n, b + 1, b + 1, b + n, b + n + 1])
 				if j.want == 0 and (on or was): walls.append_array([V[b], V[b + 1], V[b + n], V[b + 1], V[b + n + 1], V[b + n]])
 		was = on
 		if j.want != 0: continue

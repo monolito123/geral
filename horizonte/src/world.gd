@@ -21,6 +21,7 @@ var _veg: PackedByteArray
 var _ctl: PackedByteArray
 var _det := PackedFloat32Array()
 var _keep := []
+var keep := {}                                 # small copies for questions from the CPU
 
 static func bytes(p: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(p)
 
@@ -40,7 +41,7 @@ func _set_global(n: StringName, t: Texture2D) -> void:
 	_keep.append(t); tex[n] = t; RenderingServer.global_shader_parameter_set(n, t)
 
 func load_all(small := false) -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := Time.get_ticks_msec(); ready_ = false; _keep.clear(); tex.clear(); sea_img = null
 	progress.emit(0.02, "relief"); await get_tree().process_frame
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/world.json"))
 	bounds = bytes("res://data/world/bounds.bin")
@@ -67,7 +68,7 @@ func load_all(small := false) -> void:
 	var v: Image = im.veg; _veg = v.get_data(); _set_global(&"w_veg", _tex(v))
 	var c: Image = im.control; _ctl = c.get_data(); _set_global(&"w_control", _tex(c))
 	_set_global(&"horizon_a", _tex(im.horizon_a, false)); var hb: Image = im.horizon_b; hb.convert(Image.FORMAT_R8); _set_global(&"horizon_b", _tex(hb, false))
-	_set_global(&"cloud_shadow", _tex(webp("res://data/sky/weather.webp")))
+	var wt := webp("res://data/sky/weather.webp"); keep = {a = im.horizon_a, b = hb, w = wt.duplicate()}; (keep.w as Image).resize(256, 256, Image.INTERPOLATE_TRILINEAR if wt.has_mipmaps() else Image.INTERPOLATE_LANCZOS); _set_global(&"cloud_shadow", _tex(wt))
 	progress.emit(0.75, "ground"); await get_tree().process_frame
 	await _load_ground(small)
 	ready_ = true; progress.emit(0.9, "")

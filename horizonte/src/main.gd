@@ -1,40 +1,80 @@
 extends Node3D
-var sky := SkySystem.new()
-var terrain := Terrain.new()
-var ocean := Ocean.new()
-var flora := Flora.new()
-var ground := Ground.new()
-var grass := Grass.new()
-var scatter := Scatter.new()
-var city := City.new()
-var roads := Roads.new()
-var sites := Sites.new()
-var crowd := Crowd.new()
-var cam := Camera3D.new()
-var args := {}
-var q := 2
-var vehicles: Array[Vehicle] = []
+## Builds the world and keeps it running around the camera. With --shots or --test it is only a test bench.
+var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new()
+var cam := Camera3D.new(); var args := {}; var q := 2; var vehicles: Array[Vehicle] = []; var game: Game; var ui: UI; var _dolls: Array[Walker] = []; var _next := 0.0
+var _scale := 1.0; var _dyn := 1.0; var _gpu := 0.0; var _cpu := 0.0; var _hold := 4.0; var _best := 1.0
 
 func _ready() -> void:
-	Vehicle.game = self
+	Vehicle.game = self; Walker.game = self
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1); args[p[0]] = p[1] if p.size() > 1 else "1"
 	if args.has("test"): var t: Node3D = load("res://tests/phys.gd").new(); add_child(t); t.setup(args.test); return
-	q = int(args.get("q", "2")); await World.load_all(q == 0)
-	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city)
 	cam.far = 120000.0; cam.near = 0.25; cam.fov = 60.0; add_child(cam); cam.make_current()
-	if args.has("shots"): await _shots()
+	if args.has("shots"): q = int(args.get("q", "2")); await World.load_all(q == 0); build(); await _shots(); return
+	game = Game.new(); add_child(game); game.load_cfg(); q = int(args.get("q", str(game.cfg.quality if game.cfg.quality >= 0 else auto_quality()))); Engine.max_fps = game.cfg.fps; ui = UI.new(); add_child(ui); ui.setup(game); World.progress.connect(_progress); await get_tree().process_frame
+	await World.load_all(q == 0); await _step(0.90); build(); await _step(0.96); game.ui = ui; game.setup(self); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); apply_scale(); await game.scene(); World.progress.disconnect(_progress); ui.progress(1.0); game.mode = "menu"; await ui.fade(true); ui.show_mode("menu"); ui.fade(false)
+	if args.has("play"): var t: Node = load("res://tests/play.gd").new(); add_child(t); t.setup(self, args.play)
+func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
+func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
-## heading: 0 north, 90 east
-func spawn(kind: String, x: float, z: float, heading := 0.0, arg := 0, y := INF) -> Vehicle:
+func build() -> void:
+	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city)
+
+## everything around a point, at once
+func settle(p: Vector3) -> void:
+	cam.global_position = p; sky.flush(p); terrain.update(p); flora.update(p, true); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true)
+	for i in 90:
+		if ground.ready_at(p): break
+		await get_tree().physics_frame; ground.update(p, true)
+
+## once per frame, after the camera has moved
+func tick(dt: float) -> void:
+	var p := cam.global_position; var fwd := -cam.global_basis.z; var f := game.here(); if game.mode in ["menu", "photo"]: f = p
+	elif game.veh != null: f += game.veh.linear_velocity * 0.35
+	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); flora.update(p); ground.update(f); grass.update(p); scatter.update(p); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
+	for v in vehicles: if v.global_position.distance_squared_to(p) < 22500.0 and not v is Ship: th.append([v.global_position, v.linear_velocity, 2.4 if v is Car else 6.0, 1.05 if v is Car else 1.6, -v.global_basis.z])
+	crowd.night = sky.dark; crowd.update(p, fwd, dt, th, game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0)); if dt > 0.0: _dynamic(dt)
+
+# ---- quality -----------------------------------------------------------------------------------------------------
+## a first guess from the name of the graphics chip and the memory; the settings can always override it
+static func auto_quality() -> int:
+	var n := RenderingServer.get_video_adapter_name().to_lower(); var r := RegEx.create_from_string("\\d+"); var m := r.search(n.get_slice("adreno", 1) if n.contains("adreno") else n); var x := int(m.get_string()) if m else 0; var k := 2; var ram: float = OS.get_memory_info().get("physical", 8e9) / 1e9
+	if n.contains("adreno"): k = 3 if x >= 830 else (2 if x >= 730 and x < 800 or x >= 820 else (1 if x >= 640 else 0))
+	elif n.contains("immortalis"): k = 3 if x >= 900 else 2
+	elif n.contains("mali"): k = 2 if x in [710, 715, 720, 725, 78] else (1 if x in [76, 77, 610, 615, 620, 625, 68] else 0)
+	elif n.contains("xclipse"): k = 2 if x >= 940 else 1
+	elif n.contains("powervr"): k = 0 if x < 8000 else 1
+	elif n.contains("llvmpipe") or n.contains("swiftshader"): k = 0
+	if ram > 0.0 and ram < 3.4: k = 0
+	elif ram < 5.4: k = mini(k, 1)
+	return k
+func apply_scale() -> void:
+	var vp := get_viewport(); var h := float(maxi(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y), 200)); _scale = clampf([540.0, 720.0, 900.0, 1080.0][q] / h, 0.3, 1.0) * game.cfg.res; if not game.cfg.dyn: _dyn = 1.0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED; vp.scaling_3d_scale = clampf(snappedf(_scale * _dyn, 0.01), 0.25, 1.0)
+## resolution follows the load; steps are coarse and rare because each one costs a hitch
+func _dynamic(dt: float) -> void:
+	var rid := get_viewport().get_viewport_rid(); var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid); _gpu = lerpf(_gpu, gpu, 0.05); _cpu = lerpf(_cpu, dt * 1000.0, 0.05); _hold -= dt
+	if not game.cfg.dyn or _hold > 0.0: return
+	var goal: float = 1000.0 / minf(game.cfg.fps, 60.0) if game.cfg.fps > 0 else 16.7; var busy := _gpu if _gpu > 0.2 else _cpu; var d := _dyn
+	if _cpu > goal * 1.18 and (_gpu < 0.2 or _gpu > goal * 0.8): d -= 0.1
+	elif _dyn < 1.0 and busy < goal * (0.62 if _gpu > 0.2 else 1.04) and _hold < -5.0: d += 0.1
+	else: return
+	d = clampf(d, 0.6, 1.0); if not is_equal_approx(d, _dyn): _dyn = d; apply_scale()
+	_hold = 2.5
+func restart() -> void: get_tree().paused = false; game.save_cfg(); get_tree().reload_current_scene()
+
+func make(kind: String, arg := 0) -> Vehicle:
 	var v: Vehicle
 	match kind:
 		"car": v = Car.new(arg)
 		"ship": v = Ship.new(arg)
-		"bush", "jet": v = Aircraft.new(kind, arg)
-	add_child(v); vehicles.append(v); v.place(Transform3D(Basis(Vector3.UP, -deg_to_rad(heading)), Vector3(x, y if y < INF else ground_y(x, z), z))); return v
+		_: v = Aircraft.new(kind, arg)
+	add_child(v); vehicles.append(v); return v
+## heading: 0 north, 90 east
+func spawn(kind: String, x: float, z: float, heading := 0.0, arg := 0, y := INF) -> Vehicle:
+	var v := make(kind, arg); v.place(Transform3D(Basis(Vector3.UP, -deg_to_rad(heading)), Vector3(x, y if y < INF else ground_y(x, z), z))); return v
 
-func crashed(_v: Vehicle) -> void: pass
+func crashed(v: Vehicle) -> void: if game != null: game.crashed(v)
 func structure_below(p: Vector3) -> bool: return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 30.0, 2)).is_empty()
 
 func ground_y(x: float, z: float) -> float:
@@ -46,14 +86,23 @@ func _shots() -> void:
 	for s: Dictionary in L:
 		var p := Vector3(s.pos[0], s.pos[1], s.pos[2])
 		if s.get("agl", false): p.y += maxf(World.height(p.x, p.z), 0.0)
-		cam.fov = s.get("fov", 60.0); cam.global_position = p; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); sky.time = s.get("t", 11.0); sky.coverage = s.get("cov", 0.42); sky.mist = s.get("mist", 0.0); sky.wetness = s.get("wet", 0.0); sky.shade = World.forest(p.x, p.z) * (1.0 - smoothstep(6.0, 22.0, p.y - World.height(p.x, p.z)))
-		sky.shade = s.get("shade", clampf(1.0 - city.openness(p), 0.0, 1.0) * 1.15); sky.flush(p); terrain.update(p); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
+		cam.fov = s.get("fov", 60.0); cam.global_position = p; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); sky.time = s.get("t", 11.0); sky.coverage = s.get("cov", 0.42); sky.mist = s.get("mist", 0.0); sky.wetness = s.get("wet", 0.0); sky.update(p, 0.0); sky.shade = s.get("shade", sky.gloom(p, -cam.global_basis.z, city.openness(p)))
+		sky.flush(p); terrain.update(p); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
 		for k: String in s.get("glob", {}): RenderingServer.global_shader_parameter_set(k, s.glob[k])
 		if cam.get_parent() != self: cam.reparent(self)
 		for v: Vehicle in vehicles: v.queue_free()
 		vehicles.clear(); if s.has("veh"): await get_tree().physics_frame
 		for k: Array in s.get("veh", []): spawn(k[0], k[1], k[2], k[3], int(k[4]) if k.size() > 4 else 0, k[5] if k.size() > 5 else INF)
 		if s.has("in"): cam.reparent(vehicles[int(s["in"])]); cam.position = vehicles[int(s["in"])].seat; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); cam.near = 0.08
+		for w in _dolls: w.queue_free()
+		_dolls.clear()
+		for i in vehicles.size():
+			if s.get("in", -1) != i and s.get("drv", -1) != i: continue
+			var v := vehicles[i]; var w := Walker.new(s.get("sex", "m")); v.vis.add_child(w); w.set_physics_process(false); w.set_process(false); _dolls.append(w); v.driven = true; v.freeze = false; v.gravity_scale = 0.0; v._process(0.05); v.set_physics_process(false); w.sit(v.stance()); w.inside_view(s.has("in")); v.view(s.has("in")); w.look = Vector2(deg_to_rad(s.get("gaze", 0.0)), 0)
+			for q in 3: w._process(0.3)
+		for k: Dictionary in s.get("dolls", []):
+			var w := Walker.new(k.get("sex", "m")); add_child(w); w.set_physics_process(false); w.set_process(false); w.place(Vector3(k.x, k.get("y", ground_y(k.x, k.z)), k.z), deg_to_rad(k.get("h", 0.0))); w.v = k.get("v", 0.0); w.swim = k.get("swim", false); w.air = k.get("air", 0.0); w.grounded = w.air == 0.0; w.look = Vector2(w.heading + k.get("gaze", 0.0), 0); w.phase = k.get("ph", 0.1); _dolls.append(w); await get_tree().physics_frame
+			for i in int(k.get("n", 30)): w._process(1.0 / 30.0)
 		crowd.people = crowd.people.filter(func(p: Crowd.Person) -> bool: return not p.fixed)
 		for k: Array in s.get("ppl", []): crowd.add_fixed(k[0], Vector3(k[1], crowd.ground(k[1], k[2]) if City.inside(k[1], k[2]) else ground_y(k[1], k[2]), k[2]), deg_to_rad(k[3]), k[4])
 		for i in int(s.get("crowd", 0)): crowd.update(p, -cam.global_basis.z, 1.0 / 20.0, [])

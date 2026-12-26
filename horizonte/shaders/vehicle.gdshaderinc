@@ -12,6 +12,10 @@ uniform vec4 tint_mul = vec4(1.0);
 #ifdef SHIP
 uniform sampler2D decal : filter_linear_mipmap_anisotropic, repeat_disable;
 #endif
+uniform float inside = 0.0;                    // seen by the driver: lighter cabin
+#ifdef DASH
+#include "dash.gdshaderinc"
+#endif
 varying vec3 wp; varying vec3 wn; varying vec3 lp; varying vec3 ln; varying flat float kind; varying flat float rgh; varying vec4 col; varying float flake;
 #ifdef MULTI
 varying flat vec4 inst;
@@ -54,9 +58,17 @@ void fragment() {
 	else if (kind == 8.0) { alb *= 0.8 + 0.5 * d1.g; f0_v = 0.03; }
 	else if (kind == 9.0) { metal = 1.0; rough = 0.03; }
 	else if (kind == 10.0) { vec4 t = texture(w_detail, lp.zy * 9.0 + lp.x * 5.0); alb *= 0.8 + 0.4 * t.r; rough = clamp(rough + (t.g - 0.5) * 0.25, 0.2, 1.0); alb *= cabin; }
-	else if (kind == 11.0) { rough = 0.03; f0_v = 0.05; }
+	else if (kind == 11.0) {
+#ifdef CANOPY
+		if (inside > 0.5) discard;
+#endif
+		rough = 0.03; f0_v = 0.05; }
 	else if (kind == 13.0) { vec2 q = lp.xz; float w = 0.115, i = floor(q.x / w), f = abs(fract(q.x / w) - 0.5) * w; vec4 g = texture(w_detail, vec2(q.y * 0.23 + i * 0.37, q.x * 6.0)); alb *= (0.75 + 0.45 * h11(i + 3.0)) * (0.78 + 0.45 * g.r); float se = smoothstep(w * 0.5 - 0.006, w * 0.5 - 0.003, f); alb = mix(alb, vec3(0.012), se * step(0.7, abs(ln.y))); rough = mix(0.62, 0.28, wet); }
 	else if (kind == 14.0) { alb = P1 * (0.94 + 0.10 * d1.r); rough = 0.22; f0_v = 0.045; }        // gloss enamel, no flakes
+#ifdef DASH
+	if (kind == 7.0 && col.r > 0.7 && col.g < 0.45 && col.b < 0.1) { alb = vec3(0.004); em = car_dash(lp) * (LAMP.r * 16.0 * night + 0.42 * (1.0 - night)); rough = 0.08; }
+	else if (kind >= 22.0) { alb = vec3(0.004); em = jet_screen(lp, kind) * (LAMP.r * 13.0 * night + 0.42 * (1.0 - night)); rough = 0.10; }
+#endif
 #ifdef PLANE
 	if (kind == 5.0) em = vec3(1.0, 0.02, 0.01) * beacon * (LAMP.r * 120.0 * night + 1.2 * (1.0 - night)); if (kind == 18.0) em = (col.r > col.g ? vec3(1.0, 0.02, 0.01) : vec3(0.02, 1.0, 0.15)) * LAMP.r * 70.0 * night;
 	if (kind == 11.0) em = vec3(1.0, 0.95, 0.85) * lamps.x * (LAMP.r * 120.0 * night + 0.8 * (1.0 - night));
@@ -73,8 +85,9 @@ void fragment() {
 #endif
 	if (kind <= 1.0 || kind == 2.0 || kind == 14.0) alb *= tint_mul.rgb;
 	if (dust > 0.0) { alb = mix(alb, vec3(0.17, 0.14, 0.11), dust); rough = mix(rough, 0.85, min(dust * 1.6, 1.0)); flake *= 1.0 - dust; metal *= 1.0 - dust; }
+	float ao0 = ao; ao = mix(ao, 0.26 + 0.74 * ao, inside);
 	float open = city_open(wp + N * 1.2), sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N * 1.5, 5.0, 5), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	// dark land and buildings around the horizon, which the sky map does not know
 	vec4 m = across(reflect(-V, N), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
-	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = max(rough, 0.03); METALLIC = metal; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; EMISSION = em * tt; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * smoothstep(0.0, 0.25, ao); trans_k = 0.0;
+	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = max(rough, 0.03); METALLIC = metal; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; EMISSION = em * tt; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * mix(smoothstep(0.0, 0.25, ao0), 1.0, inside); trans_k = 0.0;
 }

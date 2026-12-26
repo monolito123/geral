@@ -2,7 +2,7 @@ class_name Aircraft
 extends Vehicle
 ## Two aircraft on one flight model: a propeller utility plane and a jet. Lift, drag and stall come from the angle of attack;
 ## the stick asks for a load factor and a roll rate, the way a pilot trims without thinking about it.
-var jet := false; var P: Dictionary; var j: Dictionary; var vis := Node3D.new(); var parts := {}; var skin: ShaderMaterial; var body: ShaderMaterial; var glass: ShaderMaterial; var air_mat: ShaderMaterial; var disc: MeshInstance3D; var disc_mat: ShaderMaterial; var blades: Node3D; var flames: Array[MeshInstance3D] = []; var flame_mat: ShaderMaterial
+var jet := false; var P: Dictionary; var j: Dictionary; var parts := {}; var skin: ShaderMaterial; var body: ShaderMaterial; var glass: ShaderMaterial; var air_mat: ShaderMaterial; var disc: MeshInstance3D; var disc_mat: ShaderMaterial; var blades: Node3D; var pit: MeshInstance3D; var pit_mat: ShaderMaterial; var flames: Array[MeshInstance3D] = []; var flame_mat: ShaderMaterial
 var stick := Vector2.ZERO; var rudder := 0.0; var power := 0.0; var engine := 0.0; var flap := 0.0; var flap_want := 0.0; var gear := 1.0; var gear_want := 1.0; var airbrake := 0.0; var assist := true; var wheels: Array[Dictionary] = []
 var alpha := 0.0; var beta := 0.0; var load_f := 1.0; var ias := 0.0; var on_ground := true; var stalled := false; var crashed := false; var agl := 0.0; var climb := 0.0; var _t := 0.0; var _hit := 0.0; var _spin := 0.0; var _defl := {}; var lamp: SpotLight3D; var roll := 0.0; var pitch := 0.0;
 const BUSH := {name = "bush", m = 1500.0, S = 17.0, ar = 7.3, e = 0.78, cd0 = 0.031, cla = 5.0, cl0 = 0.30, stall = 15.5, thrust = 6700.0, watts = 262000.0, inertia = Vector3(3000, 4600, 2300), p = 1.55, wn = 3.1, vr = 27.0, nmax = 3.8, nmin = -1.2, com = Vector3(0, 1.45, 0.02), flap_cl = 0.62, flap_cd = 0.045, spool = 1.6, gmax = 0.42, gdot = 0.22, bank = 0.96, tail = 11.0}
@@ -30,7 +30,7 @@ func _build_bush(col: int) -> void:
 	blades = _part("prop", "plane", [skin], 260.0); disc = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2.1, 2.1); disc.mesh = q; disc_mat = ShaderMaterial.new(); disc_mat.shader = load("res://shaders/prop.gdshader"); disc.material_override = disc_mat; disc.position = Vector3(j.prop[0], j.prop[1], j.prop[2]); disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vis.add_child(disc)
 	_shape(Vector3(0, 1.45, -0.3), Vector3(0.50, 0.55, 2.2)); _shape(Vector3(0, 1.50, 3.2), Vector3(0.18, 0.30, 2.0)); _shape(Vector3(0, 2.45, 0.1), Vector3(5.3, 0.10, 0.65)); _shape(Vector3(0, 1.62, 4.7), Vector3(1.8, 0.06, 0.5)); _shape(Vector3(0, 2.3, 4.9), Vector3(0.05, 0.55, 0.5))
 	_wheel(Vector3(-1.28, 0.33, 0.42), 0.33, 0.13, 52000.0, 5200.0, false, parts.wheel_l.node); _wheel(Vector3(1.28, 0.33, 0.42), 0.33, 0.13, 52000.0, 5200.0, false, parts.wheel_r.node); _wheel(Vector3(0, 0.27, -1.98), 0.27, 0.10, 26000.0, 2900.0, true, parts.wheel_n.node); contact(vis, Vector2(0.7, 2.6), 0.9, 0.45)
-	seat = Vector3(-0.255, 2.00, -0.30); door = Vector3(-1.9, 0.2, -0.3); chase = Vector3(0, 2.3, 12.5); reach = 5.0
+	seat = Vector3(-0.255, 2.02, -0.16); door = Vector3(-1.9, 0.2, -0.3); chase = Vector3(0, 2.3, 12.5); reach = 5.0
 
 func _build_jet() -> void:
 	j = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/jet/jet.json")); air_mat = paint("jet"); air_mat.set_shader_parameter("t_a", Tex.load2d("res://data/veh/jet/a.ktx2")); air_mat.set_shader_parameter("t_n", Tex.load2d("res://data/veh/jet/n.ktx2")); air_mat.set_shader_parameter("t_o", Tex.load2d("res://data/veh/jet/o.ktx2")); body = paint("vehicle2"); body.set_shader_parameter("dirt", 0.0); inst(mesh("jet/body_0"), vis, [air_mat, body], 0.0, 160.0); inst(mesh("jet/body_1"), vis, [air_mat, body], 160.0, 6000.0, false)
@@ -41,12 +41,18 @@ func _build_jet() -> void:
 		for r in 2: var f := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.72, 5.2); f.mesh = q; f.material_override = flame_mat; f.transform = Transform3D(Basis(Vector3.BACK, r * PI * 0.5) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(z[0], z[1], z[2] + 2.45)); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vis.add_child(f); flames.append(f)
 	_shape(Vector3(0, 2.05, -1.5), Vector3(0.62, 0.50, 7.0)); _shape(Vector3(0, 2.05, 6.5), Vector3(1.2, 0.45, 2.4)); _shape(Vector3(0, 2.08, 4.6), Vector3(4.2, 0.10, 1.7)); _shape(Vector3(0, 3.1, 8.0), Vector3(1.6, 0.7, 0.8))
 	_wheel(Vector3(-1.62, 0.42, 2.30), 0.42, 0.10, 640000.0, 62000.0); _wheel(Vector3(1.62, 0.42, 2.30), 0.42, 0.10, 640000.0, 62000.0); _wheel(Vector3(0, 0.30, -5.21), 0.30, 0.10, 190000.0, 21000.0, true); contact(vis, Vector2(1.4, 8.0), 1.8, 0.40)
-	seat = Vector3(0, 3.02, -4.55); door = Vector3(-2.6, 0.2, -4.4); chase = Vector3(0, 3.6, 24.0); reach = 9.0
+	seat = Vector3(0, 2.80, -4.95); pit_mat = paint("cockpit"); pit_mat.set_shader_parameter("digits", digits()); pit_mat.set_shader_parameter("dirt", 0.0); pit_mat.set_shader_parameter("inside", 1.0); pit = inst(mesh("jet/cockpit"), vis, [pit_mat], 0.0, 30.0, false); pit.visible = false; door = Vector3(-2.6, 0.2, -4.4); chase = Vector3(0, 3.6, 24.0); reach = 9.0
 
 static func _mips(i: Image) -> Image: i.generate_mipmaps(); return i
 static func _none() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var s := Shader.new(); s.code = "shader_type spatial; render_mode unshaded, shadows_disabled; void vertex(){ VERTEX = vec3(0.0); } void fragment(){ discard; }"; m.shader = s; return m
 
+func stance() -> Dictionary:
+	if jet: return {clip = "sit", hips = Vector3(0, 2.13, -4.70), lean = -0.26, hands = [Vector3(-0.285, 2.435, -5.03), Vector3(0.292, 2.43, -5.06)], feet = [Vector3(-0.21, 1.93, -5.62), Vector3(0.21, 1.93, -5.62)], toe = -0.5}
+	return {clip = "sit", hips = Vector3(-0.265, 1.39, -0.13), lean = -0.17, hands = [Vector3(-0.41, 1.60, -0.66), Vector3(-0.10, 1.60, -0.66)], feet = [Vector3(-0.37, 1.02, -0.92), Vector3(-0.15, 1.02, -0.92)], toe = -0.4}
+func view(on: bool) -> void:
+	var k := 1.0 if on else 0.0; body.set_shader_parameter("inside", k)
+	if jet: air_mat.set_shader_parameter("inside", k); pit.visible = on
 func enter() -> void: super.enter(); crashed = false
 func leave() -> void: super.leave(); stick = Vector2.ZERO; rudder = 0.0; if on_ground: power = 0.0
 ## put into the air already flying
@@ -121,6 +127,7 @@ func _process(dt: float) -> void:
 		for n: String in ["gear_n", "gear_l", "gear_r"]: parts[n].node.visible = gear > 0.04
 		var ab := clampf((engine - 0.9) * 10.0, 0.0, 1.0); flame_mat.set_shader_parameter("power", ab); body.set_shader_parameter("lamps", Vector4(1.0 if gear > 0.9 and driven else 0.0, 0, 0, 0))
 		for f in flames: f.visible = ab > 0.02
+		if pit.visible: pit_mat.set_shader_parameter("att", Vector4(roll, pitch, atan2(-global_basis.z.x, global_basis.z.z), engine)); pit_mat.set_shader_parameter("gau", Vector4(ias * 3.6, global_position.y, climb, gear)); pit_mat.set_shader_parameter("geo", Vector4(global_position.x, global_position.z, load_f, speed / 335.0))
 	else:
 		_turn("flap_l", -flap * 0.65); _turn("flap_r", flap * 0.65); _turn("ail_l", -ai); _turn("ail_r", -ai); _turn("elev_l", -el); _turn("elev_r", el); _turn("rudder", -ru)
 		var rps := (0.0 if engine < 0.02 and not driven else (11.0 + 29.0 * engine)) if driven or engine > 0.02 else 0.0; _spin = lerpf(_spin, rps, 1.0 - exp(-dt * (1.2 if rps > _spin else 0.6))); blades.rotate_z(fmod(_spin * dt * TAU, TAU)); var bl := smoothstep(6.0, 13.0, _spin); blades.visible = bl < 0.98 or _spin < 13.0; disc.visible = bl > 0.02; disc_mat.set_shader_parameter("show", bl); disc_mat.set_shader_parameter("turn", fmod(_t * 7.3, TAU))

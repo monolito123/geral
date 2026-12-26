@@ -24,6 +24,7 @@ var dir := Vector3.UP                              # towards the sun
 var light_dir := Vector3.UP
 var day := 1.0                                     # 0 at night, 1 by day
 var dark := 0.0                                    # 1 when lamps are lit
+var flash := 0.0                                   # lightning
 var _rd: RenderingDevice
 var _t := {}
 var _sv := {}
@@ -104,6 +105,19 @@ static func sun_vector(h: float) -> Vector3:
 	var a := (h - 6.0) / 12.0 * PI; var t := deg_to_rad(28.0)
 	return Vector3(cos(a), sin(a) * cos(t), sin(a) * sin(t)).normalized()
 
+var _ha: Image; var _hb: Image; var _wt: Image; var _hw := Vector4.ZERO
+## share of the sun that reaches a place, past mountains and clouds; the same sums as in atmos.gdshaderinc
+func sunlit(p: Vector3) -> float:
+	if _ha == null: _ha = World.keep.a; _hb = World.keep.b; _wt = World.keep.w
+	var u := (p.x / 8.0 + 2048.5) / 4096.0; var v := (p.z / 8.0 + 2048.5) / 4096.0; var n := _ha.get_width(); var x := clampi(int(u * n), 0, n - 1); var y := clampi(int(v * n), 0, n - 1); var a := _ha.get_pixel(x, y); var b := _hb.get_pixel(x, y).r; var t := (a.r * a.r * _hw.x + a.g * a.g * _hw.y + a.b * a.b * _hw.z + b * b * _hw.w) * 0.7853982; var land := smoothstep(-0.012, 0.012, asin(clampf(light_dir.y, -1.0, 1.0)) - t)
+	var q := Vector2(p.x, p.z) + Vector2(light_dir.x, light_dir.z) / maxf(light_dir.y, 0.12) * (3600.0 - p.y); var c := _w_at((q + _drift) / 26000.0).r * 0.72 + _w_at((q + _drift * 1.2) / 7300.0).g * 0.28; return land * (1.0 - 0.86 * smoothstep(1.0 - coverage - 0.10, 1.0 - coverage + 0.16, c))
+func _w_at(u: Vector2) -> Color: var n := _wt.get_width(); return _wt.get_pixel(posmod(int(floorf(u.x * n)), n), posmod(int(floorf(u.y * n)), n))
+## how far the eye has to open at a place: woods and streets, cloud shadow, the far side of a mountain
+func gloom(p: Vector3, fwd: Vector3, open: float) -> float:
+	var h := p.y - World.height(p.x, p.z); var near := 1.0 - smoothstep(30.0, 400.0, h); var f := Vector3(fwd.x, 0, fwd.z).normalized(); var s := 0.0
+	for d: float in [0.0, 18.0, 45.0, 90.0]: s += sunlit(p + f * d) * 0.25
+	return maxf(maxf(clampf(1.0 - open, 0.0, 1.0) * 1.15, World.forest(p.x, p.z) * (1.0 - smoothstep(6.0, 22.0, h))), 0.85 * (1.0 - s) * near * day * (1.0 - 0.7 * storm))
+
 var _push := PackedByteArray()
 func update(cam: Vector3, dt: float) -> void:
 	time = fposmod(time + day_speed * dt, 24.0); dir = sun_vector(time); var hk := maxf(cam.y, 0.0) / 1000.0
@@ -124,11 +138,11 @@ func update(cam: Vector3, dt: float) -> void:
 	elif az >= 270.0: w.w = 1.0
 	else:
 		var i := clampi(int((az - 90.0) / 60.0), 0, 2); var f: float = (az - hz[i]) / 60.0; w[i] = 1.0 - f; w[i + 1] = f
-	RenderingServer.global_shader_parameter_set("horizon_w", w)
+	RenderingServer.global_shader_parameter_set("horizon_w", w); _hw = w
 	sky_mat.set_shader_parameter("cam", cam); sky_mat.set_shader_parameter("ground_rgb", _gnd); sky_mat.set_shader_parameter("moon_dir", moon); sky_mat.set_shader_parameter("stars", smoothstep(-0.05, -0.16, dir.y)); sky_mat.set_shader_parameter("star_turn", time / 24.0 * TAU)
 	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
 	# exposure follows the light the way a camera would
-	var ev := smoothstep(-0.13, 0.22, dir.y); exposure = lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); env.tonemap_exposure = exposure
+	var ev := smoothstep(-0.13, 0.22, dir.y); exposure = lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); flash = move_toward(flash, 0.0, dt * 3.2); env.tonemap_exposure = exposure * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
 	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); RenderingServer.global_shader_parameter_set("night", dark)
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
@@ -154,3 +168,12 @@ func _dispatch(a: Array, tn: int, count: int) -> void:
 ## Draw a whole cloud map at once (start-up, fast travel, screenshots).
 func flush(cam: Vector3) -> void:
 	var keep := tiles_per_frame; tiles_per_frame = 100000; _tile = 0; update(cam, 0.0); update(cam, 0.0); tiles_per_frame = keep; _start = 0.0; _period = 0.05; sky_mat.set_shader_parameter("cloud_mix", 1.0)
+
+## Everything made on the rendering device by hand has to be given back by hand.
+func _exit_tree() -> void:
+	for w: Texture2DRD in _wrap: w.texture_rd_rid = RID()
+	RenderingServer.global_shader_parameter_set("sky_src", null); var rd := _rd; var L: Array[RID] = []
+	for n: String in ["sky_set", "c0", "c1", "c2", "skyview_p", "clouds_p", "skyview", "clouds"]: if _sc.has(n): L.append(_sc[n])
+	for r: RID in _t.values(): L.append(r)
+	for r: RID in _sv.values(): L.append(r)
+	RenderingServer.call_on_render_thread(func() -> void: for r in L: if r.is_valid(): rd.free_rid(r))

@@ -5,8 +5,8 @@ const PAINTS := [Color(0.42, 0.012, 0.012), Color(0.62, 0.63, 0.65), Color(0.012
 const MASS := 1480.0; const K := 46000.0; const DROOP := 0.079; const BASE := 2.8; const UP := 0.24
 const RATIO := [3.4, 2.15, 1.52, 1.15, 0.92, 0.75]; const FINAL := 3.55
 const GRIP := [1.12, 0.78, 0.66, 0.58, 0.40]; const ROLL := [0.012, 0.035, 0.06, 0.12, 0.05]
-var j: Dictionary; var R := 0.384; var wheels: Array[Dictionary] = []; var vis := Node3D.new(); var body_mat: ShaderMaterial; var wheel_mat: ShaderMaterial; var wheel_steer: Node3D; var spots: Array[SpotLight3D] = []
-var gear := 1; var rpm := 900.0; var _shift := 0.0; var _surf := 0; var _tick := 0; var slip := 0.0; var lights := 0.0; var skid := 0.0; var air := 0.0; var _blink := 0.0; var _rev := false; var blob: MeshInstance3D
+var j: Dictionary; var R := 0.384; var wheels: Array[Dictionary] = []; var body_mat: ShaderMaterial; var wheel_mat: ShaderMaterial; var wheel_steer: Node3D; var spots: Array[SpotLight3D] = []
+var gear := 1; var rpm := 900.0; var _shift := 0.0; var _surf := 0; var _tick := 0; var slip := 0.0; var lights := 0.0; var skid := 0.0; var air := 0.0; var _blink := 0.0; var _rev := false; var blob: MeshInstance3D; var _ax: Vector3; var _sc: Vector3
 
 func _init(col := 0) -> void:
 	title = "car"; j = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/car/car.json")); R = j.radius
@@ -23,7 +23,8 @@ func _init(col := 0) -> void:
 		inst(mesh("car/wheel_0"), sp, [wheel_mat], 0.0, 30.0); inst(mesh("car/wheel_1"), sp, [wheel_mat], 30.0, 130.0); wheels.append({at = n.position, front = i < 2, node = n, spin = sp, x = DROOP, w = 0.0, a = 0.0, on = true, load = MASS * 9.81 / 4.0})
 	for s: float in [-1.0, 1.0]:
 		var l := SpotLight3D.new(); l.position = Vector3(s * 0.72, 0.64, -2.3); l.rotation.x = deg_to_rad(-4.5); l.spot_range = 85.0; l.spot_angle = 34.0; l.spot_angle_attenuation = 1.8; l.spot_attenuation = 1.1; l.light_color = Color(1.0, 0.93, 0.82); l.light_energy = 0.0; l.visible = false; l.shadow_enabled = false; l.light_bake_mode = Light3D.BAKE_DISABLED; vis.add_child(l); spots.append(l)
-	seat = Vector3(-0.38, 0.985, 0.12); door = Vector3(-1.75, 0.1, 0.1)
+	seat = Vector3(0.0, 0.94, -0.44); door = Vector3(-1.75, 0.1, -0.5); body_mat.set_shader_parameter("digits", digits())
+	_ax = Vector3(j.steer_axis[0], j.steer_axis[1], j.steer_axis[2]).normalized(); _sc = Vector3(j.steer[0], j.steer[1], j.steer[2])
 
 func color(i: int) -> void: body_mat.set_shader_parameter("paint1", PAINTS[i % PAINTS.size()]); body_mat.set_shader_parameter("paint2", Color(0.055, 0.055, 0.06)); body_mat.set_shader_parameter("metallic1", 0.0 if i in [3, 9] else 0.65)
 
@@ -79,9 +80,16 @@ func _process(dt: float) -> void:
 	if freeze: return
 	for q: Dictionary in wheels:
 		var n: Node3D = q.node; n.position.y = lerpf(n.position.y, q.at.y - DROOP + q.x, 1.0 - exp(-dt * 30.0)); n.rotation.y = -q.a if q.front else 0.0; var s: Node3D = q.spin; s.rotate_object_local(Vector3.RIGHT, -q.w * dt * (1.0 if s.scale.x > 0.0 else 1.0))
-	var ax := Vector3(j.steer_axis[0], j.steer_axis[1], j.steer_axis[2]).normalized(); wheel_steer.basis = Basis(ax, -wheels[0].a * 5.0)
+	wheel_steer.basis = Basis(_ax, -wheels[0].a * 5.0)
 	var dark: float = game.sky.dark if game != null else 0.0; var hl := (0.9 if driven else 0.0) if dark > 0.35 else (0.55 if driven else 0.0); lights = move_toward(lights, hl, dt * 4.0); var bl := 1.0 if driven and (brake > 0.05 and not _rev or hand) else 0.0; _blink = fmod(_blink + dt, 0.8)
 	body_mat.set_shader_parameter("lamps", Vector4(lights, bl, 0.0, 0.0)); blob.visible = air < 0.1
+	if driven: body_mat.set_shader_parameter("att", Vector4(0, 0, 0, clampf(rpm / 7200.0, 0.0, 1.0))); body_mat.set_shader_parameter("gau", Vector4(absf(speed) * 3.6, 0, 0, gear))
 	for l in spots: l.visible = driven and dark > 0.35; l.light_energy = lights * 0.55 * smoothstep(0.35, 0.8, dark)
 
 func info() -> Dictionary: return {speed = absf(linear_velocity.length()) * 3.6, unit = "km/h", gear = "R" if _rev and speed < 0.5 else ("N" if speed < 0.3 and throttle < 0.05 else str(gear)), rpm = rpm / 7200.0}
+
+func stance() -> Dictionary:
+	var b := Basis(_ax, clampf(-wheels[0].a * 5.0, -1.25, 1.25)) if wheels[0].has("a") else Basis(); var h: Array[Vector3] = []
+	for s: float in [-1.0, 1.0]: h.append(_sc + b * Vector3(s * 0.178, 0.015, 0.0) + _ax * 0.055 + Vector3(s * 0.012, -0.03, 0.0))
+	return {clip = "sit", hips = Vector3(0, 0.235, -0.60), lean = -0.42, hands = h, feet = [Vector3(-0.13, 0.20, -1.36), Vector3(0.12, 0.20, -1.38 - 0.04 * throttle)], toe = -0.75}
+func view(on: bool) -> void: body_mat.set_shader_parameter("inside", 1.0 if on else 0.0)
