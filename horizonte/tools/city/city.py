@@ -1,7 +1,7 @@
 """city.py: lays out the city: avenues, streets, blocks, about seven thousand buildings, the old quarter, and the harbour.
 Writes data/city/{cells,buildings,old}.bin and lowers the terrain below the streets (data/world/height.webp, bounds.bin)."""
 import sys, os, json, numpy as np, cv2; H = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(H + "/../../data"); W = json.load(open(D + "/world/world.json")); rng = np.random.default_rng(11)
-S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); BASE = f"{S}/height_base.npy"; OLD = json.load(open(f"{S}/bis/out/old.json")); LEVEL = 9.25; WALK = .15
+S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); BASE = f"{S}/height_base.npy"; OLD = json.load(open(f"{S}/bis/out/old.json")); LEVEL = 9.25; WALK = .15
 i = cv2.imread(D + "/world/height.webp", -1)
 if not os.path.exists(BASE): np.save(BASE, i)                         # the untouched terrain, so that this script can run again
 i = np.load(BASE); hq = i[..., 1].astype(np.int64) * 256 + i[..., 2]; h = hq / 65535 * 2816 - 256

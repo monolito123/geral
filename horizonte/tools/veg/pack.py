@@ -1,6 +1,6 @@
 """pack.py: collects the baked vegetation into data/flora (KTX2 textures, compressed meshes, flora.json)."""
 import os, json, glob, shutil, subprocess, sys, cv2, re
-S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); G = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")); D = f"{G}/data/flora"; O = f"{S}/trees/out"; os.makedirs(D, exist_ok=True); T = f"{S}/trees/bark"; os.makedirs(T, exist_ok=True)
+S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); G = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")); D = f"{G}/data/flora"; O = f"{S}/trees/out"; os.makedirs(D, exist_ok=True); T = f"{S}/trees/bark"; os.makedirs(T, exist_ok=True)
 SP = ["pine_b", "fir_a", "fir_s", "pine_s", "oak", "ash", "aspen", "palm", "joshua", "saguaro", "bush", "sage", "karoo", "elm"]; info = {}; jobs = []; mesh = []
 def bark(m):
     if 'name' in m:                                 # scans with their own layout: trunk 1024, branches 512

@@ -1,7 +1,7 @@
 """bake_trees.py <species ...>  -> $TREES/out/<name>/{lod0,lod1}.glb, atlas PNGs and impostor frames.
 Sources: Poly Haven "Pine Forest" (CC0) as decoded from the Babylon.js asset repository, and EZ-Tree (MIT) for broadleaf trees."""
 import sys, os, json, base64, time, glob, numpy as np, cv2
-S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); sys.path[:0] = [S, os.path.dirname(os.path.abspath(__file__))]
+S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); sys.path[:0] = [S, os.path.dirname(os.path.abspath(__file__))]
 from glbx import G, hm, xf; from cards import *; import extra
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; import meshoptimizer as mo, ctypes as ct
 _f = mo.simplifier.lib.meshopt_simplifyWithAttributes; _f.restype = ct.c_size_t; _f.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, ct.c_float, ct.c_uint, ct.c_void_p]

@@ -5,7 +5,7 @@ is photographed from the scan at a few millimetres per pixel, and the crown is r
 turned like the leaf masses they stand for. Every vertex also keeps how much of the sky and of the sun reaches it through the crown
 (sky share plus a first-order directional term), so that a crown shades itself for any position of the sun."""
 import sys, os, re, json, time, glob, numpy as np, cv2
-S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from scan import Scan, islands, place, single; from cards import *; from glbx import hm; from bake_trees import _f, write; import ctypes
 from scipy.spatial import cKDTree
 PH = f"{S}/ph/mdl"

@@ -26,5 +26,5 @@ for sh in (1, 0):
             v = np.array([px(*k) for k in p + o[1:3] + sun * 18 * .32 * d], np.int32); cv2.fillConvexPoly(im, v, (.40, .41, .43, 1.) if sh else (*col[::-1], 1.), cv2.LINE_8)
         if sh == 0: cv2.polylines(im, [v], True, (.42, .38, .36, 1.), 1)
 for t in T[T[:, 2] != 7]: cv2.circle(im, px(t[0], t[1]), 2, (.24, .45, .33, 1.), -1)
-im[..., :3] *= im[..., 3:]; im = cv2.resize(im, (int(W / S), int(HH / S)), interpolation=cv2.INTER_AREA); a = im[..., 3:]; im[..., :3] = np.where(a > .01, im[..., :3] / np.maximum(a, .01), .7); OUT = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); cv2.imwrite(OUT + "/plan.png", np.uint8(np.clip(im, 0, 1) * 255 + .5)); print("plan", im.shape, "-> ktx2")
+im[..., :3] *= im[..., 3:]; im = cv2.resize(im, (int(W / S), int(HH / S)), interpolation=cv2.INTER_AREA); a = im[..., 3:]; im[..., :3] = np.where(a > .01, im[..., :3] / np.maximum(a, .01), .7); OUT = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); cv2.imwrite(OUT + "/plan.png", np.uint8(np.clip(im, 0, 1) * 255 + .5)); print("plan", im.shape, "-> ktx2")
 cv2.imwrite(OUT + "/shots/planmap.jpg", np.uint8(np.clip(im[..., :3] * a + (1 - a) * np.array([.2, .35, .25]), 0, 1) * 255), [1, 88])

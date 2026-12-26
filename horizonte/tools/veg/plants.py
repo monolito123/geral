@@ -1,6 +1,6 @@
 """plants.py: the ground layer. Draws the grass tuft atlas and collects scanned ferns, rocks, logs and roots (Poly Haven, CC0) into data/flora."""
 import sys, os, json, glob, re, subprocess, numpy as np, cv2
-S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; from glbx import G, hm
+S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; from glbx import G, hm
 P = os.path.abspath(f"{H}/../.."); D = f"{P}/data/flora"; O = f"{S}/trees/out/plants"; os.makedirs(O, exist_ok=True); rng = np.random.default_rng(11); PNG = lambda k: sorted(glob.glob(f"{S}/pine/png/{k:02d}_*.png"))[0]
 Q = 3; T = 512                                   # supersampling, tile size
 

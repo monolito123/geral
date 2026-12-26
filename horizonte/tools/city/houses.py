@@ -1,7 +1,7 @@
 """houses.py: what makes houses a neighbourhood: garages and front gables (house kinds 6 to 10), drives, garden paths and patios (data/city/yards.webp: distance to their edge, 2 m per texel),
 hedges, fences, shrubs, pools, sheds, garden trees, cars at home; the same for the towns; paths, benches and lanterns of the park. Writes data/city/gardens.bin, rows of 8 floats:
 kind, x, y, z, yaw, scale x, scale z, value. Run after city.py, sites.py and green.py; untouched copies of what it changes stay in $SCRATCH/base."""
-import os, json, numpy as np, cv2; H = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(H + "/../../data"); BS = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad") + "/base"; W = json.load(open(D + "/world/world.json")); rng = np.random.default_rng(12)
+import os, json, numpy as np, cv2; H = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(H + "/../../data"); BS = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")) + "/base"; W = json.load(open(D + "/world/world.json")); rng = np.random.default_rng(12)
 HEDGE, FENCE, PICKET, SHRUB, POOL, SHED, DRIVE, CAR, TERRACE, BENCH, BIN, MAIL, LANTERN, TREE, WALL = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 30
 def fresh(name, n, col):
     """the file as city.py or sites.py wrote it: plain houses (kind 3) only"""

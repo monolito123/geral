@@ -48,7 +48,7 @@ b = np.fromfile(D + "/world/bounds.bin", np.uint16).reshape(512, 512, 2)
 for y, x in {(y // 8, x // 8) for y, x in zip(*np.nonzero(box))}: t = q[max(y * 8 - 1, 0):y * 8 + 10, max(x * 8 - 1, 0):x * 8 + 10]; b[y, x] = [t.min(), t.max()]
 b.tofile(D + "/world/bounds.bin")
 W["lakes"] = [l for l in W["lakes"] if not (abs(l["x"] - pc[0]) < 300 and abs(l["z"] - pc[1]) < 300)] + [dict(x=pc[0], z=pc[1], x0=pc[0] - 80, z0=pc[1] - 110, x1=pc[0] + 80, z1=pc[1] + 110, level=lv)]; W["park"] = [float(v) for v in (x0, x1, z0, z1)]; json.dump(W, open(D + "/world/world.json", "w"), separators=(",", ":"))
-from PIL import Image; BS = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad") + "/base"; os.makedirs(BS, exist_ok=True)
+from PIL import Image; BS = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")) + "/base"; os.makedirs(BS, exist_ok=True)
 def edit(name, fn, **kw):
     """lossy maps are always edited from the untouched copy, so they are encoded a second time only once"""
     b = f"{BS}/{name}.webp" if "quality" in kw and "lossless" not in kw else f"{D}/world/{name}.webp"

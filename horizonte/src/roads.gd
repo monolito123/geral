@@ -4,6 +4,7 @@ extends Node3D
 const W := 4.25                                # half width of the asphalt
 const STEP := 4.0
 const CHUNK := 48                              # samples per chunk
+const TURN := 7.0                              # radius of the turning place where a road simply stops (tools/world/stops.py)
 var chunks := []                               # {road, from, to, c, lod, node, body}
 var pts := []                                  # per road: resampled positions
 var len_ := []
@@ -63,7 +64,8 @@ func _build(j: Dictionary) -> void:
 	else: i += st
 	var RV := PackedVector3Array(); var RN := PackedVector3Array(); var RU := PackedVector2Array(); var RI := PackedInt32Array(); var prev := {-1: null, 1: null}; var walls := PackedVector3Array(); var was := false
 	for r in rows.size():
-		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); var s := Vector3(-t.z, 0, t.x); var on: bool = j.road == _bridge or _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
+		var k: int = rows[r]; var p := P[k]; var t := (P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]); t.y = 0; t = t.normalized(); if r == rows.size() - 1 and k < P.size() - 1: p += t * 0.04      # pieces overlap a little, or the ground shines through the seam
+		var s := Vector3(-t.z, 0, t.x); var on: bool = j.road == _bridge or _structure(p); var up := Vector3.UP if on else World.normal(p.x, p.z, 3.0)
 		var e := 1e9
 		for q in ends: e = minf(e, Vector2(q.x - p.x, q.z - p.z).length())
 		var lift := 0.014 * _lay[j.road] * clampf(1.6 - e / 40.0, 0.0, 1.0)             # where two roads overlap one lies on top
@@ -92,6 +94,9 @@ func _build(j: Dictionary) -> void:
 			else:
 				prev[sd] = null
 				if k % 12 == 0 and not on and e > 20.0: var g := Vector3(e0.x, h0, e0.z) - o; _box(RV, RN, RU, RI, g + Vector3.UP * 0.35, Vector3(0.045, 0.55, 0.03), 1.0); _box(RV, RN, RU, RI, g + Vector3.UP * 0.74, Vector3(0.049, 0.055, 0.034), 2.0 if sd > 0 else 3.0)
+	for q: Array in World.info.get("stops", []):
+		var last := int(q[1]) == 1
+		if int(q[0]) == j.road and (j.to == P.size() - 1 if last else j.from == 0): _turn(P[-1] if last else P[0], P[-4] - P[-1] if last else P[3] - P[0], o, 40 if j.want == 0 else 20, 2.0 * (_lay[j.road] + 1), V, N, U, U2, I)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_INDEX] = I
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.surface_set_material(0, mat)
 	if RI.size() > 0:
@@ -99,6 +104,14 @@ func _build(j: Dictionary) -> void:
 	var sh: ConcavePolygonShape3D = null
 	if walls.size() > 0: sh = ConcavePolygonShape3D.new(); sh.backface_collision = true; sh.set_faces(walls)
 	_res = {mesh = m, shape = sh}
+
+## a round place at the end of a road, open to the side where the road comes from (way); its edge crumbles like that of the road, and wheel tracks run in circles
+static func _turn(c: Vector3, way: Vector3, o: Vector3, k: int, lay: float, V: PackedVector3Array, N: PackedVector3Array, U: PackedVector2Array, U2: PackedVector2Array, I: PackedInt32Array) -> void:
+	var b := V.size(); var R := [0.0, 2.2, 4.0, 5.6, TURN, TURN + 0.5, TURN + 2.2]; var d := Vector2(way.x, way.z).normalized()
+	for r: float in R:
+		for a in k: var v := Vector2.from_angle(TAU * a / k) * r; var x := c.x + v.x; var z := c.z + v.y; var s := maxf(r - TURN + W, 0.0); s = minf(s, absf(v.cross(d))) if v.dot(d) > 0.0 else s; V.append(Vector3(x, World.height(x, z) + (0.09 if r <= TURN else (0.04 if r < TURN + 1.0 else -0.35)), z) - o); N.append(World.normal(x, z, 3.0)); U.append(Vector2(s, 0.0)); U2.append(Vector2(9.0, lay))
+	for i in R.size() - 1:
+		for a in k: var p := b + i * k + a; var q := b + i * k + (a + 1) % k; I.append_array([p, p + k, q + k, p, q + k, q])
 
 static func _box(V: PackedVector3Array, N: PackedVector3Array, U: PackedVector2Array, I: PackedInt32Array, c: Vector3, h: Vector3, id: float) -> void:
 	for f: Array in [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD], [Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT], [Vector3.UP, Vector3.BACK, Vector3.RIGHT]]:

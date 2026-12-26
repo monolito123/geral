@@ -1,6 +1,6 @@
 """bistro.py: reads the Amazon Lumberyard Bistro buildings (CC BY 4.0) from a clone of Jamsers/Bistro-Demo-Tweaked, with the materials its scenes assign."""
 import sys, os, re, glob, numpy as np; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H + "/../veg"]; from glbx import G
-R = os.environ.get("BISTRO", "/tmp/claude-0/s/025093515523/scratchpad/src/bistro")
+R = os.environ.get("BISTRO", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build") + "/src/bistro")
 def scene(name):
     """node name -> {surface index: material name}"""
     p = glob.glob(f"{R}/Scenes/**/{name}.tscn", recursive=True)[0]; t = open(p).read(); ext = {m[1]: os.path.basename(m[0])[:-5] for m in re.findall(r'\[ext_resource type="Material"[^\]]*path="([^"]+)" id="([^"]+)"', t)}; out = {}

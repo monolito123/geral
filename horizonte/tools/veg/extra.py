@@ -66,7 +66,7 @@ def one_palm(S):
     wood = (a[0], a[1], a[2], a[3][side & ~sand]); leaf = (b[0], b[1], b[2], b[3][lt]); f = c[side & ~sand & (c[:, 1] < c[side & ~sand][:, 1].min() + .5)].mean(0); sc = 1.55
     fix = lambda q: ((q[0] - [f[0], f[1] + .02, f[2]]) * sc, q[1], q[2], q[3]); return fix(wood), fix(leaf), im
 if __name__ == "__main__":
-    import sys; S = os.environ.get("SCRATCH", "/tmp/claude-0/s/025093515523/scratchpad"); sys.path[:0] = [S]; from cards import *
+    import sys; S = os.environ.get("SCRATCH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../build")); sys.path[:0] = [S]; from cards import *
     o, im = palm(S); a, b = o['Palme'], o['Palme_Blaetter']; print('trunk', a[0].min(0), a[0].max(0), 'leaf', b[0].min(0), b[0].max(0), {k: v.shape for k, v in im.items()})
     out = []
     def show(P, N, U, T, tid, tx, h, cy, cx=0):
