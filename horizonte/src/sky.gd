@@ -117,7 +117,7 @@ func gloom(p: Vector3, fwd: Vector3, open: float) -> float:
 	var h := p.y - World.height(p.x, p.z); var near := 1.0 - smoothstep(30.0, 400.0, h); var f := Vector3(fwd.x, 0, fwd.z).normalized(); var s := 0.0
 	for d: float in [0.0, 18.0, 45.0, 90.0]: s += sunlit(p + f * d) * 0.25
 	var g := p + f * 60.0; var k: Image = World.keep.y; var dim := 1.0 - smoothstep(0.24, 0.62, k.get_pixel(clampi(int((g.x + 16384.0) / 64.0), 0, 511), clampi(int((g.z + 16384.0) / 64.0), 0, 511)).r)   # dark land asks for more
-	return maxf(maxf(clampf(1.0 - open, 0.0, 1.0) * 1.15, World.forest(p.x, p.z) * (1.0 - smoothstep(6.0, 22.0, h))), lerpf(1.3, 3.3, dim) * (1.0 - s) * near * day * (1.0 - 0.7 * storm))
+	return maxf(maxf(clampf(1.0 - open, 0.0, 1.0) * 1.15, World.forest(p.x, p.z) * 1.7 * (1.0 - smoothstep(6.0, 22.0, h))), lerpf(1.3, 3.3, dim) * (1.0 - s) * near * day * (1.0 - 0.7 * storm))
 
 var _push := PackedByteArray()
 var _bounce := Vector3(0.12, 0.13, 0.08)

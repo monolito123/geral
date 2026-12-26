@@ -90,16 +90,17 @@ def clip(h, W, H):
         if not r: break
     return np.array(r) if r else np.array([[0, 0], [W, 0], [W, H], [0, H]], float)
 
-def kmeans(X, w, K, it=14, seed=1):
-    r = np.random.default_rng(seed); C = [X[r.choice(len(X), p=w / w.sum())]]; d = ((X - C[0]) ** 2).sum(1)
-    for _ in range(K - 1): p = d * w; C.append(X[r.choice(len(X), p=p / p.sum())]); d = np.minimum(d, ((X - C[-1]) ** 2).sum(1))
+def kmeans(X, w, K, it=14, seed=1, most=60000):
+    """centres from a sample when there are very many points"""
+    from scipy.spatial import cKDTree; r = np.random.default_rng(seed); Y, v = X, w
+    if len(X) > most: i = r.choice(len(X), most, p=w / w.sum()); Y, v = X[i], np.ones(most)
+    C = [Y[r.choice(len(Y), p=v / v.sum())]]; d = ((Y - C[0]) ** 2).sum(1)
+    for _ in range(K - 1): p = d * v; C.append(Y[r.choice(len(Y), p=p / p.sum())]); d = np.minimum(d, ((Y - C[-1]) ** 2).sum(1))
     C = np.array(C)
     for _ in range(it):
-        L = np.concatenate([np.argmin(((X[i:i + 20000, None] - C[None]) ** 2).sum(2), 1) for i in range(0, len(X), 20000)])
-        for k in range(K):
-            m = L == k
-            if m.any(): C[k] = np.average(X[m], 0, w[m])
-    return L
+        L = cKDTree(C).query(Y)[1]; m = np.bincount(L, v, K); ok = m > 0
+        for k in range(3): C[ok, k] = np.bincount(L, v * Y[:, k], K)[ok] / m[ok]
+    return cKDTree(C).query(X)[1]
 
 def occlusion(tree, fol, cell=.45):
     """sky visibility on a grid from the leaf area density"""

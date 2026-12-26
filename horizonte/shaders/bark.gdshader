@@ -17,6 +17,8 @@ uniform vec3 mean_col = vec3(0.12);
 uniform float rough = 0.9;
 uniform bool crown = false;                   // corners know the light that comes through the crown (tools/veg/twigs.py)
 uniform bool snows = false;
+uniform sampler2DArray det : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 det_k = vec4(0.0);               // close up, scanned rocks get the grain of the ground's rock: layer, repeats, strength, mean
 global uniform sampler2D w_control : filter_linear, repeat_disable;
 varying flat vec4 rot; varying flat vec3 tint; varying float ao; varying float up;
 void vertex() {
@@ -34,6 +36,7 @@ vec3 bump(vec3 N, vec3 V, vec2 uv, vec3 m) {
 void fragment() {
 	if (!grow) { float g = ign(FRAGCOORD.xy); if (g < 1.0 - smoothstep(band.x, band.x + blend, rot.z) || g >= 1.0 - smoothstep(band.y, band.y + blend, rot.z)) discard; }
 	vec3 c = texture(alb, UV).rgb, n = NORMAL; if (has_n) { vec3 t = texture(nrm, UV).xyz * 2.0 - 1.0; n = bump(NORMAL, VERTEX, UV, vec3(t.xy, sqrt(max(1.0 - dot(t.xy, t.xy), 0.05)))); }
+	if (det_k.z > 0.0 && rot.z < 16.0) { vec4 e = texture(det, vec3(UV * det_k.y, det_k.x)); float w = det_k.z * (1.0 - smoothstep(7.0, 16.0, rot.z)); c *= mix(1.0, clamp(dot(e.rgb, vec3(0.3, 0.6, 0.1)) / det_k.w, 0.35, 2.2), w); }
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, p, tt); float foot = smoothstep(-0.1, 0.9, up);
 	float wy = (INV_VIEW_MATRIX * vec4(n, 0.0)).y; c = mix(c * tint, vec3(0.80, 0.85, 0.92), rot.x * smoothstep(0.35, 0.75, wy)); ALBEDO = c * tt; EMISSION = ALBEDO * lamplight(p, vec3(0.0)) * ao; ROUGHNESS = rough; SPECULAR = 0.35; f0_v = 0.025; METALLIC = 0.0; AO = ao * mix(0.45, 1.0, foot); AO_LIGHT_AFFECT = 0.4; NORMAL = n; FOG = ap;
 }

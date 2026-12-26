@@ -118,7 +118,7 @@ def run(name):
     im = bake_impostor(t, np.arange(len(t.T)), sky=sky if len(fol) else None, thick=th * 1.15 if th > 1 else 1, **({'fw': 128, 'fh': 256} if W > 1024 or 'big' in s else {'fw': 64, 'fh': 64})); write(out, 'imp', im['rgb'], im['a'], im['n'])
     json.dump(dict(name=name, height=float(H), half=[float(x) for x in im['half']], cy=float(im['cy']), tris=tr, atlas=[W, HH], mats={k: v for k, v in mats.items() if k != 'leaf' and 'twig' not in k}), open(f"{out}/info.json", "w")); print(name, 'h %.1f' % H, 'atlas', W, HH, 'tris', tr, '%.0fs' % (time.time() - t0), flush=True)
 
-CLUMPS = dict(spruce=dict(fir_a=5, fir_s=6, pine_b=1), pine=dict(pine_b=7, fir_a=2, pine_s=2), mixed=dict(elm=3, ash=1, pine_b=2, fir_a=2, aspen=1), broadleaf=dict(elm=6, ash=2, oak=1, aspen=1), aspens=dict(aspen=9, fir_s=2)); SCALE = dict(fir_s=2.1, pine_s=1.5)
+CLUMPS = dict(spruce=dict(fir_a=5, fir_s=6, pine_b=1), pine=dict(pine_b=7, fir_a=2, pine_s=2), mixed=dict(elm=3, ash=1, pine_b=2, fir_a=2, aspen=1), broadleaf=dict(elm=6, ash=2, oak=1, aspen=1), aspens=dict(aspen=9, fir_s=2)); SCALE = dict(fir_s=1.45, pine_s=1.0, pine_b=1.15)
 def clump(name, R=13.0):
     """a patch of forest as one far impostor, assembled from the finished level-0 trees"""
     t0 = time.time(); g = np.random.default_rng(abs(hash(name)) % 1000 if False else sum(map(ord, name))); tx = Textures(); parts = []; pts = []

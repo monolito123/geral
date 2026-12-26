@@ -14,8 +14,9 @@ uniform vec3 mean_col = vec3(0.045, 0.062, 0.028);
 uniform float tint_k = 0.55;
 uniform float leaf = 0.85;                    // light through a leaf, compared with light from it
 uniform float sway_k = 1.0;
+uniform float gloss = 1.0;                    // wax on the leaves
 uniform float reach = 7.0;                    // crown radius, for the wind
-varying flat vec4 rot; varying flat vec3 tint; varying vec2 air; varying vec3 wn; varying vec3 wt; varying vec3 wb; varying vec3 vn; varying flat float leak;
+varying flat vec4 rot; varying flat vec3 tint; varying vec2 air; varying vec3 wn; varying vec3 wt; varying vec3 wb; varying vec3 vn; varying flat float leak; varying vec3 green;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; vec2 x = normalize(MODEL_MATRIX[0].xz); float s = length(MODEL_MATRIX[0].xyz), d = distance(cam, o);
 	vec3 sl = vec3(sun_dir.x * x.x + sun_dir.z * x.y, sun_dir.y, -sun_dir.x * x.y + sun_dir.z * x.x), dirv = vec3(UV2.x, COLOR.g, UV2.y) * 2.0 - 1.0;
@@ -35,16 +36,17 @@ void fragment() {
 	vec2 t = texture(nrm, UV).xy * 2.0 - 1.0; vec3 n = normalize(wn + (wt * t.x + wb * t.y) * 0.85);
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, cam = CAMERA_POSITION_WORLD, tt; vec4 ap = aerial(cam, p, tt); float sky = air.x, open = smoothstep(0.08, 0.40, sky);
 	vec3 a = leafy(c.rgb * tint, 0.86); float sn = rot.x * smoothstep(0.02, 0.50, n.y + (c.g - 0.3) * 0.8) * open; a = mix(a, vec3(0.80, 0.85, 0.92), sn * 0.92);
-	ALBEDO = a * tt; EMISSION = ALBEDO * (lamplight(p, -n) * (0.25 + 0.5 * sky) + through(sunv * (0.35 + 0.65 * air.y), sky) * 2.2 * (1.0 - sn)); METALLIC = 0.0;
-	ROUGHNESS = mix(0.46, 0.72, min(mip * 0.35, 1.0)); SPECULAR = 0.30 * open; f0_v = 0.038 * open * (1.0 - 0.6 * sn) / (1.0 + mip * 0.5); AO = 0.36 + 0.64 * sqrt(sky); AO_LIGHT_AFFECT = 0.0; trans_k = leaf * (1.0 - sn);
+	green = mix(vec3(0.84, 1.06, 0.58), vec3(1.0), smoothstep(0.10, 0.75, sky));      // inside a crown the light of the sky has already gone through leaves
+	ALBEDO = a * tt * green; EMISSION = a * tt * (lamplight(p, -n) * (0.25 + 0.5 * sky) + through(sunv * (0.35 + 0.65 * air.y), sky) * 2.2 * (1.0 - sn)); METALLIC = 0.0;
+	ROUGHNESS = mix(0.46, 0.72, min(mip * 0.35, 1.0)); SPECULAR = 0.26 * open * sky * gloss; f0_v = 0.038 * gloss * open * (1.0 - 0.6 * sn) / (1.0 + mip * 0.5); AO = 0.36 + 0.64 * sqrt(sky); AO_LIGHT_AFFECT = 0.0; trans_k = leaf * (1.0 - sn);
 	vn = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(n + vec3(0.0, 0.8, 0.0), 0.0)).xyz); FOG = ap;      // sky light reaches a leaf from both sides
 }
 void light() {
-	vec3 irr = LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? mix(ATTENUATION, 1.0, leak) * sunv * air.y : ATTENUATION); float nl = dot(vn, LIGHT), l = max(nl, 0.0), f = max(dot(-VIEW, LIGHT), 0.0); f *= f; f *= f;
+	vec3 irr = LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? mix(ATTENUATION, 1.0, leak) * sunv * air.y : ATTENUATION); irr /= green; float nl = dot(vn, LIGHT), l = max(nl, 0.0), f = max(dot(-VIEW, LIGHT), 0.0); f *= f; f *= f;
 	// sunlight that comes through a leaf is brighter and yellower than what the leaf throws back
 	DIFFUSE_LIGHT += irr * (l + vec3(1.32, 1.24, 0.46) * trans_k * (0.62 * max(-nl, 0.0) + 0.08 + 0.75 * f)) * 0.31830989;
 	if (l > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(vn, h), 0.0), a = ROUGHNESS * ROUGHNESS, k = a / (1.0 - nh * nh + nh * nh * a * a), u = 1.0 - max(dot(LIGHT, h), 0.0), u2 = u * u;
-		SPECULAR_LIGHT += irr * l * k * k * 0.31830989 * 0.25 / max(mix(l * max(dot(vn, VIEW), 0.05), 1.0, a), 0.05) * f0_v * (1.0 + 12.0 * u2 * u2 * u);
+		SPECULAR_LIGHT += irr * green * l * k * k * 0.31830989 * 0.25 / max(mix(l * max(dot(vn, VIEW), 0.05), 1.0, a), 0.05) * f0_v * (1.0 + 12.0 * u2 * u2 * u);
 	}
 }

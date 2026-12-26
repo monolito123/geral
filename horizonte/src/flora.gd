@@ -6,7 +6,7 @@ extends Node3D
 const CELL := 6.0
 const BLOCK := 8                               # cells per cached block edge (48 m)
 const KINDS := ["pine_b", "fir_a", "fir_s", "pine_s", "oak", "ash", "aspen", "palm", "joshua", "saguaro", "elm"]
-const SIZE := [[0.80, 1.35], [0.85, 1.50], [1.55, 2.70], [1.10, 1.90], [0.70, 1.10], [0.68, 1.10], [0.70, 1.15], [0.75, 1.25], [0.80, 1.35], [0.60, 1.20], [0.75, 1.25]]
+const SIZE := [[0.95, 1.60], [0.80, 1.40], [1.00, 1.90], [0.75, 1.25], [0.70, 1.10], [0.68, 1.10], [0.70, 1.15], [0.75, 1.25], [0.80, 1.35], [0.60, 1.20], [0.75, 1.25]]
 const TINT := [0.6, 0.6, 0.6, 0.5, 0.45, 0.45, 0.12, 0.1, 0.1, 0.0, 0.45]   # how far the leaves follow the colour of the land
 const TRUNK := [0.24, 0.20, 0.13, 0.10, 0.62, 0.60, 0.24, 0.26, 0.20, 0.26, 0.24]
 const MIX := {1: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0], 2: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 1, 1, 2, 2, 6], 3: [10, 10, 10, 10, 5, 5, 0, 0, 0, 1, 1, 1, 2, 2, 6, 10], 4: [10, 10, 10, 10, 10, 10, 10, 10, 5, 5, 5, 4, 6, 0, 10, 2],
@@ -24,6 +24,7 @@ var _blocks := {}
 var _task := -1
 var _out := {}
 var _last := Vector3(1e9, 0, 0)
+var _view := Vector2(0, PI)
 var _lock := Mutex.new()
 var extra := {}                                # block -> trees listed one by one (streets and gardens)
 var _info: Dictionary
@@ -36,7 +37,7 @@ func at(x: float, z: float, ch: int) -> int:
 	var u := clampi(floori((x / 8.0 + 2048.5) * 0.5), 0, 2047); var v := clampi(floori((z / 8.0 + 2048.5) * 0.5), 0, 2047); return _map[(v * 2048 + u) * 3 + ch]
 
 func setup(quality: int) -> void:
-	L0 = [16.0, 22.0, 28.0, 40.0][quality]; L1 = [38.0, 50.0, 64.0, 90.0][quality]
+	L0 = [8.0, 12.0, 20.0, 34.0][quality]; L1 = [28.0, 38.0, 58.0, 90.0][quality]
 	var im := World.webp("res://data/world/flora.webp"); im.convert(Image.FORMAT_RGB8); _map = im.get_data(); World._set_global(&"w_flora", ImageTexture.create_from_image(im))
 	_mix.resize(128)
 	for c: int in MIX:
@@ -51,7 +52,7 @@ func setup(quality: int) -> void:
 				var base: String = DIR + KINDS[k] + "_card" if card else DIR + "bark_" + i.mats[n]
 				mt.set_shader_parameter("alb", Tex.load2d(base + "_a.ktx2")); var hn := FileAccess.file_exists(base + "_n.ktx2"); mt.set_shader_parameter("has_n", hn)
 				if hn: mt.set_shader_parameter("nrm", Tex.load2d(base + "_n.ktx2"))
-				if card: mt.set_shader_parameter("mean_col", Vector3(0.048, 0.060, 0.030)); mt.set_shader_parameter("tint_k", TINT[k]); mt.set_shader_parameter("reach", i.half[0])
+				if card: mt.set_shader_parameter("mean_col", Vector3(0.048, 0.060, 0.030)); mt.set_shader_parameter("tint_k", TINT[k]); mt.set_shader_parameter("reach", i.half[0]); mt.set_shader_parameter("leaf", 0.5 if k < 4 else 0.85); mt.set_shader_parameter("gloss", 0.5 if k < 4 else 1.0)
 				else: mt.set_shader_parameter("sway_k", 1.0 if k != 9 else 0.0); mt.set_shader_parameter("crown", tw); mt.set_shader_parameter("snows", k < 7 or k == 10)
 				m.surface_set_material(s, mt)
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visible = false; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -118,16 +119,26 @@ func _place(r: Dictionary, cam: Vector3) -> void:
 					var q := (clampi(b, 0, 511) * 512 + clampi(a, 0, 511)) * 4; lo = mini(lo, World.bounds.decode_u16(q)); hi = maxi(hi, World.bounds.decode_u16(q + 2))
 			var y0 := lo * World.Q + World.LO - 2.0; var y1: float = hi * World.Q + World.LO + r.top; o.position = Vector3(x0, 0, z0); o.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(t + 24, y1 - y0, t + 24))
 
-func update(cam: Vector3, wait := false) -> void:
+## heading and half width of what a camera sees, with room for a quick turn; everything when it looks steeply up or down
+static func cone(c: Camera3D) -> Vector2:
+	var b := c.global_basis; var s := c.get_viewport().get_visible_rect().size; var ty := tan(deg_to_rad(c.fov) * 0.5); var tx := ty * s.x / maxf(s.y, 1.0); var f := -b.z; var m := 0.0
+	if absf(asin(clampf(f.y, -1.0, 1.0))) + deg_to_rad(c.fov) * 0.5 > 1.40: return Vector2(0, PI)
+	var y := atan2(f.x, -f.z)
+	for q: Vector2 in [Vector2(tx, ty), Vector2(-tx, ty), Vector2(tx, -ty), Vector2(-tx, -ty)]: var r := b.x * q.x + b.y * q.y + f; m = maxf(m, absf(wrapf(atan2(r.x, -r.z) - y, -PI, PI)))
+	return Vector2(y, minf(m + 0.28, PI))
+
+static func turned(a: Vector2, b: Vector2) -> bool: return absf(wrapf(a.x - b.x, -PI, PI)) > 0.12 or absf(a.y - b.y) > 0.08
+
+func update(cam: Vector3, wait := false, view := Vector2(0, PI)) -> void:
 	for r: Dictionary in _rings: _place(r, cam)
 	if _task >= 0 and (wait or WorkerThreadPool.is_task_completed(_task)): WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _apply()
 	var g := World.height(cam.x, cam.z)
-	if _task < 0 and cam.distance_to(_last) > 3.0:
-		_last = cam
+	if _task < 0 and (cam.distance_to(_last) > 3.0 or turned(view, _view)):
+		_last = cam; _view = view
 		if cam.y - g > L1 + 40.0:
 			for r: Array in _near: r[0].visible = false; r[1].visible = false
 			return
-		_task = WorkerThreadPool.add_task(_collect.bind(cam))
+		_task = WorkerThreadPool.add_task(_collect.bind(cam, view))
 		if wait: WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _apply()
 
 func _block(b: Vector2i) -> Array:
@@ -141,16 +152,17 @@ func _block(b: Vector2i) -> Array:
 	l.append_array(extra.get(b, []))
 	return l
 
-func _collect(cam: Vector3) -> void:
-	var bs := BLOCK * CELL; var R := L1 + 12.0; var keep := {}; var out := {}
+func _collect(cam: Vector3, view: Vector2) -> void:
+	var bs := BLOCK * CELL; var R := L1 + 6.0; var keep := {}; var out := {}
 	for k in KINDS.size(): out[k * 2] = PackedFloat32Array(); out[k * 2 + 1] = PackedFloat32Array()
 	for bz in range(floori((cam.z - R) / bs), floori((cam.z + R) / bs) + 1):
 		for bx in range(floori((cam.x - R) / bs), floori((cam.x + R) / bs) + 1):
 			var id := Vector2i(bx, bz); var l: Array = _blocks[id] if _blocks.has(id) else _block(id); keep[id] = l
 			for t: Array in l:
 				var d := cam.distance_to(t[1])
-				if d < L0 + 9.0: out[t[0] * 2].append_array(t[3])
-				if d > L0 - 5.0 and d < R: out[t[0] * 2 + 1].append_array(t[3])
+				if d > 15.0 and view.y < 3.1 and absf(wrapf(atan2(t[1].x - cam.x, cam.z - t[1].z) - view.x, -PI, PI)) > view.y + 7.0 / d: continue
+				if d < L0 + 5.0: out[t[0] * 2].append_array(t[3])
+				if d > L0 - 4.0 and d < R: out[t[0] * 2 + 1].append_array(t[3])
 	_lock.lock(); _blocks = keep; _out = out; _lock.unlock()
 
 func _apply() -> void:

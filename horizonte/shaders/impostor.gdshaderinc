@@ -8,6 +8,7 @@
 // Every quad looks up its own cell in the species map, so the CPU only moves tiles around.
 uniform sampler2DArray alb : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray nrm : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_control : filter_linear, repeat_disable;
 uniform float cell = 6.0;
 uniform int side = 16;                         // cells per tile edge
 uniform vec4 band = vec4(58.0, 6.0, 700.0, 250.0);   // appears at, blend, thins out from, over
@@ -50,7 +51,7 @@ void vertex() {
 #else
 		vec3 M = macro_at(xz, patch ? 2.0 : 1.0); float y = dot(M, vec3(0.3, 0.6, 0.1)); vec3 hue = M / max(y, 1e-3) / vec3(0.93, 1.09, 0.67); float lum = clamp(y / max(look[k].z, 1e-3), 0.65, 1.35);
 		tint = mix(vec3(1.0), clamp(hue, vec3(0.7), vec3(1.4)) * lum, look[k].y) * (0.86 + 0.28 * float((r >> 12u) & 255u) / 255.0);
-		sunv = terrain_sun(world_uv(xz)) * clouds_sun(o); trans_k = 0.35;
+		sunv = terrain_sun(world_uv(xz)) * clouds_sun(o); trans_k = 0.35; rot.w = smoothstep(0.30, 0.85, textureLod(w_control, world_uv(xz), 0.0).r);
 #endif
 	}
 	NORMAL = vec3(0.0, 1.0, 0.0);
@@ -61,5 +62,6 @@ void fragment() {
 	if (!IN_SHADOW_PASS && !patch && ign(FRAGCOORD.xy) < 1.0 - smoothstep(band.x, band.x + band.y, rot.z)) discard;
 	vec3 t = texture(nrm, vec3(UV, layer)).xyz * 2.0 - 1.0, n = normalize(vec3(t.x * rot.x - t.z * rot.y, t.y + 0.05, t.x * rot.y + t.z * rot.x));
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, p, tt); float dk = mix(0.62, 1.0, smoothstep(0.0, 7.0, up));
-	ALBEDO = leafy(c.rgb * tint, 0.80) * 1.2 * tt; EMISSION = ALBEDO * (lamplight(p, -n) * 0.6 + through(sunv, dk)); ROUGHNESS = 0.75; SPECULAR = 0.0; f0_v = 0.010; METALLIC = 0.0; AO = dk; AO_LIGHT_AFFECT = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap;
+	vec3 a = leafy(c.rgb * tint, 0.80) * 1.2; a = mix(a, vec3(0.80, 0.85, 0.92), 0.88 * rot.w * smoothstep(0.02, 0.50, n.y + (c.g - 0.3) * 0.8) * smoothstep(0.0, 3.0, up));
+	ALBEDO = a * tt; EMISSION = ALBEDO * (lamplight(p, -n) * 0.6 + through(sunv, dk)); ROUGHNESS = 0.75; SPECULAR = 0.0; f0_v = 0.010; METALLIC = 0.0; AO = dk; AO_LIGHT_AFFECT = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap;
 }

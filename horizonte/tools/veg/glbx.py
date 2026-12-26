@@ -69,7 +69,7 @@ def hm(path, parts, meta=None):
     """simple mesh container read by tools/godot/meshes.gd: json header, then per surface P N UV [COLOR] [UV2] INDEX"""
     H=[]; B=[]
     for q in parts:
-        m,P,N,UV,I=q[:5]; C=q[5] if len(q)>5 else None; U2=q[6] if len(q)>6 else None; I=np.asarray(I).ravel()
+        m,P,N,UV,I=q[:5]; N=np.where(np.linalg.norm(N,axis=1,keepdims=True)<.5,np.array([0,1,0],np.float32),N); C=q[5] if len(q)>5 else None; U2=q[6] if len(q)>6 else None; I=np.asarray(I).ravel()
         H.append(dict(name=m,nv=len(P),ni=len(I),c=C is not None,u2=U2 is not None,notan=m in ('body','glass') or ('wood' in (meta or {}) and m!='cards'))); B+=[np.asarray(P,np.float32).tobytes(),np.asarray(N,np.float32).tobytes(),np.asarray(UV,np.float32).tobytes()]
         if C is not None: B.append(np.asarray(C,np.float32).tobytes())
         if U2 is not None: B.append(np.asarray(U2,np.float32).tobytes())

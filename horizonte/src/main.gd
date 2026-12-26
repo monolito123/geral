@@ -33,7 +33,7 @@ func settle(p: Vector3) -> void:
 func tick(dt: float) -> void:
 	var p := cam.global_position; var fwd := -cam.global_basis.z; var f := game.here(); if game.mode in ["menu", "photo"]: f = p
 	elif game.veh != null: f += game.veh.linear_velocity * 0.35
-	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); flora.update(p); ground.update(f); grass.update(p); scatter.update(p); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
+	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); var vw := Flora.cone(cam); flora.update(p, false, vw); ground.update(f); grass.update(p); scatter.update(p, false, vw); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
 	for v in vehicles: if v.global_position.distance_squared_to(p) < 22500.0 and not v is Ship: th.append([v.global_position, v.linear_velocity, 2.4 if v is Car else 6.0, 1.05 if v is Car else 1.6, -v.global_basis.z])
 	var me := game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0); crowd.night = sky.dark; traffic.night = sky.dark; traffic.wet = sky.wetness
 	if game.mode != "photo" or dt > 0.0: traffic.update(p, fwd, dt, f, me, vehicles)
@@ -91,7 +91,7 @@ func _shots() -> void:
 		var p := Vector3(s.pos[0], s.pos[1], s.pos[2])
 		if s.get("agl", false): p.y += maxf(World.height(p.x, p.z), 0.0)
 		cam.fov = s.get("fov", 60.0); cam.global_position = p; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); sky.time = s.get("t", 11.0); sky.coverage = s.get("cov", 0.42); sky.mist = s.get("mist", 0.0); sky.wetness = s.get("wet", 0.0); sky.update(p, 0.0); sky.shade = s.get("shade", sky.gloom(p, -cam.global_basis.z, city.openness(p)))
-		sky.flush(p); terrain.update(p); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
+		sky.flush(p); terrain.update(p); ocean.update(p, s.get("sec", 3.0)); var t0 := Time.get_ticks_msec(); flora.update(p, true, Flora.cone(cam)); var t1 := Time.get_ticks_msec(); ground.update(p, true); grass.update(p); scatter.update(p, true, Flora.cone(cam)); city.update(p, -cam.global_basis.z); roads.update(p, true); sites.update(p, true); print("flora %d ms ground %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
 		for k: String in s.get("glob", {}): RenderingServer.global_shader_parameter_set(k, s.glob[k])
 		if cam.get_parent() != self: cam.reparent(self)
 		for v: Vehicle in vehicles: v.queue_free()
@@ -123,7 +123,25 @@ func _shots() -> void:
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		if s.has("count"): await _count()
 	get_tree().quit()
+
+## which part of the scene costs how many triangles and draw calls
+func _count() -> void:
+	var f := func() -> Vector2i:
+		for i in 3: await get_tree().process_frame
+		return Vector2i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	var all: Vector2i = await f.call(); print("COUNT all ", all)
+	for n: Node in get_children() + flora.get_children().slice(0, 1):
+		if not (n is Node3D) or not (n as Node3D).visible: continue
+		(n as Node3D).visible = false; var v: Vector2i = await f.call(); (n as Node3D).visible = true
+		if v != all: print("COUNT ", n.name, " ", n.get_script().resource_path.get_file() if n.get_script() else n.get_class(), " ", all - v)
+	for l in 2:
+		var was := []
+		for r: Array in flora._near: was.append(r[l].visible); r[l].visible = false
+		var v: Vector2i = await f.call(); print("COUNT trees lod", l, " ", all - v)
+		for k in was.size(): flora._near[k][l].visible = was[k]
+	sky.sun.shadow_enabled = false; var w: Vector2i = await f.call(); print("COUNT shadows ", all - w); sky.sun.shadow_enabled = true
 
 ## The frame buffer is linear HDR; tools/shot.py turns the raw file into a PNG.
 func _save(path: String) -> void:
