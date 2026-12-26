@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exporta e assina o APK com o Godot, sem Gradle.
-# Requer: Godot 4.8 com os modelos de exportação para Android; Java 17 e Android SDK (build-tools) indicados nos ajustes do editor.
+# Requer: Godot 4.8 com os modelos de exportação para Android; Java 17 ou mais novo e Android SDK indicados nos ajustes do editor
+# (build-tools, platform-tools, cmdline-tools/latest e platforms/android-36).
 #   GODOT=/caminho/do/godot ./build.sh
 # Na primeira vez cria a chave de assinatura em keystore/. Essa pasta não vai para o Git: guarde uma cópia,
 # porque o Android só aceita atualizações assinadas com a mesma chave.

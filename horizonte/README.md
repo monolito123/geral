@@ -97,7 +97,9 @@ de quadros (30, 60 ou 120).
 
 ## Como compilar
 
-Requer o [Godot 4.8](https://godotengine.org) com os modelos de exportação para Android, Java 17 e o Android SDK (build-tools).
+Requer o [Godot 4.8](https://godotengine.org) com os modelos de exportação para Android, Java 17 ou mais novo e
+o Android SDK (`build-tools`, `platform-tools`, `cmdline-tools/latest` e `platforms/android-36`), com os dois caminhos indicados
+nos ajustes do editor.
 
 ```bash
 GODOT=/caminho/do/godot ./build.sh
