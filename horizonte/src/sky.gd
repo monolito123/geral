@@ -19,6 +19,10 @@ var env := Environment.new()
 var we := WorldEnvironment.new()
 var sky_mat := ShaderMaterial.new()
 var exposure := 1.0; var gain := 1.0; var _adapt := true        # the eye needs a moment after a jump in time, and so does the light map of the sky
+var post: Post
+var _seen := 0
+var _ev := 0.0                                 # stops the light meter adds to the exposure
+var _ev_t := 0.0
 var shade := 0.0                               # 0 open ground .. 1 deep in a forest or a tunnel; the eye adapts
 var dir := Vector3.UP                              # towards the sun
 var light_dir := Vector3.UP
@@ -55,7 +59,8 @@ func setup(quality: int) -> void:
 	env.glow_enabled = quality > 0; env.glow_intensity = 0.55; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.glow_hdr_threshold = 1.15; env.glow_hdr_scale = 1.2; env.glow_hdr_luminance_cap = 10.0
 	for i in 7: env.set_glow_level(i, [0.0, 0.35, 0.8, 1.0, 0.6, 0.35, 0.0][i])
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.10
-	we.environment = env; add_child(we)
+	we.environment = env; add_child(we); post = Post.new(); post.full = quality > 1; post.lite = quality == 2; var cm := Compositor.new(); cm.compositor_effects = [post]; we.compositor = cm
+	if post.full: var o := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.01, 0.01); var dm := ShaderMaterial.new(); dm.shader = load("res://shaders/depth_on.gdshader"); qm.material = dm; o.mesh = qm; o.position = Vector3(0, -900, 0); add_child(o)
 
 func _rdtex(w: int, h: int, fmt := F16, usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT, data := []) -> RID:
 	var f := RDTextureFormat.new(); f.width = w; f.height = h; f.format = fmt; f.usage_bits = usage
@@ -149,8 +154,10 @@ func update(cam: Vector3, dt: float) -> void:
 	sky_mat.set_shader_parameter("cam", cam); sky_mat.set_shader_parameter("ground_rgb", _gnd); sky_mat.set_shader_parameter("moon_dir", moon); sky_mat.set_shader_parameter("stars", smoothstep(-0.05, -0.16, dir.y)); sky_mat.set_shader_parameter("star_turn", time / 24.0 * TAU)
 	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
 	# exposure follows the light the way a camera would
-	var ev := smoothstep(-0.13, 0.40, dir.y); var ex := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.70, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); env.tonemap_exposure = exposure * gain * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
-	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); RenderingServer.global_shader_parameter_set("night", dark)
+	var ev := smoothstep(-0.13, 0.40, dir.y); var base := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.70, sqrt(ev)); var ex := base * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); if post.count != _seen: _seen = post.count; _meter()
+	_ev = _ev_t if dt <= 0.0 else lerpf(_ev, _ev_t, 1.0 - exp(-dt * (0.9 if _ev_t > _ev else 2.0))); env.tonemap_exposure = exposure * pow(2.0, _ev) * gain * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
+	post.expo = env.tonemap_exposure; post.sun = light_dir; post.light = E / PI * (0.10 if dir.y > -0.02 else 0.0)
+	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); var cg := clampf(base / 3.4, 1.0, 80.0); var bm := lerpf(1.0, 2.1, smoothstep(0.0, -0.14, dir.y)) / cg; env.background_energy_multiplier = bm; sky_mat.set_shader_parameter("cube_gain", cg / bm); sky_mat.set_shader_parameter("eye_gain", 1.0 / bm); RenderingServer.global_shader_parameter_set("night", dark)
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
 	sky_mat.set_shader_parameter("cloud_mix", clampf((now - _start) / maxf(_period, 0.05), 0.0, 1.0))
@@ -158,6 +165,15 @@ func update(cam: Vector3, dt: float) -> void:
 	var a := [dir, light_dir, hk, E, cam, _tile]
 	RenderingServer.call_on_render_thread(_dispatch.bind(a, tn, tiles_per_frame)); _tile += tiles_per_frame
 	if _tile >= tot: _tile = 0; _cur = (_cur + 1) % 3; _period = now - _start; _start = now; _bind_maps()
+
+## The meter of the image effects tells how bright the picture came out; dark woods and streets are opened up, snow is held back.
+func _meter() -> void:
+	var L := post.lum; var g := 0.0; var w := 0.0
+	if L.size() < 576: return
+	for j in 18:
+		var a := lerpf(0.35, 1.0, smoothstep(0.0, 9.0, float(j)))
+		for i in 32: var k := a * (1.0 - absf(i - 15.5) * 0.03); g += log(maxf(L[j * 32 + i] * exposure, 1e-4)) * k; w += k
+	var m := log(exp(g / w) / 0.20) / log(2.0); var nt := smoothstep(0.02, -0.12, dir.y); _ev_t = clampf(-0.62 * minf(m + 0.20, 0.0), 0.0, lerpf(1.7, 1.5, nt)) - clampf(0.36 * maxf(m - 0.40, 0.0), 0.0, 0.9)
 
 func _dispatch(a: Array, tn: int, count: int) -> void:
 	var d: Vector3 = a[0]; var l: Vector3 = a[1]; var cam: Vector3 = _cam_at[(_cur + 1) % 3]; var moonE := 0.0022 if d.y < 0.0 else 0.0
@@ -175,6 +191,7 @@ func _dispatch(a: Array, tn: int, count: int) -> void:
 ## Draw a whole cloud map at once (start-up, fast travel, screenshots).
 func flush(cam: Vector3) -> void:
 	var keep := tiles_per_frame; tiles_per_frame = 100000; _tile = 0; update(cam, 0.0); update(cam, 0.0); tiles_per_frame = keep; _start = 0.0; _period = 0.05; sky_mat.set_shader_parameter("cloud_mix", 1.0)
+	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # a new light map is filled in one frame
 
 ## Everything made on the rendering device by hand has to be given back by hand.
 func _exit_tree() -> void:

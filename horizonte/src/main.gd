@@ -120,7 +120,13 @@ func _shots() -> void:
 		if s.has("irr"):
 			for k in 10: sky.update(p, 0.0); await get_tree().process_frame
 			var im := RenderingServer.environment_bake_panorama(sky.env.get_rid(), true, Vector2i(64, 32)); var U := im.get_pixel(32, 0); var Hz := im.get_pixel(32, 16); var E := sky.sun.light_color.srgb_to_linear() * sky.sun.light_energy; print("irr t=%.1f alt %.0f  sky up %.4f %.4f %.4f  side %.4f  sun direct normal %.4f %.4f %.4f  horizontal %.4f  ratio sun:sky %.1f" % [sky.time, rad_to_deg(asin(sky.dir.y)), U.r, U.g, U.b, Hz.g, E.r, E.g, E.b, E.g * maxf(sky.light_dir.y, 0.0), E.g * maxf(sky.light_dir.y, 0.0) / U.g])
+		for k: String in s.get("post", {}): sky.post.set(k, s.post[k])
+		sky.post.every = 1
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
+		if s.has("meter") and sky.post.count > 0:
+			var a := Array(sky.post.lum); var g := 0.0; a.sort()
+			for v: float in a: g += log(maxf(v * sky.exposure, 1e-4)) / a.size()
+			print("METER n %d exposure %.2f ev %.2f shade %.2f log mean %.3f p10 %.3f p50 %.3f p90 %.3f p99 %.3f" % [sky.post.count, sky.exposure, sky._ev, sky.shade, exp(g), a[57] * sky.exposure, a[288] * sky.exposure, a[518] * sky.exposure, a[570] * sky.exposure])
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if s.has("count"): await _count()

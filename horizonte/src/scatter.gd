@@ -65,7 +65,7 @@ func _block(l: int, b: Vector2i) -> Array:
 			var dry := false
 			if k == 40:
 				var lc := World.land_colour(x, z); dry = lc.x > lc.z * 1.75 and f >> 4 != 1; k = ROCKS[3 if dry else ({1: 1, 2: 2}.get(f >> 4, 0))][(r >> 9) & 7]
-			var q: Array = K[k]; var u := ((r >> 24) & 255) / 255.0; var s: float = lerpf(q[3], q[4], u * u) * L[2]; var a := ((r >> 4) & 1023) / 1023.0 * TAU; var y := World.height(x, z)
+			var q: Array = K[k]; var u := ((r >> 24) & 255) / 255.0; var s: float = lerpf(q[3], q[4], u * u) * (L[2] if q[1] == "rock" else 1.0); var a := ((r >> 4) & 1023) / 1023.0 * TAU; var y := World.height(x, z)
 			if y < 0.4: continue
 			var nn := World.normal(x, z)
 			if nn.y < [0.60, 0.68, 0.74, 0.50][l]: continue                           # nothing rests on a wall
