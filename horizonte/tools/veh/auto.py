@@ -10,7 +10,7 @@ from shapely.ops import unary_union as union
 from scipy.interpolate import PchipInterpolator as Pchip, LinearNDInterpolator as Lin
 # --- materials: colour, roughness, kind (see common.py)
 MAT = dict(paint=((1, 1, 1), .10, 1), glass=((.010, .013, .014), .03, 11), black=((.016, .016, .017), .55, 8), gloss=((.008, .008, .009), .10, 11), chrome=((.60, .61, .63), .14, 3), lamp=((.80, .84, .88), .05, 4), tail=((.36, .008, .006), .10, 5), amber=((.50, .16, .01), .12, 6), gap=((.004, .004, .004), .9, 8), liner=((.010, .010, .010), .95, 8),
-    white=((.72, .73, .72), .30, 0), plate=((.62, .63, .60), .45, 0), tyre=((.020, .020, .020), .9, 8), rim=((.50, .51, .53), .26, 3), dark=((.03, .03, .032), .4, 0), disc=((.36, .36, .37), .4, 3), red=((.42, .010, .008), .2, 0), led=((.95, .42, .03), .4, 7), house=((.05, .055, .06), .08, 11), trim=((.10, .10, .105), .5, 8), enamel=((1, 1, 1), .22, 14), lens=((.50, .50, .51), .12, 11))
+    white=((.72, .73, .72), .30, 0), plate=((.62, .63, .60), .35, 12), tyre=((.020, .020, .020), .9, 8), rim=((.50, .51, .53), .26, 3), dark=((.03, .03, .032), .4, 0), disc=((.36, .36, .37), .4, 3), red=((.42, .010, .008), .2, 0), led=((.95, .42, .03), .4, 7), house=((.05, .055, .06), .08, 11), trim=((.10, .10, .105), .5, 8), enamel=((1, 1, 1), .22, 14), lens=((.50, .50, .51), .12, 11))
 IDS = list(MAT); HOLE = 99
 # --- level curves
 def quarter(a, b, p, n, k=.45):
@@ -274,8 +274,8 @@ def dress(name, b, K, lod, sd=1):
     K.look(*MAT["plate"]); rp, rr = o["plates"]
     if lod < 2:
         for y, r in ((rp, False), (rr, True)):
-            p, n = b.at(0., y, r); z = p[2] + (.008 if r else -.008); K.look(*MAT["plate"]); K.box((0, y, z), (.26, .055, .006), bev=.004 if f else 0, tag="")
-            if f: dots(K, "R42 0C75".replace("R", "A")[:7], (0, y - .002, z + (.0072 if r else -.0072)), (1, 0, 0) if r else (-1, 0, 0), (0, 1, 0), .0105, ((.02, .02, .03), .5, 0))
+            p, n = b.at(0., y, r); z = p[2] + (.008 if r else -.008); K.look(*MAT["plate"]); k0 = len(K.parts); K.box((0, y, z), (.26, .055, .006), bev=.004 if f else 0, tag="")
+            for q in K.parts[k0:]: q["u2"] = (.1, y)                # the shader writes the number: it needs the middle of the plate
     if f and "slats" in o:
         K.mir = False; w = {"hatch": .43, "saloon": .37, "estate": .44, "suv": .47, "van": .46, "pickup": .53}[name]
         for y in o["slats"]:

@@ -13,22 +13,24 @@ class Auto:
 	var v := 0.0; var v0 := 10.0; var acc := 0.0; var f := Vector3.ZERO; var r := Vector3.ZERO; var fwd := Vector3.FORWARD; var roll := 0.0; var steer := 0.0; var wait := 0.0; var drl := 0.0; var ogap := 1e9; var ov := 0.0; var mine := false; var dist := 0.0; var idle := 0.0
 var city: City; var roads: Roads; var crowd: Crowd; var horn: Callable; var night := 0.0; var wet := 0.0; var on := true
 var dims := []                                 # per kind: front axle z, rear axle z, front bumper, rear bumper, half width, height, wheel radius
-var cars: Array[Auto] = []; var reach := 220.0; var near := 14.0; var mid := 45.0; var far := 130.0; var park_r := 120.0
+var cars: Array[Auto] = []; var reach := 220.0; var near := 14.0; var mid := 45.0; var far := 130.0; var park_r := 120.0; var shadow_r := 60.0
 var N_pos := PackedVector2Array(); var N_adj := PackedInt32Array(); var N_h := PackedVector2Array(); var N_deg := PackedInt32Array()
 var E_ax := PackedInt32Array(); var E_na := PackedInt32Array(); var E_nb := PackedInt32Array(); var E_hw := PackedFloat32Array()
 var _tile := {}; var _q := {}; var _in := {}; var _rng := RandomNumberGenerator.new(); var _frame := 0; var _slots := {}; var _hy := {}; var _taken: Array[Vector3] = []; var _pat := Vector3(1e9, 0, 0); var _road := -1; var _ri := 0; var _rt := 0.0; var _obs := []; var _seen: Array[Transform3D] = []; var _seen_k := PackedInt32Array(); var _first := true
-var _mv := []; var _pk := []; var _blob: MultiMesh; var _pblob: MultiMesh; var _glow: MultiMesh; var _beam: MultiMesh; var _pool: Array[AnimatableBody3D] = []; var _pool_k := PackedInt32Array(); var _want: Array = []
+var _mv := []; var _pk := []; var _ms := []; var _ps := []; var _blob: MultiMesh; var _pblob: MultiMesh; var _glow: MultiMesh; var _beam: MultiMesh; var _pool: Array[AnimatableBody3D] = []; var _pool_k := PackedInt32Array(); var _want: Array = []
 const CAP := 26
 
 func setup(quality: int, c: City, rd: Roads, cr: Crowd) -> void:
 	city = c; roads = rd; crowd = cr; _rng.seed = 11; reach = [105.0, 145.0, 185.0, 250.0][quality]; near = [7.0, 12.0, 18.0, 28.0][quality]; mid = [24.0, 38.0, 55.0, 80.0][quality]; far = [80.0, 125.0, 170.0, 260.0][quality]; park_r = [60.0, 95.0, 135.0, 190.0][quality]; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var mt := Surf.mat("vehicles"); var big := AABB(Vector3(-20000, -100, -20000), Vector3(40000, 3000, 40000))
+	var shade := ShaderMaterial.new(); shade.shader = load("res://shaders/shade.gdshader"); shade.set_shader_parameter("inset", 0.05); shadow_r = minf(mid, 60.0)
+	var mt := Surf.mat("vehicles"); var pl := World.webp("res://data/veh/plates.webp"); pl.convert(Image.FORMAT_R8); pl.generate_mipmaps(); mt.set_shader_parameter("plates", ImageTexture.create_from_image(pl)); var big := AABB(Vector3(-20000, -100, -20000), Vector3(40000, 3000, 40000))
 	for k: String in KINDS:
 		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/traffic/%s.json" % k)); dims.append([j.axles[0], j.axles[-1], -j.lo[2] + j.axles[0], j.hi[2] - j.axles[-1], minf(j.hi[0], 1.28) - (0.0 if k == "bus" else 0.14), j.hi[1], j.r]); var a := []; var b := []
 		for l in 3:
 			var me: ArrayMesh = load("res://data/veh/traffic/%s_%d.res" % [k, l]); me.surface_set_material(0, mt)
 			for s in 2:
-				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = CAP if s == 0 else ([10, 40, 90][l] if k != "bus" else 1); mm.visible_instance_count = 0; mm.custom_aabb = big; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if l == 2 or (l == 1 and quality == 0) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(mi); (a if s == 0 else b).append(mm)
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = CAP if s == 0 else ([10, 40, 90][l] if k != "bus" else 1); mm.visible_instance_count = 0; mm.custom_aabb = big; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); (a if s == 0 else b).append(mm)
+				if l == 2: var sm := mm.duplicate() as MultiMesh; sm.instance_count = 0; sm.use_custom_data = false; sm.instance_count = 40; sm.visible_instance_count = 0; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.visible = quality > 0; add_child(si); (_ms if s == 0 else _ps).append(sm)
 		_mv.append(a); _pk.append(b)
 	_blob = _quads("contact", Vector2(2.72, 5.2), 60, false); _pblob = _quads("contact", Vector2(2.72, 5.2), 200, false); _beam = _quads("beam", Vector2(11.0, 20.0), 30, true); _glow = MultiMesh.new(); _glow.transform_format = MultiMesh.TRANSFORM_3D; _glow.use_colors = true; _glow.use_custom_data = true; _glow.mesh = Glow.quad(); _glow.instance_count = 160; _glow.visible_instance_count = 0; _glow.custom_aabb = big; var gi := MultiMeshInstance3D.new(); gi.multimesh = _glow; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(gi)
 	for i in 12:
@@ -97,6 +99,7 @@ static func _bez(a: Auto, u: float) -> Vector2: return a.p0.lerp(a.p1, u).lerp(a
 
 ## crossings with signals: where two real streets meet
 func lights(n: int) -> bool: return N_deg[n] > 2 and N_h[n].x > 4.0 and N_h[n].y > 4.0
+## colour in 3 x 6 bits; a serial number above them makes the number plates differ
 static func _pack(c: Array) -> float: return roundf(sqrt(c[0]) * 63.0) + 64.0 * roundf(sqrt(c[1]) * 63.0) + 4096.0 * roundf(sqrt(c[2]) * 63.0)
 static func _pick(list: Array, u: float) -> Array:
 	var s := 0.0; for c: Array in list: s += c[3]
@@ -109,7 +112,7 @@ func _kind(u: float, bus := true) -> int:
 		if k == 6 and not bus: return 0
 		u -= SHARE[k]; if u <= 0.0: return k
 	return 0
-func _dress(a: Auto) -> void: var u := _rng.randf(); a.paint = _pack(_pick(BUSES if a.kind == 6 else (FLEET if a.kind == 5 else PAINTS), u)); a.drl = 4.0 if _rng.randf() < 0.65 or a.kind == 6 else 0.0; a.roll = u * TAU; a.wait = 0.0; a.ogap = 1e9; a.idle = 0.0; a.alive = true
+func _dress(a: Auto) -> void: var u := _rng.randf(); a.paint = _pack(_pick(BUSES if a.kind == 6 else (FLEET if a.kind == 5 else PAINTS), u)) + 262144.0 * (_rng.randi() % 64); a.drl = 4.0 if _rng.randf() < 0.65 or a.kind == 6 else 0.0; a.roll = u * TAU; a.wait = 0.0; a.ogap = 1e9; a.idle = 0.0; a.alive = true
 
 func _place(a: Auto, c: Vector3, fwd: Vector3, R: float) -> void:
 	a.alive = false
@@ -245,7 +248,7 @@ func keep_clear(p: Vector3) -> void:
 var _homes := {}; var _homes_c := {}
 func add_home(p: Vector3, yaw: float, v: float) -> void:
 	var u := fposmod(v * 7.13, 1.0); var kind := 0 if u < 0.30 else (1 if u < 0.54 else (2 if u < 0.70 else (3 if u < 0.89 else 4))); var k := Vector2i(floori(p.x / 80.0), floori(p.z / 80.0)); if not _homes.has(k): _homes[k] = PackedFloat32Array()
-	_homes[k].append_array([p.x, p.z, yaw, kind, _pack(_pick(PAINTS, fposmod(v * 37.7, 1.0))), p.y])
+	_homes[k].append_array([p.x, p.z, yaw, kind, _pack(_pick(PAINTS, fposmod(v * 37.7, 1.0))) + 262144.0 * floorf(fposmod(v * 911.7, 1.0) * 63.99), p.y])
 	for i in 9: _homes_c[Vector2i(floori(p.x / 500.0) + i % 3 - 1, floori(p.z / 500.0) + i / 3 - 1)] = true
 func _parked(e: int) -> PackedFloat32Array:                                      # x z angle kind paint
 	if _slots.has(e): return _slots[e]
@@ -258,7 +261,7 @@ func _parked(e: int) -> PackedFloat32Array:                                     
 				if _h(k, 1) < share and x + hl < L - _half(b, d) - 7.5:
 					var p := N_pos[a] + DIR[d] * x + R * (off + (_h(k, 3) - 0.5) * 0.14 + (0.12 if kind == 5 else 0.0)); var ok := true
 					for q in _taken: if Vector2(q.x - p.x, q.z - p.y).length_squared() < 33.0: ok = false; break
-					if ok: o.append_array([p.x, p.y, atan2(-DIR[d].x, -DIR[d].y) + (_h(k, 4) - 0.5) * 0.05 + (PI if _h(k, 5) < 0.07 else 0.0), kind, _pack(_pick(FLEET if kind == 5 else PAINTS, _h(k, 6)))])
+					if ok: o.append_array([p.x, p.y, atan2(-DIR[d].x, -DIR[d].y) + (_h(k, 4) - 0.5) * 0.05 + (PI if _h(k, 5) < 0.07 else 0.0), kind, _pack(_pick(FLEET if kind == 5 else PAINTS, _h(k, 6))) + 262144.0 * floorf(_h(k, 8) * 63.99)])
 				x += hl + 0.75 + _h(k, 7) * 0.9
 	_slots[e] = o; return o
 func _park(c: Vector3, fwd: Vector3) -> void:
@@ -267,6 +270,7 @@ func _park(c: Vector3, fwd: Vector3) -> void:
 		var a := []; var n := []
 		for l in 3: var b := PackedFloat32Array(); b.resize(_pk[k][l].instance_count * 16); a.append(b); n.append(0)
 		bufs.append(a); cnt.append(n)
+	var ns := PackedInt32Array(); ns.resize(6)
 	if on and c.y < 420.0:
 		var R := park_r + clampf(c.y - 40.0, 0.0, 200.0) * 0.5; var used := {}; var n := ceili(R / 80.0); var o := Vector2i(floori(c.x / 80.0), floori(c.z / 80.0)); var list := []
 		for i in range(-n, n + 1):
@@ -287,10 +291,12 @@ func _park(c: Vector3, fwd: Vector3) -> void:
 			while l < 2 and cnt[k][l] >= mm.instance_count: l += 1; mm = _pk[k][l]
 			if cnt[k][l] >= mm.instance_count: continue
 			var i: int = cnt[k][l] * 16; cnt[k][l] += 1; var ca := cos(s[3]); var sa := sin(s[3]); var b: PackedFloat32Array = bufs[k][l]; b[i] = ca; b[i + 2] = sa; b[i + 3] = s[1]; b[i + 5] = 1.0; b[i + 7] = y; b[i + 8] = -sa; b[i + 10] = ca; b[i + 11] = s[2]; b[i + 12] = s[5]; b[i + 13] = s[1]; b[i + 14] = (_h(int(s[1] * 3.0), 9) - 0.5) * 0.5; bufs[k][l] = b
+			if d < shadow_r and ns[k] < 40: _ps[k].set_instance_transform(ns[k], Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[1], y, s[2]))); ns[k] += 1
 			if d < 70.0 and nb < 200: _pblob.set_instance_transform(nb, Transform3D(Basis(Vector3.UP, s[3]).scaled_local(_blob_scale(k)), Vector3(s[1], y + 0.03, s[2]))); nb += 1
 			if s[0] < 60.0: _seen.append(Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[1], y, s[2]))); _seen_k.append(k)
 	_pblob.visible_instance_count = nb
 	for k in 6:
+		_ps[k].visible_instance_count = ns[k]
 		for l in 3: _pk[k][l].buffer = bufs[k][l]; _pk[k][l].visible_instance_count = cnt[k][l]
 func _blob_scale(k: int) -> Vector3: return Vector3(dims[k][4] / 0.86, 1.0, (float(dims[k][1]) - float(dims[k][0]) + float(dims[k][2]) + float(dims[k][3])) / 4.2)
 
@@ -327,7 +333,7 @@ func update(c: Vector3, fwd: Vector3, dt: float, focus: Vector3, player: Vector3
 func _leave(a: Auto) -> void: a.alive = false; if a.node >= 0 and _in.has(a.node): (_in[a.node] as Array).erase(a)
 
 func _draw(c: Vector3, fwd: Vector3) -> void:
-	var cnt := PackedInt32Array(); cnt.resize(21); var nb := 0; var ng := 0; var nl := 0; var lit := clampf(maxf(night * 3.0, wet * 1.5), 0.0, 1.0)
+	var cnt := PackedInt32Array(); cnt.resize(21); var ns := PackedInt32Array(); ns.resize(7); var nb := 0; var ng := 0; var nl := 0; var lit := clampf(maxf(night * 3.0, wet * 1.5), 0.0, 1.0)
 	for a in cars:
 		if not a.alive: continue
 		var v := a.f - c; var d := v.length(); a.dist = d
@@ -337,6 +343,7 @@ func _draw(c: Vector3, fwd: Vector3) -> void:
 		var turn := (a.nd - a.d) & 3; var bl := 0
 		if a.mode < 2 and (a.mode == 1 or a.L - a.t < 34.0) and fposmod(crowd.clock * 1.45 + a.paint * 0.013, 1.0) < 0.5: bl = 2 if turn == 3 else (4 if turn == 1 else 0)
 		var brake := a.acc < -0.7 or a.v < 0.15; var head := 10.0 if lit > 0.3 else a.drl; var mm: MultiMesh = _mv[a.kind][l]; mm.set_instance_transform(cnt[k], Transform3D(B, O)); mm.set_instance_custom_data(cnt[k], Color(a.paint, a.roll, a.steer, (1.0 if brake else 0.0) + bl + 8.0 * head)); cnt[k] += 1
+		if d < shadow_r and ns[a.kind] < 40: _ms[a.kind].set_instance_transform(ns[a.kind], Transform3D(B, O)); ns[a.kind] += 1
 		if d < 90.0 and nb < _blob.instance_count: _blob.set_instance_transform(nb, Transform3D(B.scaled_local(_blob_scale(a.kind)), O + B.y * 0.015)); nb += 1
 		if lit > 0.02 and d < 900.0:
 			var w := float(D[4]) * 0.78; var y := 0.72 if a.kind != 6 else 0.75; var face := clampf(-v.dot(a.fwd) / maxf(d, 1.0) * 1.35, -1.0, 1.0)
@@ -347,6 +354,7 @@ func _draw(c: Vector3, fwd: Vector3) -> void:
 				_glow.set_instance_transform(ng, Transform3D(Basis.IDENTITY, O + B * Vector3(s * w, y if front else y + 0.12, float(D[0]) - float(D[2]) - 0.05 if front else float(D[1]) + float(D[3]) + 0.05))); _glow.set_instance_color(ng, Color(1.0, 0.92, 0.78, 0.14) if front else Color(1.0, 0.03, 0.015, 0.10)); _glow.set_instance_custom_data(ng, Color(st, 0, 0, 1)); ng += 1
 			if d < 110.0 and nl < _beam.instance_count and night > 0.05: _beam.set_instance_transform(nl, Transform3D(B, O + a.fwd * (10.2 - float(D[0]) + float(D[2])) + B.y * 0.03)); _beam.set_instance_custom_data(nl, Color(night, 0, 0, 0)); nl += 1
 	for k in 7:
+		_ms[k].visible_instance_count = ns[k]
 		for l in 3: _mv[k][l].visible_instance_count = cnt[k * 3 + l]
 	_blob.visible_instance_count = nb; _glow.visible_instance_count = ng; _beam.visible_instance_count = nl
 

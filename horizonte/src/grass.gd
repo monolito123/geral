@@ -2,8 +2,9 @@ class_name Grass
 extends Node3D
 ## Rings of grass tiles around the camera: dense small tufts close by, wider ones further out.
 var _rings := []
+static var paved := PackedByteArray()          # metres to the nearest paved surface * 8, one byte every 8 m
 func setup(quality: int) -> void:
-	World._set_global(&"w_paved", World._tex(World.gray("res://data/world/paved.webp"), false))
+	var pv := World.gray("res://data/world/paved.webp"); paved = pv.get_data(); World._set_global(&"w_paved", World._tex(pv, false))
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/flora/plants.json")); var mean := PackedVector3Array()
 	for c: Array in info.ground: mean.append(Vector3(c[0], c[1], c[2]))
 	#            tile, patches per tile, from, to, smallest and largest size
@@ -23,6 +24,15 @@ func _tile(T: float, count: int) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_TEX_UV2] = u2; arr[Mesh.ARRAY_INDEX] = ix; var nn := PackedVector3Array(); nn.resize(v.size()); nn.fill(Vector3.UP); arr[Mesh.ARRAY_NORMAL] = nn
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
+## true where nothing can grow on the whole tile: streets, runways, open water
+func _bare(x: float, z: float, T: float) -> bool:
+	var a := clampi(floori(x / 8.0 + 2048.0), 0, 4094); var b := clampi(floori(z / 8.0 + 2048.0), 0, 4094); var n := int(T / 8.0) + 1; var dry := 0
+	for j in n + 1:
+		for i in n + 1:
+			if paved[mini(b + j, 4095) * 4096 + mini(a + i, 4095)] < 28: dry += 1
+			elif World.base_height((a + i - 2048) * 8.0, (b + j - 2048) * 8.0) > 0.8: return false
+	return true
+
 func update(cam: Vector3) -> void:
 	var low := cam.y - World.base_height(cam.x, cam.z) < 45.0; visible = low
 	if not low: return
@@ -35,4 +45,5 @@ func update(cam: Vector3) -> void:
 				var ti := c.x + i - h; var tj := c.y + j - h; var o: MeshInstance3D = r.nodes[posmod(tj, M) * M + posmod(ti, M)]; var x := ti * T; var z := tj * T
 				var nx := clampf(cam.x, x, x + T) - cam.x; var nz := clampf(cam.z, z, z + T) - cam.z; var fx := maxf(absf(x - cam.x), absf(x + T - cam.x)); var fz := maxf(absf(z - cam.z), absf(z + T - cam.z))
 				o.visible = nx * nx + nz * nz < pow(r.to + T * 0.5, 2) and fx * fx + fz * fz > pow(maxf(r.from * 0.9 - T * 0.5, 0.0), 2)
+				if o.visible and _bare(x, z, T): o.visible = false
 				if o.visible: var y := World.base_height(x + T * 0.5, z + T * 0.5); o.position = Vector3(x, 0, z); o.custom_aabb = AABB(Vector3(-1, y - T - 2.5, -1), Vector3(T + 2, T * 2 + 5.5, T + 2))

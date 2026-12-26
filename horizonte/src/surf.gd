@@ -8,7 +8,7 @@ static var shadow_end := 240.0
 
 static func load_all(small: bool) -> void:
 	var a := []; var n := []
-	for i in 23: a.append("res://data/city/a_%02d.ktx2" % i); n.append("res://data/city/n_%02d.ktx2" % i)
+	for i in 32: a.append("res://data/city/a_%02d.ktx2" % i); n.append("res://data/city/n_%02d.ktx2" % i)
 	alb = Tex.array(a, 1 if small else 0); nrm = Tex.array(n, 1 if small else 0)
 	var r := []; for i in 17: r.append("res://data/city/room_%02d.ktx2" % i)
 	rooms = Tex.array(r, 1 if small else 0); var g := World.gray("res://data/city/signs.webp"); g.generate_mipmaps(); signs = ImageTexture.create_from_image(g)

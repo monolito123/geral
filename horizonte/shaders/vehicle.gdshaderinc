@@ -21,7 +21,8 @@ uniform float inside = 0.0;                    // seen by the driver: lighter ca
 #endif
 varying vec3 wp; varying vec3 wn; varying vec3 lp; varying vec3 ln; varying flat float kind; varying flat float rgh; varying vec4 col; varying float flake;
 #ifdef MULTI
-varying flat vec4 inst;
+varying flat vec4 inst; varying flat vec2 pid; varying flat float py;
+uniform sampler2D plates : filter_linear_mipmap_anisotropic, repeat_disable;      // letters and digits, tools/veh/plates.py
 #endif
 #ifdef PLANE
 #include "plane.gdshaderinc"
@@ -39,7 +40,7 @@ void light() {
 void vertex() {
 	lp = VERTEX; ln = NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); rgh = UV.x; kind = floor(UV.y + 0.5); col = vec4(COLOR.rgb * COLOR.rgb, COLOR.a);
 #ifdef MULTI
-	{ float c = INSTANCE_CUSTOM.x, b = floor(c / 4096.0), g = floor((c - b * 4096.0) / 64.0); vec3 k = vec3(c - b * 4096.0 - g * 64.0, g, b) / 63.0; inst = vec4(k * k, INSTANCE_CUSTOM.w); }
+	py = UV2.y; { float c = INSTANCE_CUSTOM.x, sn = floor(c / 262144.0); c -= sn * 262144.0; pid = vec2(sn * 1.37 + 0.31, fract(c * 0.00371) * 97.0); float b = floor(c / 4096.0), g = floor((c - b * 4096.0) / 64.0); vec3 k = vec3(c - b * 4096.0 - g * 64.0, g, b) / 63.0; inst = vec4(k * k, INSTANCE_CUSTOM.w); }
 	if (abs(UV2.x) > 0.2) { rgh = min(rgh, 0.86);                   // wheels turn about the centre stored in UV2: z, and x in centimetres with the radius as fraction
 		float y = abs(UV2.y), xc = sign(UV2.y) * floor(y) * 0.01, r = fract(y), a = -INSTANCE_CUSTOM.y, ca = cos(a), sa = sin(a), st = UV2.x < 0.0 ? -INSTANCE_CUSTOM.z : 0.0, cs = cos(st), ss = sin(st); mat3 M = mat3(vec3(cs, 0.0, -ss), vec3(0.0, 1.0, 0.0), vec3(ss, 0.0, cs)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, ca, sa), vec3(0.0, -sa, ca));
 		vec3 o = vec3(xc, r, UV2.x); VERTEX = o + M * (VERTEX - o); NORMAL = M * NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -74,6 +75,14 @@ void fragment() {
 		if (inside > 0.5) discard;
 #endif
 		rough = 0.03; f0_v = 0.05; }
+#ifdef MULTI
+	else if (kind == 12.0) {                                        // number plate: three letters, a digit, a letter, two digits
+		bool back = ln.z > 0.0; vec2 q = vec2(back ? lp.x : -lp.x, lp.y - py), g = max(fwidth(q), vec2(1e-5)); float x = (q.x + 0.207) / 0.0645, i = floor(x), f = x - i, h = h21(pid + i * 7.31), ch = i < 2.5 || abs(i - 4.0) < 0.5 ? floor(h * 25.99) : 26.0 + floor(h * 9.99);
+		float ink = 0.0; if (abs(ln.z) > 0.6 && i >= 0.0 && i < 7.0) { vec2 u = vec2((f - 0.5) * 1.16 + 0.5, 0.5 - q.y / 0.080); if (abs(u.x - 0.5) < 0.47 && abs(u.y - 0.5) < 0.5) ink = textureLod(plates, vec2((ch + u.x) / 36.0, u.y), log2(max(max(g.x / 0.0556 * 32.0, g.y / 0.080 * 64.0), 1.0))).r; }
+		float rim = smoothstep(0.0, 0.002 + g.x, max(abs(q.x) - 0.254, abs(q.y) - 0.049)) * step(max(abs(q.x) - 0.257, abs(q.y) - 0.052), 0.0), band = smoothstep(g.x, 0.0, q.x + 0.216); alb = mix(vec3(0.66, 0.665, 0.64), vec3(0.02, 0.05, 0.24), band); alb = mix(alb, vec3(0.012, 0.012, 0.016), max(ink, rim * 0.8)) * mix(1.0, 0.80, dust); rough = 0.35;
+		if (LP.x > 0.05 && back) em = alb * LAMP * 10.0 * night;
+	}
+#endif
 	else if (kind == 13.0) { vec2 q = lp.xz; float w = 0.115, i = floor(q.x / w), f = abs(fract(q.x / w) - 0.5) * w; vec4 g = texture(w_detail, vec2(q.y * 0.23 + i * 0.37, q.x * 6.0)); alb *= (0.75 + 0.45 * h11(i + 3.0)) * (0.78 + 0.45 * g.r); float se = smoothstep(w * 0.5 - 0.006, w * 0.5 - 0.003, f); alb = mix(alb, vec3(0.012), se * step(0.7, abs(ln.y))); rough = mix(0.62, 0.28, wet); }
 	else if (kind == 14.0) { alb = P1 * (0.94 + 0.10 * d1.r); rough = 0.22; f0_v = 0.045; }        // gloss enamel, no flakes
 #ifdef DASH

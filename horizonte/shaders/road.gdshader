@@ -10,8 +10,8 @@ void vertex() {
 }
 void fragment() {
 	vec2 u = UV; float s = abs(u.x), fx = fwidth(u.x), fy = fwidth(u.y); vec2 q = wp.xz / 2.6; float dist = distance(CAMERA_POSITION_WORLD, wp);
-	vec4 d1 = texture(w_detail, wp.xz / 37.0), d2 = texture(w_detail, wp.xz / 5.3 + 0.37); vec3 a = mat_c(q, 22.0).rgb; vec3 tn = mat_n(q, 22.0); tn.xy *= 0.8;
-	vec3 alb = a * vec3(0.92, 0.94, 1.0) * (0.72 + 0.5 * d1.r); float rough = 0.86;
+	vec4 d1 = texture(w_detail, wp.xz / 37.0), d2 = texture(w_detail, wp.xz / 5.3 + 0.37); vec3 a, tn; asphalt(wp.xz, d1.g, d1.b * 0.7 + d2.b * 0.3, a, tn);
+	vec3 alb = a * (0.78 + 0.44 * d1.r); float rough = 0.86;
 	float track = exp(-pow((s - 1.25) / 0.36, 2.0)) + exp(-pow((s - 2.85) / 0.36, 2.0)); alb *= 1.0 - 0.16 * track;                       // polished wheel tracks
 	float patchy = step(0.86, h21(floor(vec2(u.x / 2.1 + 9.0, u.y / 7.0)))) * step(s, 4.0); alb *= 1.0 - 0.28 * patchy;                              // repairs
 	float crack = smoothstep(0.035, 0.0, abs(d2.g - 0.5 + 0.12 * (d1.g - 0.5))) * smoothstep(0.52, 0.75, d1.b); alb *= 1.0 - 0.55 * crack * step(s, 4.2);

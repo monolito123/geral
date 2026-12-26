@@ -3,21 +3,27 @@ extends Node3D
 ## Street furniture: lamps, signals, signs, benches, bins, shelters, café terraces, scooters. Positions follow from the blocks; tiles near the camera are copied into one MultiMesh per kind and detail.
 ## name -> reach of the detailed and of the simple mesh at quality 2, half size of the collision box (0: none), height
 const KIND := {lamp = [55.0, 430.0, 0.11, 8.0], lantern = [26.0, 210.0, 0.12, 4.0], signals = [38.0, 230.0, 0.09, 3.6], gantry = [42.0, 330.0, 0.13, 6.0], bench = [22.0, 95.0, 0.0, 0.0], bin = [22.0, 95.0, 0.26, 1.0], shelter = [42.0, 210.0, 0.0, 0.0], cross = [30.0, 110.0, 0.05, 2.9], park = [30.0, 110.0, 0.05, 2.9], stop = [30.0, 110.0, 0.05, 2.9], limit = [30.0, 110.0, 0.05, 2.9], terrace = [16.0, 80.0, 0.0, 0.0], menu = [16.0, 70.0, 0.28, 1.0], vespa = [15.0, 90.0, 0.0, 0.0], planter = [20.0, 90.0, 0.33, 1.0], flowers = [16.0, 80.0, 0.0, 0.0], bollard = [16.0, 80.0, 0.16, 0.6], cabinet = [18.0, 80.0, 0.12, 1.2],
-	hedge = [30.0, 210.0, 0.0, 0.0], fence = [24.0, 180.0, 0.0, 0.0], picket = [20.0, 130.0, 0.0, 0.0], shrub = [26.0, 150.0, 0.0, 0.0], pool = [45.0, 520.0, 0.0, 0.0], shed = [32.0, 300.0, 0.0, 0.0], mail = [18.0, 80.0, 0.06, 1.2], drive = [200.0, 620.0, 0.0, 0.0]}
+	hedge = [30.0, 210.0, 0.0, 0.0], fence = [24.0, 180.0, 0.0, 0.0], picket = [20.0, 130.0, 0.0, 0.0], shrub = [26.0, 150.0, 0.0, 0.0], pool = [45.0, 520.0, 0.0, 0.0], shed = [32.0, 300.0, 0.0, 0.0], mail = [18.0, 80.0, 0.06, 1.2], drive = [200.0, 620.0, 0.0, 0.0], pit = [30.0, 150.0, 0.0, 0.0]}
 const GARDEN := ["hedge", "fence", "picket", "shrub", "pool", "shed", "drive", "", "terrace", "bench", "bin", "mail", "lantern"]
 var city: City; var crowd: Crowd; var mat: ShaderMaterial; var quality := 2; var glows := Glow.new(); var seats := []; var st := Statics.new()
+const HEAVY := ["bench", "bin", "bollard", "chair", "flowers", "gantry", "lantern", "terrace", "vespa", "menu", "shelter", "signals", "lamp"]
 var _k := {}; var _names := []; var _turn := 0; var _cam := Vector3(1e9, 0, 0); var _fwd := Vector3.ZERO; var _dirty := 0; var _rng := RandomNumberGenerator.new()
 
 func setup(q: int, c: City, cr: Crowd, t: Traffic) -> void:
-	city = c; crowd = cr; quality = q; _rng.seed = 21; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); mat.set_shader_parameter("poster", Tex.load2d("res://data/city/posters.ktx2")); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]
+	city = c; crowd = cr; quality = q; _rng.seed = 21; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); mat.set_shader_parameter("poster", Tex.load2d("res://data/city/posters.ktx2")); mat.set_shader_parameter("covers", Tex.load2d("res://data/city/covers_a.ktx2", 0)); mat.set_shader_parameter("covers_n", Tex.load2d("res://data/city/covers_n.ktx2", 0)); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]; var shade := ShaderMaterial.new(); shade.shader = load("res://shaders/shade.gdshader"); shade.set_shader_parameter("inset", 0.004)
 	for n: String in KIND:
-		var K: Array = KIND[n]; var e := {r0 = K[0] * g, r1 = K[1] * g, ts = clampf(K[1] * g / 5.0, 24.0, 96.0), tiles = {}, mm = [], cap = [0, 0]}; _names.append(n); _k[n] = e
+		var K: Array = KIND[n]; var e := {r0 = K[0] * g, r1 = K[1] * g, ts = clampf(K[1] * g / 5.0, 24.0, 96.0), tiles = {}, mm = [], cap = [0, 0, 0]}; _names.append(n); _k[n] = e
 		for l in 2:
-			var me: ArrayMesh = load("res://data/city/props/%s_%d.res" % [n, l])
+			var me: ArrayMesh = _flat(1.5, 27.0) if n == "pit" else load("res://data/city/props/%s_%d.res" % [n, l])
 			for s in me.get_surface_count(): me.surface_set_material(s, pane if me.surface_get_name(s) == "pane" else mat)
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-16400, -10, -16400), Vector3(32800, 400, 32800)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 and n != "drive" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-16400, -10, -16400), Vector3(32800, 400, 32800)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 and n != "drive" and n != "pit" and not n in HEAVY else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
+			if l == 1 and n in HEAVY and q > 0: var sm := mm.duplicate() as MultiMesh; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(si); e.mm.append(sm)
 	_streets(); _signals(t); _squares(); _trunks(); _gardens(t); st.enter(self); add_child(glows); glows.build()
 func _exit_tree() -> void: st.free_all()
+## a square lying on the ground, for grates
+static func _flat(size: float, kind: float) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); var h := size * 0.5; a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
+	var u := Vector2(0.6, kind); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([u, u, u, u]); a[Mesh.ARRAY_TEX_UV2] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3]); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 
 ## yaw: where the local +z points, as angle from +z towards +x
 func put(kind: String, x: float, z: float, yaw := 0.0, s := 1.0, custom := Color(0, 0, 0, 0), y := City.STREET + City.WALK) -> void:
@@ -84,6 +90,22 @@ func _signals(t: Traffic) -> void:
 func _trunks() -> void:
 	var t := World.bytes("res://data/city/trees.bin").to_float32_array()
 	for i in range(0, t.size(), 5): st.box(Transform3D(Basis.IDENTITY, Vector3(t[i], City.STREET + 1.6, t[i + 1])), Vector3(0.15, 1.6, 0.15))
+	# iron grates around the trees that stand in paving
+	var c := city.cells; var ts := 64.0; var grid := {}
+	for i in range(0, t.size(), 5):
+		var key := Vector2i(floori(t[i] / ts), floori(t[i + 1] / ts))
+		if not grid.has(key): grid[key] = []
+		grid[key].append(i)
+	for i in city.n_cells:
+		var k := i * 12; var a0 := c[k] + c[k + 4]; var a1 := c[k + 1] - c[k + 5]; var b0 := c[k + 2] + c[k + 6]; var b1 := c[k + 3] - c[k + 7]; var paved := int(c[k + 10]) == 2 or (int(c[k + 10]) == 1 and int(c[k + 8]) == 3)
+		for gx in range(floori(a0 / ts), floori(a1 / ts) + 1):
+			for gz in range(floori(b0 / ts), floori(b1 / ts) + 1):
+				for j: int in grid.get(Vector2i(gx, gz), []):
+					var x := t[j]; var z := t[j + 1]; var d := [x - a0, a1 - x, z - b0, b1 - z]; var s := 0
+					for v in 4: if d[v] < d[s]: s = v
+					if d[s] < 0.3: continue
+					var hw := c[k + 4 + s]; var sw := 5.0 if hw > 8.0 else (3.4 if hw > 4.0 else 2.3)
+					if d[s] < sw - 0.5 or paved: put("pit", x, z, 0.0, 1.0 if hw > 8.0 or paved else 0.8, Color(0, 0, 0, 0), City.STREET + City.WALK + 0.004)
 
 ## squares: benches and lanterns around the middle; in the old quarter terraces under the trees, planters and bollards; scooters in the lanes
 func _squares() -> void:
@@ -137,7 +159,7 @@ func update(cam: Vector3, fwd: Vector3, night: float) -> void:
 		else: _dirty = _names.size(); _cam = cam; _fwd = fwd
 	for i in 2: if _dirty > 0: _dirty -= 1; _fill(_names[_turn]); _turn = (_turn + 1) % _names.size()
 func _fill(name_: String) -> void:
-	var e: Dictionary = _k[name_]; var ts: float = e.ts; var r: float = e.r1; var out := [PackedFloat32Array(), PackedFloat32Array()]
+	var e: Dictionary = _k[name_]; var ts: float = e.ts; var r: float = e.r1; var out := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]; var fine: bool = e.mm.size() > 2; var rs: float = maxf(e.r0, 45.0)
 	for i in range(floori((_cam.x - r) / ts), floori((_cam.x + r) / ts) + 1):
 		for j in range(floori((_cam.z - r) / ts), floori((_cam.z + r) / ts) + 1):
 			var k := Vector2i(i, j)
@@ -145,8 +167,13 @@ func _fill(name_: String) -> void:
 			var dx := maxf(maxf(i * ts - _cam.x, _cam.x - (i + 1) * ts), 0.0); var dz := maxf(maxf(j * ts - _cam.z, _cam.z - (j + 1) * ts), 0.0); var d := Vector3(dx, _cam.y - _ty, dz).length()
 			if d > r: continue
 			var c := Vector3((i + 0.5) * ts - _cam.x, 0, (j + 0.5) * ts - _cam.z); if d > ts * 0.8 and d > 30.0 and c.dot(_fwd) < 0.2 * c.length() - ts * 0.8: continue
-			out[0 if d < e.r0 else 1].append_array(e.tiles[k])
-	for l in 2:
+			if fine and d < rs:
+				var T: PackedFloat32Array = e.tiles[k]
+				for o in range(0, T.size(), 16):
+					var a := T.slice(o, o + 16); var dd := Vector3(a[3] - _cam.x, _cam.y - _ty, a[11] - _cam.z).length(); out[0 if dd < e.r0 else 1].append_array(a)
+					if dd < rs: out[2].append_array(a)
+			else: out[0 if d < e.r0 else 1].append_array(e.tiles[k])
+	for l in e.mm.size():
 		var mm: MultiMesh = e.mm[l]; var n: int = out[l].size() / 16
 		if n > e.cap[l]: e.cap[l] = maxi(int(n * 1.3), 8); mm.instance_count = 0; mm.instance_count = e.cap[l]
 		mm.visible_instance_count = n; if n > 0: out[l].resize(e.cap[l] * 16); mm.buffer = out[l]

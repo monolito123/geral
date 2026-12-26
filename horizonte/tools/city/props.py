@@ -43,7 +43,7 @@ def shift(parts, d, a=0.): R = rot((0, 1, 0), a); return [dict(p, P=p["P"] @ R.T
 def square(parts, hi=None, q=None):
     """angle that makes the footprint (of what lies between the heights hi) as narrow as possible in x"""
     A = np.concatenate([p["P"] for p in parts]); A = A - A.min(0); A = A[(A[:, 1] > hi[0]) & (A[:, 1] < hi[1])] if hi else A; t = np.radians(np.arange(0, 180, .5)); w = [np.ptp(A[:, 0] * np.cos(b) + A[:, 2] * np.sin(b)) for b in t]; return t[int(np.argmin(w))]
-def simp(parts, V, err, prune=True, uvw=2.2, target=0):
+def simp(parts, V, err, prune=True, uvw=2.2, target=0, loose=False, aw=1.):
     """decimation with normals, texture coordinates and occlusion as attributes"""
     out = []; g = {}
     for p in parts: g.setdefault((p["k"], p.get("uv") is None), []).append(p)
@@ -51,7 +51,7 @@ def simp(parts, V, err, prune=True, uvw=2.2, target=0):
         o = np.cumsum([0] + [len(q["P"]) for q in l]); P = np.concatenate([q["P"] for q in l]).astype(float); N = np.concatenate([q["N"] for q in l]).astype(float); T = np.concatenate([q["T"] + a for q, a in zip(l, o)]); U = np.zeros((len(P), 2)) - 1. if plain else np.concatenate([q["uv"] for q in l])
         key = np.concatenate([np.round(P * 1e4), np.round(N * 30), np.round(U * 4096)], 1).astype(np.int64); _, f, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); T = inv.reshape(-1)[T]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; P, N, U = P[f], N[f], U[f]; A = V.ao(P, N, .4)
         if err > 0:
-            at = np.c_[N, U * uvw * 8, A].astype(np.float32).copy(order="C"); w = np.array([err * 5] * 3 + [err * 6] * 2 + [err * 5], np.float32); I = T.reshape(-1).astype(np.uint32).copy(); v = P.astype(np.float32).copy(order="C"); d = np.zeros_like(I); e = ct.c_float(0); n = _f(d.ctypes.data, I.ctypes.data, len(I), v.ctypes.data, len(v), 12, at.ctypes.data, 24, w.ctypes.data, 6, None, target * 3, err, 4 | (8 if prune else 0), ct.byref(e)); T = d[:n].reshape(-1, 3).astype(np.int64)
+            at = np.c_[N, U * uvw * 8, A].astype(np.float32).copy(order="C"); w = np.array([err * 5] * 3 + [err * 6 * (.12 if loose else 1.)] * 2 + [err * 5], np.float32) * aw; I = T.reshape(-1).astype(np.uint32).copy(); v = P.astype(np.float32).copy(order="C"); d = np.zeros_like(I); e = ct.c_float(0); n = _f(d.ctypes.data, I.ctypes.data, len(I), v.ctypes.data, len(v), 12, at.ctypes.data, 24, w.ctypes.data, 6, None, target * 3, err, 4 | (8 if prune else 0) | (32 if loose else 0), ct.byref(e)); T = d[:n].reshape(-1, 3).astype(np.int64)
         if not len(T): continue
         u, j = np.unique(T, return_inverse=True); out.append(dict(P=P[u], N=N[u], T=j.reshape(-1, 3), k=k, uv=None if plain else U[u], ao=np.clip(A[u], 0, 1)))
     return out

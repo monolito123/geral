@@ -12,11 +12,12 @@ func setup(quality: int, c: City) -> void:
 	city = c; count = [12, 26, 44, 70][quality]; radius = [60.0, 80.0, 105.0, 130.0][quality]; near = [6.0, 10.0, 15.0, 24.0][quality]; mid = [22.0, 32.0, 45.0, 60.0][quality]; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.seed = 5; var tab := {}
 	for s: String in ["m", "f"]: tab[s] = [Rig.of(s).table(), Rig.of(s).table_clips()]
 	for id: String in MEN + WOMEN:
-		var s := id.left(1); var k := {sex = s, mm = []}; var body := ShaderMaterial.new(); body.shader = load("res://shaders/crowd.gdshader"); var hair := ShaderMaterial.new(); hair.shader = load("res://shaders/crowd_hair.gdshader"); var tc := Tex.load2d("res://data/ppl/%s_c.ktx2" % id); var tn := Tex.load2d("res://data/ppl/%s_n.ktx2" % id)
+		var s := id.left(1); var k := {sex = s, mm = [], sh = []}; var shade := ShaderMaterial.new(); shade.shader = load("res://shaders/crowd_shade.gdshader"); shade.set_shader_parameter("poses", tab[s][0]); shade.set_shader_parameter("clips", tab[s][1]); var body := ShaderMaterial.new(); body.shader = load("res://shaders/crowd.gdshader"); var hair := ShaderMaterial.new(); hair.shader = load("res://shaders/crowd_hair.gdshader"); var tc := Tex.load2d("res://data/ppl/%s_c.ktx2" % id); var tn := Tex.load2d("res://data/ppl/%s_n.ktx2" % id)
 		for m: ShaderMaterial in [body, hair]: Surf.bind(m); m.set_shader_parameter("t_c", tc); m.set_shader_parameter("t_n", tn); m.set_shader_parameter("poses", tab[s][0]); m.set_shader_parameter("clips", tab[s][1])
 		for l in 3:
 			var me: ArrayMesh = load("res://data/ppl/%s_%d.res" % [id, l]); for i in me.get_surface_count(): me.surface_set_material(i, hair if me.surface_get_name(i) == "hair" else body)
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = CAP; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-20000, -100, -20000), Vector3(40000, 3000, 40000)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if l == 2 or quality == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(mi); k.mm.append(mm)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = CAP; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-20000, -100, -20000), Vector3(40000, 3000, 40000)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); k.mm.append(mm)
+			if l > 0 and quality > 0: var sm := mm.duplicate() as MultiMesh; sm.instance_count = CAP; sm.visible_instance_count = 0; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(si); k.sh.append(sm)
 		kinds.append(k)
 	_graph()
 	for i in count: people.append(_new())
@@ -113,10 +114,12 @@ func update(c: Vector3, fwd: Vector3, dt: float, threats: Array, player := Vecto
 		var l := 0 if d < near else (1 if d < mid else 2); var kk := p.kind * 3 + l; var to := p.pos - c
 		if idx[kk] >= CAP or (d > 14.0 and to.dot(fwd) < -0.1 * d): continue
 		var mm: MultiMesh = kinds[p.kind].mm[l]; var i: int = idx[kk]; idx[kk] = i + 1; var a := atan2(p.dir.x, p.dir.y); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * p.size), p.pos)); mm.set_instance_custom_data(i, Color(p.clip + 16 * p.clip2, p.mix, p.t0, p.t1))
+		if l < 2 and kinds[p.kind].sh.size() > 1: var sm: MultiMesh = kinds[p.kind].sh[l]; sm.set_instance_transform(i, mm.get_instance_transform(i)); sm.set_instance_custom_data(i, mm.get_instance_custom_data(i))
 		if d < 40.0 and nb < bm.instance_count: bm.set_instance_transform(nb, Transform3D(Basis.IDENTITY, p.pos + Vector3(0, 0.015, 0))); nb += 1
 	bm.visible_instance_count = nb
 	for k in kinds.size():
 		for l in 3: kinds[k].mm[l].visible_instance_count = idx[k * 3 + l]
+		for l in kinds[k].sh.size(): kinds[k].sh[l].visible_instance_count = idx[k * 3 + l]
 
 func _walk(p: Person, dt: float, threats: Array, player: Vector3) -> void:
 	var at := Vector2(p.pos.x, p.pos.z); var go := 0.0; var push := Vector2.ZERO

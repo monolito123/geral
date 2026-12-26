@@ -37,8 +37,12 @@ void vertex() {
 	skin_rows(b, w, 0, r0, r1, r2);
 #endif
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, NORMAL), dot(r1.xyz, NORMAL), dot(r2.xyz, NORMAL)));
+#ifdef SHADE
+	VERTEX -= NORMAL * 0.012;
+#endif
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = mat3(MODEL_MATRIX) * NORMAL; col = COLOR;
 }
+#ifndef SHADE
 void light() {
 	float v = LIGHT_IS_DIRECTIONAL ? sunv : 1.0, nl = dot(NORMAL, LIGHT); vec3 irr = LIGHT_COLOR * ATTENUATION * v, w = vec3(0.42, 0.14, 0.07) * skin_v, d = max((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), vec3(0.0));
 #ifdef HAIR
@@ -72,3 +76,4 @@ void fragment() {
 	vec4 m = across(reflect(-V, n), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
 	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; EMISSION = alb * lamplight(wp, N) * ao * tt; ROUGHNESS = rough; METALLIC = 0.0; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * smoothstep(0.0, 0.3, ao); trans_k = 0.0;
 }
+#endif

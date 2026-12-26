@@ -29,7 +29,7 @@ var _q := 2
 var _lock := Mutex.new()
 
 func setup(quality: int, f: Flora) -> void:
-	_q = quality; flora = f; _paved = World.gray("res://data/world/paved.webp").get_data(); var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Flora.DIR + "flora.json")); var mean: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Flora.DIR + "plants.json")).mean; var leaf := load("res://shaders/leaf.gdshader"); var tree := load("res://shaders/tree.gdshader"); var bark := load("res://shaders/bark.gdshader")
+	_q = quality; flora = f; _paved = Grass.paved; var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Flora.DIR + "flora.json")); var mean: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Flora.DIR + "plants.json")).mean; var leaf := load("res://shaders/leaf.gdshader"); var tree := load("res://shaders/tree.gdshader"); var bark := load("res://shaders/bark.gdshader")
 	for l in LAYERS.size():
 		var row := []; var reach: float = LAYERS[l][1][quality]
 		for w in K.size() * 2:                      # the second half holds the far versions of boulders

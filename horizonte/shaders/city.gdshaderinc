@@ -9,9 +9,23 @@ uniform float SHADOW_END = 240.0;
 uniform sampler2DArray c_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray c_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+// whole-number hash, the same as in src/fittings.gd
+uint pcg(uint v) { uint s = v * 747796405u + 2891336453u, w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float rnd(uint h, uint k) { return float(pcg(h + k * 2654435769u) >> 8u) / 16777216.0; }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec4 mat_c(vec2 uv, float l) { return texture(c_alb, vec3(uv, l)); }
 vec3 mat_n(vec2 uv, float l) { return texture(c_nrm, vec3(uv, l)).xyz * 2.0 - 1.0; }
+// Asphalt without a visible repeat: two copies of a plain scan, one of them turned, and stretches of old, cracked surface. t: slope (x along x, y along -z)
+void asphalt(vec2 p, float big, float small, out vec3 c, out vec3 t) {
+	vec2 q = p / 4.0, r = vec2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) / 5.1 + 0.37; float k = smoothstep(0.38, 0.62, big), old = smoothstep(0.60, 0.68, small);
+	c = mix(mat_c(q, 16.0).rgb, mat_c(r, 16.0).rgb, k); vec3 a = mat_n(q, 16.0), b = mat_n(r, 16.0); b.xy = vec2(0.8 * b.x + 0.6 * b.y, 0.8 * b.y - 0.6 * b.x); t = mix(a, b, k);
+	if (old > 0.001) { vec2 u = p.yx / 3.0; vec3 g = mat_n(u, 22.0); c = mix(c, mat_c(u, 22.0).rgb * 0.95, old); t = mix(t, vec3(-g.y, -g.x, g.z), old); }
+}
+// Slabs whose picture has joints along its edges: every tile is turned by quarters, so that no two neighbours look alike
+void slabs(vec2 p, float size, float l, out vec3 c, out vec3 t) {
+	vec2 q = p / size, id = floor(q), f = q - id - 0.5; float h = floor(h21(id + 3.0) * 4.0); vec2 r = h < 0.5 ? vec2(1.0, 0.0) : (h < 1.5 ? vec2(0.0, 1.0) : (h < 2.5 ? vec2(-1.0, 0.0) : vec2(0.0, -1.0))); vec2 u = vec2(r.x * f.x - r.y * f.y, r.y * f.x + r.x * f.y) + 0.5, dx = dFdx(q), dy = dFdy(q); dx = vec2(r.x * dx.x - r.y * dx.y, r.y * dx.x + r.x * dx.y); dy = vec2(r.x * dy.x - r.y * dy.y, r.y * dy.x + r.x * dy.y);
+	c = textureGrad(c_alb, vec3(u, l), dx, dy).rgb; vec3 n = textureGrad(c_nrm, vec3(u, l), dx, dy).xyz * 2.0 - 1.0; vec2 s = vec2(n.x, -n.y); s = vec2(r.x * s.x + r.y * s.y, -r.y * s.x + r.x * s.y); t = vec3(s.x, -s.y, n.z);
+}
 #ifdef ROOMS
 // Furnished rooms behind the panes (tools/city/rooms.py): pictures taken from one room depth in front of the window; alpha: how deep every point lies.
 uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_disable;

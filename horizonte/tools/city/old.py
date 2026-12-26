@@ -116,7 +116,7 @@ def bake(name, lods=(9000, 2400, 0)):
             # plain walls stay as they are: only parts with many small triangles are worth reducing
             from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
             _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.reshape(-1); E = w[T]; nn = w.max() + 1; c = cc(coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 2]])), (nn, nn)), directed=False)[1][E[:, 0]]; ar = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2; ct = np.bincount(c); ca = np.bincount(c, ar); big = (ca / np.maximum(ct, 1) > .12)[c] | (ar > 1.5); TB, T0 = T[big], T; T = T[~big]; tg = max(tg - len(TB), 4000)
-            X, e = cut(P, N, U2, T,  tg, err=.03 if name == "S1B1" else .02, opt=8, wn=.25, wu=.08); X = np.concatenate([X, TB]); T = T0
+            X, e = cut(P, N, U2, T,  tg, err={"S1B1": .03, "S2B3": .007}.get(name, .02), opt=8, wn=.25, wu=.08); X = np.concatenate([X, TB]); T = T0
         elif j == 1:
             _, f, iv = np.unique(np.concatenate([np.round(P * 400), np.round(N * 2)], 1).astype(np.int64), axis=0, return_index=True, return_inverse=True); T1 = iv.reshape(-1)[T]; T1 = T1[(T1[:, 0] != T1[:, 1]) & (T1[:, 1] != T1[:, 2]) & (T1[:, 0] != T1[:, 2])]; P, N, U, M = P[f], N[f], U[f] * 0, M[f]; X, e = cut(P, N, U, T1, tg, err=.04, opt=8, wn=.06, wu=0)
         else: X, P, N, U, M = hull(src, mi); e = 0
@@ -136,6 +136,40 @@ def bake(name, lods=(9000, 2400, 0)):
             surf.append((["walls", "iron"][q], P3, N3, U3, col, uv2, s3))
         out.append(surf); print(name, j, "tris", [len(q[1]) // 3 for q in surf], "err %.3f" % e, flush=True)
     import pickle; pickle.dump(dict(tiles={k: dict(img=v["img"]) for k, v in tiles.items()}, lods=out, lo=lo, hi=hi), open(f"{OUT}/{name}.pkl", "wb")); print(name, len(t.T), "->", keep.sum(), "%.0fs" % (time.time() - t0), flush=True)
+def panes(P, N, U, C, sd):
+    """windows: every corner gets its place on the front of a furnished room (0..1, x + 4 + 2 * sort of room: 0 at home, 1 large, 2 shop); the boxes that stood behind some windows become one pane each"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
+    l = np.round(C[::3, 3] * 255).astype(int); Q = P.reshape(-1, 3, 3).astype(float); M = N.reshape(-1, 3, 3).mean(1); R = np.zeros((len(P), 2)); keep = np.ones(len(l), bool); new = []; cur = []
+    def comps(L):
+        T = np.nonzero(np.isin(l, L))[0]
+        if not len(T): return
+        _, w = np.unique(np.round(Q[T].reshape(-1, 3) * 50).astype(int), axis=0, return_inverse=True); w = w.reshape(-1, 3); g = cc(coo_matrix((np.ones(len(w) * 2), (np.r_[w[:, 0], w[:, 1]], np.r_[w[:, 1], w[:, 2]])), (w.max() + 1,) * 2), directed=False)[1][w[:, 0]]
+        for c in np.unique(g): yield T[g == c]
+    up = np.array([0, 1., 0])
+    # curtains and panes: neighbours in one plane belong to one window
+    W = []
+    for t in comps((15, 17)):
+        q = Q[t].reshape(-1, 3); n = M[t].mean(0)
+        if abs(n[1]) > .5 or np.linalg.norm(n) < .5: R[(t[:, None] * 3 + [0, 1, 2]).ravel()] = [4.5, .5]; continue
+        n = n * [1, 0, 1]; n /= np.linalg.norm(n); x = np.cross(up, n); W.append([t, n, x, (q @ x).min(), (q @ x).max(), q[:, 1].min(), q[:, 1].max(), (q @ n).mean(), int(l[t[0]])])
+    done = [False] * len(W)
+    for i, a in enumerate(W):
+        if done[i]: continue
+        G = [i]; done[i] = True; lo, hi = a[3], a[4]
+        for k, b in enumerate(W):
+            if not done[k] and a[1] @ b[1] > .97 and abs(a[7] - b[7]) < .3 and b[5] < a[6] and b[6] > a[5] and b[3] < hi + .25 and b[4] > lo - .25 and max(hi, b[4]) - min(lo, b[3]) < 3.4: done[k] = True; G.append(k); lo, hi = min(lo, b[3]), max(hi, b[4])
+        y0 = min(W[k][5] for k in G); y1 = max(W[k][6] for k in G); glass = any(W[k][8] == 17 for k in G); shop = y0 < 1.35 and glass; w, h = (5.4, 3.3) if shop else (3.6, 2.7); f = -.02 if shop else (y0 - .85 if y1 - y0 < 1.85 else y0 - .12)
+        for k in G: t = (W[k][0][:, None] * 3 + [0, 1, 2]).ravel(); R[t, 0] = np.clip(.5 + (P[t] @ a[2] - (lo + hi) / 2) / w, .003, .997) + (8. if shop else 4.); R[t, 1] = np.clip((P[t, 1] - f) / h, .003, .997); cur.append((a[1], a[2], W[k][3], W[k][4], W[k][5], W[k][6], W[k][7]))
+    for t in comps((16,)):
+        q = Q[t].reshape(-1, 3); ar = np.linalg.norm(np.cross(Q[t, 1] - Q[t, 0], Q[t, 2] - Q[t, 0]), axis=1); d = (M[t] * ar[:, None]).sum(0) * [1, 0, 1]; keep[t] = False
+        if np.linalg.norm(d) < .1: continue
+        d = np.eye(3)[np.abs(d).argmax()] * np.sign(d[np.abs(d).argmax()]); x = np.cross(up, d); a, b = (q @ x).min(), (q @ x).max(); y0, y1 = q[:, 1].min(), q[:, 1].max(); z = (q @ d).max()
+        for c in cur:
+            if c[0] @ d > .9 and c[2] < b and c[3] > a and c[4] < y1 and c[5] > y0 and abs(c[6] - z) < .6: z = min(z, c[6] - .04)
+        big = b - a > 3.2; w, h = (b - a, y1 - y0) if big else (3.6, 2.7); f = y0 if big else y0 - .3; K = [(a, y0), (b, y0), (b, y1), (a, y1)]
+        for i in (0, 1, 2, 0, 2, 3): new.append((x * K[i][0] + up * K[i][1] + d * (z - .01), d, (np.clip(.5 + (K[i][0] - (a + b) / 2) / w, .003, .997) + (6. if big else 4.), np.clip((K[i][1] - f) / h, .003, .997))))
+    k3 = np.repeat(keep, 3); m = len(new); col = np.tile([.5, .5, .5, 16 / 255.], (m, 1)); A = lambda a, b: np.concatenate([a[k3], np.array(b, a.dtype).reshape((m,) + a.shape[1:])]); print("   windows", len(W), "->", len(set(map(tuple, np.round(R[R[:, 0] > 3][:, :1], 2)))), "room panes", m // 6)
+    return A(P, [v[0] for v in new]), A(N, [v[1] for v in new]), A(U, np.zeros((m, 2))), A(C, col), A(sd, np.zeros((m, sd.shape[1]))), A(R, [v[2] for v in new])
 def pack(names, W=2048):
     import pickle, subprocess, json; D = {n: pickle.load(open(f"{OUT}/{n}.pkl", "rb")) for n in names}; R = sorted(((v["img"].shape[0], v["img"].shape[1], n, k) for n in names for k, v in D[n]["tiles"].items()), reverse=True); at = {}; x = y = h = 0; sky = np.zeros(W, int)
     for hh, ww, n, k in R:                                            # skyline packing
@@ -152,7 +186,11 @@ def pack(names, W=2048):
         for j, sf in enumerate(D[n]["lods"]):
             parts = []
             for nm, P, N, U, C, U2, sd in sf:
-                o = np.array([at[n, k] for k in SIDES])[sd]; uv = (U2 + o) / [W, H]; key = np.concatenate([np.round(P * 1000), np.round(N * 60), np.round(U * 1500), np.round(C * 255), np.round(uv * 8192)], 1).astype(np.int64); _, f, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 3)
+                rm = None
+                if j == 0 and nm == "walls": U2 = np.c_[U2, np.arange(len(U2))]; P, N, U, C, sd2, rm = panes(P, N, U, C, np.c_[sd, U2]); sd, U2 = sd2[:, 0].astype(int), sd2[:, 1:3]
+                o = np.array([at[n, k] for k in SIDES])[sd]; uv = (U2 + o) / [W, H]
+                if rm is not None: uv = np.where(rm[:, :1] > 3, rm, uv)
+                key = np.concatenate([np.round(P * 1000), np.round(N * 60), np.round(U * 1500), np.round(C * 255), np.round(uv * 8192)], 1).astype(np.int64); _, f, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 3)
                 g = np.cross(P[f][inv[:, 1]] - P[f][inv[:, 0]], P[f][inv[:, 2]] - P[f][inv[:, 0]]); fl = (g * N[f][inv].sum(1)).sum(1) < 0; inv[fl] = inv[fl][:, ::-1]; parts.append((nm, P[f], N[f], (U if j == 0 or nm == "iron" else uv)[f], inv, C[f] if j == 0 or nm == "iron" else None, uv[f] if j == 0 or nm == "iron" else None))
             hm(f"{OUT}/{n}_{j}.hm", parts)
         lo, hi = D[n]["lo"], D[n]["hi"]; info[n] = dict(lo=[round(float(v), 2) for v in lo], hi=[round(float(v), 2) for v in hi])
