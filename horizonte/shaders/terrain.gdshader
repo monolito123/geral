@@ -4,6 +4,7 @@ render_mode world_vertex_coords, cull_back, diffuse_lambert, specular_schlick_gg
 #include "light.gdshaderinc"
 #include "relief.gdshaderinc"
 global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform sampler2D w_yards : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
@@ -107,6 +108,10 @@ void fragment() {
 	float far_f = fo * tmp * nr * (1.0 - near) ; vec2 cn = texture(g_nrm, vec3(wp.xz / 58.0, 1.0)).xy * 2.0 - 1.0; dn += vec3(cn.x, 0.0, -cn.y) * far_f * 0.9 * mid;
 	alb *= 1.0 - fo * tmp * nr * 0.52 * smoothstep(140.0, 420.0, dist) * (1.0 - smoothstep(canopy_end * 0.8, canopy_end * 1.15, dist));      // ground in the shade of far trees
 	n = normalize(n + dn);
+	if (abs(wp.x + 2222.0) < 236.0 && abs(wp.z - 10752.0) < 384.0 && wp.y > 8.60) {               // gravel walks of the park
+		float yd = (texture(w_yards, (wp.xz - vec2(-3760.0, 9720.0)) / vec2(3584.0, 2816.0)).r - 0.50196) * 12.05 + (d1.b - 0.5) * 0.5, k = smoothstep(-0.12, 0.16 + length(dx) * 0.5, yd);
+		if (k > 0.0) { vec3 g = texture(g_alb, vec3(wp.xz * g_mean[3].w * 1.6, 3.0)).rgb / g_mean[3].rgb * vec3(0.27, 0.225, 0.165) * (0.75 + 0.5 * texture(w_detail, wp.xz / 9.0).r); alb = mix(alb, g, k); rough = mix(rough, 0.92, k); }
+	}
 	// shore: soaked sand and a little gloss
 	float soak = smoothstep(1.7, 0.25, wp.y + (var - 0.5) * 1.1) * step(-2.0, wp.y); float w2 = max(soak, wet * (1.0 - steep * 0.5) * (1.0 - snow));
 	alb *= mix(1.0, 0.52, w2); rough = mix(rough, 0.28, w2 * 0.85);

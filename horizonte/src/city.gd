@@ -26,7 +26,7 @@ static func inside(x: float, z: float) -> bool: return x > -3720.0 and x < -250.
 func setup(quality: int, flora: Flora = null) -> void:
 	q = quality; _near = [130.0, 200.0, 300.0, 430.0][q]; _old_r = [34.0, 46.0, 62.0, 90.0][q]
 	cells = World.bytes("res://data/city/cells.bin").to_float32_array(); blds = World.bytes("res://data/city/buildings.bin").to_float32_array(); olds = World.bytes("res://data/city/old.bin").to_float32_array(); n_cells = cells.size() / 12; dims = JSON.parse_string(FileAccess.get_file_as_string("res://data/city/old.json"))
-	_roof_map(); _ground(); _buildings(); _old_town(); _collide()
+	World._set_global(&"w_yards", World._tex(World.gray("res://data/city/yards.webp"))); _roof_map(); _ground(); _buildings(); _old_town(); _collide()
 	if flora: _trees(flora)
 
 ## heights of the roofs seen from above, for far shadows and sky occlusion
@@ -112,9 +112,40 @@ static func _flat(b: Surf.Builder, o: float, inset := 0.0) -> void:
 	var v := b.V.size(); for p: Vector3 in [Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, 0.5)]: b.vert(p, Vector3.UP, Vector4(signf(p.x) * inset, o, signf(p.z) * inset, 1.0))
 	b.quad(v, v + 1, v + 2, v + 3)
 
+## garage beside the house (gar: which side), a gable over the front, gutters and downpipes
+static func _extras(b: Surf.Builder, gar: int, gable: bool) -> void:
+	var face := func(at: Array, n: Vector3, part: float, ux := 0.0) -> void:
+		var v := b.V.size(); var w := []
+		for p: Array in at: b.vert(p[0], n, Vector4(p[1].x, p[1].y, p[1].z, part), Vector2(ux, 0)); w.append(p[0] * 10.0 + p[1])
+		if at.size() == 4: b.quad(v, v + 1, v + 2, v + 3, w)
+		else: b.I.append_array([v, v + 2, v + 1] if (w[1] - w[0]).cross(w[2] - w[0]).dot(n) > 0.0 else [v, v + 1, v + 2])
+	for sz: float in [-1.0, 1.0]:                                              # gutters and downpipes
+		var A := Vector3(-0.5, 1, 0.5 * sz); var B := Vector3(0.5, 1, 0.5 * sz); var z := 0.57 * sz; var y := -0.40
+		face.call([[A, Vector3(-0.56, y, z + 0.12 * sz)], [B, Vector3(0.56, y, z + 0.12 * sz)], [B, Vector3(0.56, y + 0.12, z + 0.13 * sz)], [A, Vector3(-0.56, y + 0.12, z + 0.13 * sz)]], Vector3(0, 0, sz), 7.0); face.call([[A, Vector3(-0.56, y, z)], [B, Vector3(0.56, y, z)], [B, Vector3(0.56, y, z + 0.12 * sz)], [A, Vector3(-0.56, y, z + 0.12 * sz)]], Vector3.DOWN, 7.0)
+		for sx: float in [-1.0, 1.0]:
+			if sx == gar and sz > 0.0: continue
+			var L := Vector3(0.5 * sx, 0, 0.5 * sz); var H := Vector3(0.5 * sx, 1, 0.5 * sz); var x := -0.16 * sx; var o := 0.04 * sz; var k := 0.09 * sz
+			face.call([[L, Vector3(x - 0.045, 0.1, o + k)], [L, Vector3(x + 0.045, 0.1, o + k)], [H, Vector3(x + 0.045, -0.42, o + k)], [H, Vector3(x - 0.045, -0.42, o + k)]], Vector3(0, 0, sz), 7.0)
+			for e: float in [-1.0, 1.0]: face.call([[L, Vector3(x + 0.045 * e, 0.1, 0)], [L, Vector3(x + 0.045 * e, 0.1, o + k)], [H, Vector3(x + 0.045 * e, -0.42, o + k)], [H, Vector3(x + 0.045 * e, -0.42, 0)]], Vector3(e, 0, 0), 7.0)
+	if gar != 0:
+		var at := Vector3(0.5 * gar, 0, 0.5); var x := 1.55 * gar; _boxat(b, at, Vector3(x, 1.16, -3.6), Vector3(1.55, 1.24, 2.8), 4.0); _boxat(b, at, Vector3(x, 1.08, -0.78), Vector3(1.25, 1.08, 0.035), 6.0)
+		for z: float in [-0.8, -6.4]: face.call([[at, Vector3(x - 1.55, 2.4, z)], [at, Vector3(x + 1.55, 2.4, z)], [at, Vector3(x, 3.42, z)]], Vector3(0, 0, 1 if z > -2.0 else -1), 4.0)
+		for e: float in [-1.0, 1.0]:
+			var n := Vector3(0.55 * e, 0.835, 0); var q := [Vector3(x + 1.9 * e, 2.18, -0.45), Vector3(x + 1.9 * e, 2.18, -6.7), Vector3(x, 3.43, -6.7), Vector3(x, 3.43, -0.45)]
+			for l: Array in [[0.14, n, 4.0], [0.0, -n, 2.0]]: face.call(q.map(func(v: Vector3) -> Array: return [at, v + Vector3(0, l[0], 0)]), l[1], l[2])
+			face.call([[at, q[0]], [at, q[3]], [at, q[3] + Vector3(0, 0.14, 0)], [at, q[0] + Vector3(0, 0.14, 0)]], Vector3(0, 0, 1), 2.0); face.call([[at, q[0]], [at, q[1]], [at, q[1] + Vector3(0, 0.14, 0)], [at, q[0] + Vector3(0, 0.14, 0)]], Vector3(e, 0, 0), 2.0)
+	if gable:
+		var at := Vector3(-0.12, 1, 0.5); var g := 1.75; var h := 1.60; var back := -h / 0.72; face.call([[at, Vector3(-g, -0.02, 0.02)], [at, Vector3(g, -0.02, 0.02)], [at, Vector3(0, h, 0.02)]], Vector3(0, 0, 1), 4.0)
+		for e: float in [-1.0, 1.0]:
+			var n := Vector3(0.67 * e, 0.74, 0); var lo := Vector3((g + 0.38) * e, -0.36, 0.42); var hi := Vector3(0, h, 0.42); var bk := Vector3(0, h, back - 0.1); var up := Vector3(0, 0.17, 0)
+			face.call([[at, lo + up], [at, hi + up], [at, bk + up]], n, 4.0); face.call([[at, lo], [at, hi], [at, bk]], -n, 2.0); face.call([[at, lo], [at, hi], [at, hi + up], [at, lo + up]], Vector3(0, 0, 1), 2.0)
+		_boxat(b, at, Vector3(0, 0.55, 0.04), Vector3(0.36, 0.42, 0.03), 9.0)
+		for f: Array in [[0.0, 1.0, 0.44, 0.05], [0.0, 0.1, 0.48, 0.06], [-0.40, 0.55, 0.05, 0.46], [0.40, 0.55, 0.05, 0.46], [0.0, 0.55, 0.02, 0.42], [0.0, 0.62, 0.36, 0.02]]: _boxat(b, at, Vector3(f[0], f[1], 0.07), Vector3(f[2], f[3], 0.035), 2.0)
+
 static func shell(kind: int, near: bool, m: Material) -> ArrayMesh:
 	var b := Surf.Builder.new()
-	if kind == 3:                                                          # house with a gabled roof
+	if kind > 5: _extras(b, [1, -1, 0, 1, -1][kind - 6], kind > 7)
+	if kind == 3 or kind > 5:                                                          # house with a gabled roof
 		_wall(b); var R := Vector2(1, 0)
 		for sx: float in [-0.5, 0.5]:
 			var v := b.V.size(); var n := Vector3(signf(sx), 0, 0); b.vert(Vector3(sx, 1, -0.5), n); b.vert(Vector3(sx, 1, 0.5), n); b.vert(Vector3(sx, 1, 0.0), n, Vector4.ZERO, R); b.I.append_array([v, v + 2, v + 1] if sx < 0.0 else [v, v + 1, v + 2])
@@ -128,6 +159,7 @@ static func shell(kind: int, near: bool, m: Material) -> ArrayMesh:
 				var v := b.V.size(); var fz := Vector3(0, 0, sz); for p: Array in [[-0.5, -ov, 0.0], [0.5, ov, 0.0], [0.5, ov, 0.16], [-0.5, -ov, 0.16]]: b.vert(Vector3(p[0], 1, 0.5 * sz), fz, Vector4(p[1], dy + p[2], ov * sz, 2.0), R)
 				b.quad(v, v + 1, v + 2, v + 3, [Vector3(-5, 0, 0), Vector3(5, 0, 0), Vector3(5, 1, 0)])
 		if near:
+			if kind == 3: _extras(b, 0, false)
 			_boxat(b, Vector3(0.28, 1, 0.0), Vector3(0, 2.2, 0.9), Vector3(0.42, 2.4, 0.32), 2.0); _ring(b, 0.0, 0.0, 0.35, 0.05); _boxat(b, Vector3(0, 0, 0.5), Vector3(0.2, 0.12, 0.75), Vector3(1.3, 0.12, 0.75), 2.0); _boxat(b, Vector3(0, 0, 0.5), Vector3(0.2, 1.38, 0.03), Vector3(0.52, 1.08, 0.05), 5.0); _boxat(b, Vector3(0, 0, 0.5), Vector3(0.2, 2.72, 0.7), Vector3(1.4, 0.07, 0.8), 2.0)
 			for sx: float in [-1.0, 1.0]: _boxat(b, Vector3(0, 0, 0.5), Vector3(0.2 + sx * 1.2, 1.45, 1.35), Vector3(0.06, 1.25, 0.06), 2.0)
 	elif not near: _wall(b); _flat(b, 0.0)
@@ -147,24 +179,28 @@ func _buildings() -> void:
 		var k := int(blds[i + 10]) % 16; if not by[key].has(k): by[key][k] = []
 		by[key][k].append(i)
 	var sh := {}
-	for k in [0, 1, 2, 3, 4]: sh[k] = [shell(k, true, mt), shell(k, false, mt)]
+	for k in [0, 1, 2, 3, 4, 6, 7, 8, 9, 10]: sh[k] = [shell(k, true, mt), shell(k, false, mt) if k < 5 else null]
 	for key: Vector2i in by:
 		var c := {near = [], far = [], on = -1, box = AABB()}
-		for k: int in by[key]:
-			var L: Array = by[key][k]; var buf := PackedFloat32Array(); buf.resize(L.size() * 16); var o := 0; var box := AABB()
-			for i: int in L:
-				var B := Basis(Vector3.UP, blds[i + 7] * PI * 0.5) * Basis.from_scale(Vector3(blds[i + 2], blds[i + 4], blds[i + 3])); var p := Vector3(blds[i], STREET + WALK - 0.05 + blds[i + 5], blds[i + 1]); var fl := int(blds[i + 10]) / 16 + (4 if blds[i + 5] > 0.5 else 0)
-				for r in 3: buf[o] = B.x[r]; buf[o + 1] = B.y[r]; buf[o + 2] = B.z[r]; buf[o + 3] = p[r]; o += 4
-				buf[o] = blds[i + 6]; buf[o + 1] = blds[i + 8]; buf[o + 2] = blds[i + 9]; buf[o + 3] = fl; o += 4
-				var bx := AABB(p - Vector3(blds[i + 2], 0, blds[i + 2]).max(Vector3(blds[i + 3], 0, blds[i + 3])) * 0.5, Vector3.ZERO); bx = bx.expand(p + Vector3(maxf(blds[i + 2], blds[i + 3]) * 0.5, blds[i + 4] + 14.0, maxf(blds[i + 2], blds[i + 3]) * 0.5)); box = bx if box.size == Vector3.ZERO else box.merge(bx)
-			for lv in 2:
-				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = sh[k][lv]; mm.instance_count = L.size(); mm.buffer = buf; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.custom_aabb = box; n.visible = false; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(n); (c.near if lv == 0 else c.far).append(n)
-			c.box = box if c.box.size == Vector3.ZERO else c.box.merge(box)
+		for lv in 2:
+			var G := {}
+			for k: int in by[key]: var kk := 3 if lv == 1 and k > 5 else k; if not G.has(kk): G[kk] = []; G[kk].append_array(by[key][k])
+			for k: int in G:
+				var L: Array = G[k]; var buf := PackedFloat32Array(); buf.resize(L.size() * 16); var o := 0; var box := AABB()
+				for i: int in L:
+					var B := Basis(Vector3.UP, blds[i + 7] * PI * 0.5) * Basis.from_scale(Vector3(blds[i + 2], blds[i + 4], blds[i + 3])); var p := Vector3(blds[i], STREET + WALK - 0.05 + blds[i + 5], blds[i + 1]); var fl := int(blds[i + 10]) / 16 + (4 if blds[i + 5] > 0.5 else 0)
+					for r in 3: buf[o] = B.x[r]; buf[o + 1] = B.y[r]; buf[o + 2] = B.z[r]; buf[o + 3] = p[r]; o += 4
+					buf[o] = blds[i + 6]; buf[o + 1] = blds[i + 8]; buf[o + 2] = blds[i + 9]; buf[o + 3] = fl; o += 4
+					var bx := AABB(p - Vector3(blds[i + 2], 0, blds[i + 2]).max(Vector3(blds[i + 3], 0, blds[i + 3])) * 0.5, Vector3.ZERO); bx = bx.expand(p + Vector3(maxf(blds[i + 2], blds[i + 3]) * 0.5, blds[i + 4] + 14.0, maxf(blds[i + 2], blds[i + 3]) * 0.5)); box = bx if box.size == Vector3.ZERO else box.merge(bx)
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = sh[k][lv]; mm.instance_count = L.size(); mm.buffer = buf; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.custom_aabb = box.grow(4.0); n.visible = false; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(n); (c.near if lv == 0 else c.far).append(n)
+				c.box = box if c.box.size == Vector3.ZERO else c.box.merge(box)
 		_chunks.append(c)
 
 func _trees(flora: Flora) -> void:
 	var t := World.bytes("res://data/city/trees.bin").to_float32_array(); var o := PackedFloat32Array()
 	for i in range(0, t.size(), 5): var walk := int(t[i + 2]) != 7; o.append_array([t[i], (STREET + WALK - 0.06) if walk else World.height(t[i], t[i + 1]) - 0.1, t[i + 1], t[i + 2], t[i + 3], t[i + 4]])
+	var g := World.bytes("res://data/city/gardens.bin").to_float32_array()       # garden trees of the towns
+	for i in range(0, g.size(), 8): if g[i] > 19.5 and g[i] < 29.5: o.append_array([g[i + 1], g[i + 2] - 0.06, g[i + 3], g[i] - 20.0, g[i + 5], g[i + 4]])
 	flora.plant(o, q)
 
 func _old_town() -> void:

@@ -4,6 +4,7 @@ render_mode skip_vertex_transform, cull_back, diffuse_lambert, specular_schlick_
 // Streets and blocks. CUSTOM0: centre lines around the cell (x0 x1 z0 z1); CUSTOM1: half carriageways; CUSTOM2: district, special, level (0 street, 1 pavement, 2 kerb face), corner radius.
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D w_yards : filter_linear_mipmap, repeat_disable;                    // metres inside the edge of drives and paths, 128 = edge
 uniform vec4 g_mean[9];
 varying vec3 wp; varying flat vec4 cell; varying flat vec4 hw; varying flat vec4 kd; varying flat vec3 N0;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; cell = CUSTOM0; hw = CUSTOM1; kd = CUSTOM2; N0 = NORMAL; vec3 v = CAMERA_POSITION_WORLD - wp; float d = length(v); vec3 q = wp + v / d * min(d * 0.0012, 1.2); NORMAL = mat3(VIEW_MATRIX) * NORMAL; VERTEX = (VIEW_MATRIX * vec4(q, 1.0)).xyz; }
@@ -43,8 +44,8 @@ void fragment() {
 			else { bool ctr = kind == 2 || wd > 8.0; vec2 cs = ctr ? vec2(1.2, 0.8) : vec2(1.5, 1.5); vec2 q = p / cs, r = abs(fract(q) - 0.5) * cs, id = floor(q); float j = max(smoothstep(cs.x * 0.5 - 0.014 - fw.x, cs.x * 0.5 - 0.004, r.x), smoothstep(cs.y * 0.5 - 0.014 - fw.y, cs.y * 0.5 - 0.004, r.y)) * (1.0 - smoothstep(0.02, 0.12, f1)); float v = h21(id); alb = mat_c(p / 2.4 + v * 3.0, ctr && v > 0.5 ? 0.0 : 1.0).rgb * mix(0.86, 1.04, v) * (ctr ? 0.95 : 0.88) * (0.62 + 0.62 * d1.r); alb *= 1.0 - 0.5 * j; tn = mat_n(p / 2.4 + v * 3.0, 1.0); float gum = smoothstep(0.76, 0.80, texture(w_detail, p * 1.9).g) * near; alb *= 1.0 - 0.30 * gum; rough = 0.8; }
 		} else {
 			// gardens and yards
-			bool gr = houses || kind == 4; float path = 0.0; if (houses) { float lot = fract((p.x - in_c.x) / 9.2); path = step(lot, 0.26) * step(sd, 14.0); }
-			vec3 g = texture(g_alb, vec3(p / 3.0, 0.0)).rgb / g_mean[0].rgb * mix(vec3(0.052, 0.075, 0.022), vec3(0.085, 0.088, 0.032), smoothstep(0.3, 0.7, d1.g)) * (0.75 + 0.5 * d3.r); vec3 c = mat_c(p / 2.4, kind == 5 ? 22.0 : 1.0).rgb * (kind == 5 ? 1.25 : 0.62) * (0.6 + 0.6 * d1.r); float w = gr ? 1.0 - path : smoothstep(0.60, 0.68, d1.b + 0.25 * d2.r) * 0.8; alb = mix(c, g, w); vec3 gn = texture(g_nrm, vec3(p / 3.0, 0.0)).xyz * 2.0 - 1.0; tn = mix(mat_n(p / 2.4, kind == 5 ? 22.0 : 1.0), vec3(gn.xy * 1.4, 1.0), w); rough = mix(0.85, 0.95, w); pud_k = 1.0 - w * 0.7;
+			bool gr = houses || kind == 4; float path = 0.0; float pav = 0.0; if (houses) { float yd = (texture(w_yards, city_uv(p)).r - 0.50196) * 12.05; path = clamp(yd / max(f1, 0.02) + 0.5, 0.0, 1.0); pav = floor(h21(cell.xz * 0.37) * 3.0); }
+			vec3 g = texture(g_alb, vec3(p / 3.0, 0.0)).rgb / g_mean[0].rgb * mix(vec3(0.052, 0.075, 0.022), vec3(0.085, 0.088, 0.032), smoothstep(0.3, 0.7, d1.g)) * (0.75 + 0.5 * d3.r); vec3 c = mat_c(p / (pav > 1.5 ? 2.2 : 2.4), kind == 5 || pav == 1.0 ? 22.0 : (pav > 1.5 ? 21.0 : 1.0)).rgb * (kind == 5 ? 1.25 : (pav == 1.0 ? 1.0 : 0.74)) * (0.6 + 0.6 * d1.r); if (houses && pav < 0.5) { vec2 jq = abs(fract(p / 3.0) - 0.5) * 3.0; c *= 1.0 - 0.35 * near * smoothstep(1.47, 1.495, max(jq.x, jq.y)); } float w = gr ? 1.0 - path : smoothstep(0.60, 0.68, d1.b + 0.25 * d2.r) * 0.8; alb = mix(c, g, w); vec3 gn = texture(g_nrm, vec3(p / 3.0, 0.0)).xyz * 2.0 - 1.0; tn = mix(mat_n(p / 2.4, kind == 5 ? 22.0 : 1.0), vec3(gn.xy * 1.4, 1.0), w); rough = mix(0.85, 0.95, w); pud_k = 1.0 - w * 0.7;
 		}
 		if (kd.z < 1.5 && sd > 0.24) occ *= mix(0.72, 1.0, smoothstep(0.24, 0.6, sd)) ; 
 	}

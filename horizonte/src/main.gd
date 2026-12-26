@@ -115,6 +115,10 @@ func _shots() -> void:
 		for i in int(float(s.get("traf", 0)) * 15.0): crowd.clock += 1.0 / 15.0; traffic.update(p, -cam.global_basis.z, 1.0 / 15.0, p, Vector3(1e9, 0, 0), vehicles)
 		if s.get("traf", 0) > 0: print("traffic: ", traffic.report())
 		props._cam = Vector3(1e9, 0, 0); props.update(p, -cam.global_basis.z, sky.dark); if s.has("props"): print("props: ", props.report())
+		if s.has("ev"): print("exposure %.2f shade %.2f sunlit %.2f tone %.2f" % [sky.exposure, sky.shade, sky.sunlit(p), World.keep.y.get_pixel(clampi(int((p.x + 16384.0) / 64.0), 0, 511), clampi(int((p.z + 16384.0) / 64.0), 0, 511)).r])
+		if s.has("irr"):
+			for k in 10: sky.update(p, 0.0); await get_tree().process_frame
+			var im := RenderingServer.environment_bake_panorama(sky.env.get_rid(), true, Vector2i(64, 32)); var U := im.get_pixel(32, 0); var Hz := im.get_pixel(32, 16); var E := sky.sun.light_color.srgb_to_linear() * sky.sun.light_energy; print("irr t=%.1f alt %.0f  sky up %.4f %.4f %.4f  side %.4f  sun direct normal %.4f %.4f %.4f  horizontal %.4f  ratio sun:sky %.1f" % [sky.time, rad_to_deg(asin(sky.dir.y)), U.r, U.g, U.b, Hz.g, E.r, E.g, E.b, E.g * maxf(sky.light_dir.y, 0.0), E.g * maxf(sky.light_dir.y, 0.0) / U.g])
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

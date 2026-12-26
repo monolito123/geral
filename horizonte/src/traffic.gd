@@ -242,6 +242,11 @@ static func _h(a: int, b: int) -> float: return fposmod(sin(float(a) * 12.9898 +
 ## nobody parks where one of the player's vehicles waits
 func keep_clear(p: Vector3) -> void:
 	if City.inside(p.x, p.z): _taken.append(p); _slots.clear(); _pat = Vector3(1e9, 0, 0)
+var _homes := {}; var _homes_c := {}
+func add_home(p: Vector3, yaw: float, v: float) -> void:
+	var u := fposmod(v * 7.13, 1.0); var kind := 0 if u < 0.30 else (1 if u < 0.54 else (2 if u < 0.70 else (3 if u < 0.89 else 4))); var k := Vector2i(floori(p.x / 80.0), floori(p.z / 80.0)); if not _homes.has(k): _homes[k] = PackedFloat32Array()
+	_homes[k].append_array([p.x, p.z, yaw, kind, _pack(_pick(PAINTS, fposmod(v * 37.7, 1.0))), p.y])
+	for i in 9: _homes_c[Vector2i(floori(p.x / 500.0) + i % 3 - 1, floori(p.z / 500.0) + i / 3 - 1)] = true
 func _parked(e: int) -> PackedFloat32Array:                                      # x z angle kind paint
 	if _slots.has(e): return _slots[e]
 	var o := PackedFloat32Array(); var hw := E_hw[e]
@@ -271,15 +276,19 @@ func _park(c: Vector3, fwd: Vector3) -> void:
 					used[e] = true; var S := _parked(e)
 					for k in range(0, S.size(), 5):
 						var d := Vector2(S[k] - c.x, S[k + 1] - c.z).length()
-						if d < R: list.append([d, S[k], S[k + 1], S[k + 2], int(S[k + 3]), S[k + 4]])
+						if d < R: list.append([d, S[k], S[k + 1], S[k + 2], int(S[k + 3]), S[k + 4], City.STREET])
+				var S2: PackedFloat32Array = _homes.get(o + Vector2i(i, j), PackedFloat32Array())
+				for k in range(0, S2.size(), 6):
+					var d := Vector2(S2[k] - c.x, S2[k + 1] - c.z).length()
+					if d < R: list.append([d, S2[k], S2[k + 1], S2[k + 2], int(S2[k + 3]), S2[k + 4], S2[k + 5]])
 		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for s: Array in list:
-			var d := Vector2(s[0], c.y - City.STREET).length(); var l := 0 if d < near * 0.85 else (1 if d < mid else 2); var k: int = s[4]; var mm: MultiMesh = _pk[k][l]
+			var y: float = s[6]; var d := Vector2(s[0], c.y - y).length(); var l := 0 if d < near * 0.85 else (1 if d < mid else 2); var k: int = s[4]; var mm: MultiMesh = _pk[k][l]
 			while l < 2 and cnt[k][l] >= mm.instance_count: l += 1; mm = _pk[k][l]
 			if cnt[k][l] >= mm.instance_count: continue
-			var i: int = cnt[k][l] * 16; cnt[k][l] += 1; var ca := cos(s[3]); var sa := sin(s[3]); var b: PackedFloat32Array = bufs[k][l]; b[i] = ca; b[i + 2] = sa; b[i + 3] = s[1]; b[i + 5] = 1.0; b[i + 7] = City.STREET; b[i + 8] = -sa; b[i + 10] = ca; b[i + 11] = s[2]; b[i + 12] = s[5]; b[i + 13] = s[1]; b[i + 14] = (_h(int(s[1] * 3.0), 9) - 0.5) * 0.5; bufs[k][l] = b
-			if d < 70.0 and nb < 200: _pblob.set_instance_transform(nb, Transform3D(Basis(Vector3.UP, s[3]).scaled_local(_blob_scale(k)), Vector3(s[1], City.STREET + 0.015, s[2]))); nb += 1
-			if s[0] < 60.0: _seen.append(Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[1], City.STREET, s[2]))); _seen_k.append(k)
+			var i: int = cnt[k][l] * 16; cnt[k][l] += 1; var ca := cos(s[3]); var sa := sin(s[3]); var b: PackedFloat32Array = bufs[k][l]; b[i] = ca; b[i + 2] = sa; b[i + 3] = s[1]; b[i + 5] = 1.0; b[i + 7] = y; b[i + 8] = -sa; b[i + 10] = ca; b[i + 11] = s[2]; b[i + 12] = s[5]; b[i + 13] = s[1]; b[i + 14] = (_h(int(s[1] * 3.0), 9) - 0.5) * 0.5; bufs[k][l] = b
+			if d < 70.0 and nb < 200: _pblob.set_instance_transform(nb, Transform3D(Basis(Vector3.UP, s[3]).scaled_local(_blob_scale(k)), Vector3(s[1], y + 0.03, s[2]))); nb += 1
+			if s[0] < 60.0: _seen.append(Transform3D(Basis(Vector3.UP, s[3]), Vector3(s[1], y, s[2]))); _seen_k.append(k)
 	_pblob.visible_instance_count = nb
 	for k in 6:
 		for l in 3: _pk[k][l].buffer = bufs[k][l]; _pk[k][l].visible_instance_count = cnt[k][l]
@@ -313,7 +322,7 @@ func update(c: Vector3, fwd: Vector3, dt: float, focus: Vector3, player: Vector3
 				var l: Array = _q.get_or_add(_key(a.e, a.d, a.lane), []); l.append(a); l.sort_custom(func(x: Auto, y: Auto) -> bool: return x.t > y.t)
 		if dt > 0.0: _drive(a, dt, i)
 	_first = false; _draw(c, fwd)
-	if c.distance_squared_to(_pat) > 25.0 or (_frame % 40 == 0 and town): _park(c, fwd) if town or _pat.x < 1e8 else null
+	if c.distance_squared_to(_pat) > 25.0 or (_frame % 40 == 0 and town): _park(c, fwd) if town or _pat.x < 1e8 or _homes_c.has(Vector2i(floori(c.x / 500.0), floori(c.z / 500.0))) else null
 	_bodies(focus)
 func _leave(a: Auto) -> void: a.alive = false; if a.node >= 0 and _in.has(a.node): (_in[a.node] as Array).erase(a)
 

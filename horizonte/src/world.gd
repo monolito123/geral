@@ -64,11 +64,12 @@ func load_all(small := false) -> void:
 	progress.emit(0.6, "colour"); await get_tree().process_frame
 	var my: Image = im.macro_y; my.convert(Image.FORMAT_R8)
 	if small: my.resize(N / 2, N / 2, Image.INTERPOLATE_BILINEAR)
+	var tone: Image = my.duplicate(); tone.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	_set_global(&"w_macro_y", _tex(my)); _set_global(&"w_macro_c", _tex(im.macro_c))
 	var v: Image = im.veg; _veg = v.get_data(); _set_global(&"w_veg", _tex(v))
 	var c: Image = im.control; _ctl = c.get_data(); _set_global(&"w_control", _tex(c))
 	_set_global(&"horizon_a", _tex(im.horizon_a, false)); var hb: Image = im.horizon_b; hb.convert(Image.FORMAT_R8); _set_global(&"horizon_b", _tex(hb, false))
-	var wt := webp("res://data/sky/weather.webp"); keep = {a = im.horizon_a, b = hb, w = wt.duplicate()}; (keep.w as Image).resize(256, 256, Image.INTERPOLATE_TRILINEAR if wt.has_mipmaps() else Image.INTERPOLATE_LANCZOS); _set_global(&"cloud_shadow", _tex(wt))
+	var wt := webp("res://data/sky/weather.webp"); keep = {a = im.horizon_a, b = hb, w = wt.duplicate(), y = tone}; (keep.w as Image).resize(256, 256, Image.INTERPOLATE_TRILINEAR if wt.has_mipmaps() else Image.INTERPOLATE_LANCZOS); _set_global(&"cloud_shadow", _tex(wt))
 	progress.emit(0.75, "ground"); await get_tree().process_frame
 	await _load_ground(small)
 	ready_ = true; progress.emit(0.9, "")

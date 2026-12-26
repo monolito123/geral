@@ -5,7 +5,7 @@ var ui: UI; var btn := {}; var fingers := {}; var W := 1920.0; var H := 1080.0; 
 const SR := 150.0
 
 func _ready() -> void:
-	mm = ShaderMaterial.new(); mm.shader = load("res://shaders/map.gdshader"); mm.set_shader_parameter("round_", 1.0); mm.set_shader_parameter("edge", 0.018); mini.material = mm; mini.mouse_filter = MOUSE_FILTER_IGNORE; add_child(mini); over.mouse_filter = MOUSE_FILTER_IGNORE; over.draw.connect(_draw_mini); add_child(over)
+	mm = ShaderMaterial.new(); mm.shader = load("res://shaders/map.gdshader"); mm.set_shader_parameter("plan", Tex.load2d("res://data/world/plan.ktx2", 0)); mm.set_shader_parameter("round_", 1.0); mm.set_shader_parameter("edge", 0.018); mini.material = mm; mini.mouse_filter = MOUSE_FILTER_IGNORE; add_child(mini); over.mouse_filter = MOUSE_FILTER_IGNORE; over.draw.connect(_draw_mini); add_child(over)
 	glass.clip_contents = true; glass.mouse_filter = MOUSE_FILTER_IGNORE; glass.draw.connect(_draw_glass); add_child(glass); layout()
 func reset() -> void: fingers.clear(); stick_on = false; _lay = ""
 func kind() -> String: return ui.game.veh.title if ui.game and ui.game.veh else "walk"

@@ -2,7 +2,9 @@ class_name Props
 extends Node3D
 ## Street furniture: lamps, signals, signs, benches, bins, shelters, café terraces, scooters. Positions follow from the blocks; tiles near the camera are copied into one MultiMesh per kind and detail.
 ## name -> reach of the detailed and of the simple mesh at quality 2, half size of the collision box (0: none), height
-const KIND := {lamp = [55.0, 430.0, 0.11, 8.0], lantern = [26.0, 210.0, 0.12, 4.0], signals = [38.0, 230.0, 0.09, 3.6], gantry = [42.0, 330.0, 0.13, 6.0], bench = [22.0, 95.0, 0.0, 0.0], bin = [22.0, 95.0, 0.26, 1.0], shelter = [42.0, 210.0, 0.0, 0.0], cross = [30.0, 110.0, 0.05, 2.9], park = [30.0, 110.0, 0.05, 2.9], stop = [30.0, 110.0, 0.05, 2.9], limit = [30.0, 110.0, 0.05, 2.9], terrace = [16.0, 80.0, 0.0, 0.0], menu = [16.0, 70.0, 0.28, 1.0], vespa = [15.0, 90.0, 0.0, 0.0], planter = [20.0, 90.0, 0.33, 1.0], flowers = [16.0, 80.0, 0.0, 0.0], bollard = [16.0, 80.0, 0.16, 0.6], cabinet = [18.0, 80.0, 0.12, 1.2]}
+const KIND := {lamp = [55.0, 430.0, 0.11, 8.0], lantern = [26.0, 210.0, 0.12, 4.0], signals = [38.0, 230.0, 0.09, 3.6], gantry = [42.0, 330.0, 0.13, 6.0], bench = [22.0, 95.0, 0.0, 0.0], bin = [22.0, 95.0, 0.26, 1.0], shelter = [42.0, 210.0, 0.0, 0.0], cross = [30.0, 110.0, 0.05, 2.9], park = [30.0, 110.0, 0.05, 2.9], stop = [30.0, 110.0, 0.05, 2.9], limit = [30.0, 110.0, 0.05, 2.9], terrace = [16.0, 80.0, 0.0, 0.0], menu = [16.0, 70.0, 0.28, 1.0], vespa = [15.0, 90.0, 0.0, 0.0], planter = [20.0, 90.0, 0.33, 1.0], flowers = [16.0, 80.0, 0.0, 0.0], bollard = [16.0, 80.0, 0.16, 0.6], cabinet = [18.0, 80.0, 0.12, 1.2],
+	hedge = [30.0, 210.0, 0.0, 0.0], fence = [24.0, 180.0, 0.0, 0.0], picket = [20.0, 130.0, 0.0, 0.0], shrub = [26.0, 150.0, 0.0, 0.0], pool = [45.0, 520.0, 0.0, 0.0], shed = [32.0, 300.0, 0.0, 0.0], mail = [18.0, 80.0, 0.06, 1.2], drive = [200.0, 620.0, 0.0, 0.0]}
+const GARDEN := ["hedge", "fence", "picket", "shrub", "pool", "shed", "drive", "", "terrace", "bench", "bin", "mail", "lantern"]
 var city: City; var crowd: Crowd; var mat: ShaderMaterial; var quality := 2; var glows := Glow.new(); var seats := []; var st := Statics.new()
 var _k := {}; var _names := []; var _turn := 0; var _cam := Vector3(1e9, 0, 0); var _fwd := Vector3.ZERO; var _dirty := 0; var _rng := RandomNumberGenerator.new()
 
@@ -13,8 +15,8 @@ func setup(q: int, c: City, cr: Crowd, t: Traffic) -> void:
 		for l in 2:
 			var me: ArrayMesh = load("res://data/city/props/%s_%d.res" % [n, l])
 			for s in me.get_surface_count(): me.surface_set_material(s, pane if me.surface_get_name(s) == "pane" else mat)
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-4200, 0, 9300), Vector3(4600, 60, 3900)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
-	_streets(); _signals(t); _squares(); _trunks(); st.enter(self); add_child(glows); glows.build()
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-16400, -10, -16400), Vector3(32800, 400, 32800)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 and n != "drive" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
+	_streets(); _signals(t); _squares(); _trunks(); _gardens(t); st.enter(self); add_child(glows); glows.build()
 func _exit_tree() -> void: st.free_all()
 
 ## yaw: where the local +z points, as angle from +z towards +x
@@ -22,6 +24,24 @@ func put(kind: String, x: float, z: float, yaw := 0.0, s := 1.0, custom := Color
 	var e: Dictionary = _k[kind]; var k := Vector2i(floori(x / e.ts), floori(z / e.ts)); if not e.tiles.has(k): e.tiles[k] = PackedFloat32Array()
 	var c := cos(yaw) * s; var n := sin(yaw) * s; e.tiles[k].append_array([c, 0.0, n, x, 0.0, s, 0.0, y, -n, 0.0, c, z, custom.r, custom.g, custom.b, custom.a])
 	var K: Array = KIND[kind]; if K[2] > 0.0: st.box(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + K[3] * s * 0.5, z)), Vector3(K[2], K[3] * s * 0.5, K[2]))
+## hedges, fences, drives, sheds and cars at home, from tools/city/houses.py
+func _gardens(t: Traffic) -> void:
+	var g := World.bytes("res://data/city/gardens.bin").to_float32_array()
+	for i in range(0, g.size(), 8):
+		var k := int(g[i]); var x := g[i + 1]; var y := g[i + 2]; var z := g[i + 3]; var a := g[i + 4]; var sx := g[i + 5]; var sz := g[i + 6]; var v := g[i + 7]
+		if k == 30: st.box(Transform3D(Basis(Vector3.UP, a), Vector3(x, y + v * 0.5, z)), Vector3(sx, v * 0.5, sz)); continue
+		if k == 7: t.add_home(Vector3(x, y, z), a, v); continue
+		if k > 19: st.box(Transform3D(Basis.IDENTITY, Vector3(x, y + 1.6, z)), Vector3(0.15, 1.6, 0.15)); continue
+		var n: String = GARDEN[k]; var e: Dictionary = _k[n]; var key := Vector2i(floori(x / e.ts), floori(z / e.ts)); if not e.tiles.has(key): e.tiles[key] = PackedFloat32Array()
+		var c := cos(a); var s := sin(a); var sy := sx if k == 3 else 1.0; e.tiles[key].append_array([c * sx, 0.0, s * sz, x, 0.0, sy, 0.0, y, -s * sx, 0.0, c * sz, z, v if k == 6 else 0.0, 0.35 + v * 0.45 if k == 1 else v, 0.0, 0.0])
+		if k == 12: glows.add(Vector3(x, y + 4.40, z), Color(1.0, 0.70, 0.40), 0.42, 0.045); st.box(Transform3D(Basis.IDENTITY, Vector3(x, y + 2.0, z)), Vector3(0.12, 2.0, 0.12))
+		elif k == 9: st.box(Transform3D(Basis(Vector3.UP, a), Vector3(x, y + 0.42, z)), Vector3(0.9, 0.42, 0.28)); if _rng.randf() < 0.6: seats.append([Vector2(x, z), a, 1, y])
+		elif k == 10: st.box(Transform3D(Basis.IDENTITY, Vector3(x, y + 0.5, z)), Vector3(0.26, 0.5, 0.26))
+var _ty := City.STREET                                                              # ground level of the place around the camera
+func _place(cam: Vector3) -> bool:
+	if maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0) < 450.0: _ty = City.STREET; return cam.y < 700.0
+	for w: Dictionary in World.info.towns: if absf(cam.x - w.x) < w.hw * 8.0 + 500.0 and absf(cam.z - w.z) < w.hl * 8.0 + 500.0: _ty = w.level; return cam.y - _ty < 600.0
+	return false
 func _solid(x: float, z: float, yaw: float, h: Vector3, off := Vector3.ZERO) -> void: var B := Basis(Vector3.UP, yaw); st.box(Transform3D(B, Vector3(x, City.STREET + City.WALK + h.y, z) + B * off), h)
 
 func _streets() -> void:
@@ -99,10 +119,10 @@ func populate(n: int) -> void:
 		if n <= 0: return
 		if s[2] == 0 and _rng.randf() < 0.55:
 			for v in 2: if v == 0 or _rng.randf() < 0.6: var h: float = s[1] + (PI + 0.12 if v == 0 else -0.15); var q := Vector2(0.05, 0.74).rotated(-s[1]) if v == 0 else Vector2(-0.08, -0.76).rotated(-s[1]); crowd.add_fixed(j, Vector3(s[0].x + q.x, y, s[0].y + q.y), h, 10); j += 1; n -= 1
-		elif s[2] == 1 and _rng.randf() < 0.4: var q := Vector2(_rng.randf_range(-0.5, 0.5), -0.02).rotated(-s[1]); crowd.add_fixed(j, Vector3(s[0].x + q.x, y, s[0].y + q.y), s[1], 10); j += 1; n -= 1
+		elif s[2] == 1 and _rng.randf() < 0.4: var q := Vector2(_rng.randf_range(-0.5, 0.5), -0.02).rotated(-s[1]); crowd.add_fixed(j, Vector3(s[0].x + q.x, y if s.size() < 4 else float(s[3]), s[0].y + q.y), s[1], 10); j += 1; n -= 1
 
 func update(cam: Vector3, fwd: Vector3, night: float) -> void:
-	var q := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); var on := q < 450.0 and cam.y < 700.0
+	var on := _place(cam)
 	for i in get_child_count(): var n: Node3D = get_child(i); if n != glows and n.visible != on: n.visible = on
 	glows.visible = night > 0.02
 	if not on: return
@@ -117,7 +137,7 @@ func _fill(name_: String) -> void:
 		for j in range(floori((_cam.z - r) / ts), floori((_cam.z + r) / ts) + 1):
 			var k := Vector2i(i, j)
 			if not e.tiles.has(k): continue
-			var dx := maxf(maxf(i * ts - _cam.x, _cam.x - (i + 1) * ts), 0.0); var dz := maxf(maxf(j * ts - _cam.z, _cam.z - (j + 1) * ts), 0.0); var d := Vector3(dx, _cam.y - City.STREET, dz).length()
+			var dx := maxf(maxf(i * ts - _cam.x, _cam.x - (i + 1) * ts), 0.0); var dz := maxf(maxf(j * ts - _cam.z, _cam.z - (j + 1) * ts), 0.0); var d := Vector3(dx, _cam.y - _ty, dz).length()
 			if d > r: continue
 			var c := Vector3((i + 0.5) * ts - _cam.x, 0, (j + 0.5) * ts - _cam.z); if d > ts * 0.8 and d > 30.0 and c.dot(_fwd) < 0.2 * c.length() - ts * 0.8: continue
 			out[0 if d < e.r0 else 1].append_array(e.tiles[k])

@@ -192,22 +192,30 @@ func _towns() -> void:
 		var k := Vector2i(int(t[i + 11]), int(t[i + 10]) % 16); if not by.has(k): by[k] = []
 		by[k].append(i)
 	for k: Vector2i in by:
-		var L: Array = by[k]; var info: Dictionary = World.info.towns[k.x]; var c := Vector3(info.x, info.level, info.z); var pair := []; var snow: bool = info.name == "glacier_village" or info.name == "north_village"
+		var L: Array = by[k]; var info: Dictionary = World.info.towns[k.x]; var c := Vector3(info.x, info.level, info.z); var pair := []
 		for lv in 2:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = City.shell(k.y, lv == 0, fm); mm.instance_count = L.size(); var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; n.custom_aabb = AABB(c - Vector3(340, 10, 340), Vector3(680, 50, 680))
-			for j in L.size(): var i: int = L[j]; var B := Basis(Vector3.UP, t[i + 7]); var at := Vector3(t[i], t[i + 5] - 0.1, t[i + 1]); mm.set_instance_transform(j, Transform3D(B * Basis.from_scale(Vector3(t[i + 2], t[i + 4], t[i + 3])), at)); mm.set_instance_custom_data(j, Color(t[i + 6], t[i + 8], t[i + 9], 3 + (8 if snow else 0))); if lv == 0: st.box(Transform3D(B, at + Vector3.UP * t[i + 4] * 0.5), Vector3(t[i + 2], t[i + 4], t[i + 3]) * 0.5)
+			for j in L.size(): var i: int = L[j]; var B := Basis(Vector3.UP, t[i + 7]); var at := Vector3(t[i], t[i + 5] - 0.1, t[i + 1]); mm.set_instance_transform(j, Transform3D(B * Basis.from_scale(Vector3(t[i + 2], t[i + 4], t[i + 3])), at)); mm.set_instance_custom_data(j, Color(t[i + 6], t[i + 8], t[i + 9], 3)); if lv == 0: st.box(Transform3D(B, at + Vector3.UP * t[i + 4] * 0.5), Vector3(t[i + 2], t[i + 4], t[i + 3]) * 0.5)
 			n.visible = lv == 1; n.visibility_range_end = 5200.0; add_child(n); pair.append(n)
 		_t.append({c = c, near = pair[0], far = pair[1], on = -1})
 	var s := Solid.new()
 	for info: Dictionary in World.info.towns:
-		spawn[info.name] = Transform3D(Basis.IDENTITY, Vector3(info.x, info.level + 0.1, info.z)); if info.has("church"): _church(s, Transform3D(Basis(Vector3.UP, info.church[2]), Vector3(info.church[0], info.level - 0.1, info.church[1])), info.name != "forest_town")
+		spawn[info.name] = Transform3D(Basis.IDENTITY, Vector3(info.x, info.level + 0.1, info.z)); if info.has("church"): _church(s, Transform3D(Basis(Vector3.UP, info.church[2]), Vector3(info.church[0], info.level - 0.1, info.church[1])), false)
 		for r: Dictionary in World.info.roads:                                 # lamps along the main street
 			var acc := 20.0; var pp: Array = r.pts
 			for i in range(1, pp.size()):
 				if absf(pp[i][0] - info.x) > info.hw * 8 or absf(pp[i][2] - info.z) > info.hl * 8: continue
 				var A := Vector3(pp[i - 1][0], pp[i - 1][1], pp[i - 1][2]); var B := Vector3(pp[i][0], pp[i][1], pp[i][2]); acc += A.distance_to(B)
-				if acc > 38.0: acc = 0.0; var d := (B - A).normalized(); var n := Vector3(-d.z, 0, d.x); _post(s, B + n * 5.2, 6.0, atan2(-n.x, -n.z))
+				if acc > 38.0: acc = 0.0; var d := (B - A).normalized(); var n := Vector3(-d.z, 0, d.x); var at := B + n * 5.2; if _clear_of(r, at): _post(s, at, 6.0, atan2(-n.x, -n.z))
 	Solid.place(self, s.mesh(Solid.material())); st.solid(s)
+
+## is a place beside road r clear of all other roads
+func _clear_of(r: Dictionary, p: Vector3) -> bool:
+	for o: Dictionary in World.info.roads:
+		if is_same(o, r): continue
+		var L: Array = o.pts
+		for i in L.size(): if absf(L[i][0] - p.x) < 40.0 and absf(L[i][2] - p.z) < 40.0 and i > 0 and Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(L[i - 1][0], L[i - 1][2]), Vector2(L[i][0], L[i][2])).distance_to(Vector2(p.x, p.z)) < 5.6: return false
+	return true
 
 func _church(s: Solid, at: Transform3D, snow: bool) -> void:
 	var keep := s.xf; s.xf = at; var wall := Vector3(3.2, 3.15, 3.0); var roof := Vector3(0.62, 0.68, 0.75) if not snow else Vector3(0.9, 0.93, 1.0); var glass := Vector3(0.03, 0.04, 0.06)
