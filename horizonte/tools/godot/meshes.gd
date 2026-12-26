@@ -1,6 +1,12 @@
 extends SceneTree
-## godot --headless --path . --script res://tools/godot/meshes.gd -- in1.hm=res://out1.res in2.hm=...
-## Converts baked geometry into compressed ArrayMesh resources, with automatic levels of detail when the file asks for them.
+## godot --headless --path . --script res://tools/godot/meshes.gd -- in1.hm=res://out1.mz in2.hm=...
+## Converts baked geometry into packed meshes, with automatic levels of detail when the file asks for them.
+## all surfaces as one block of zstd behind their size (see Tex.mesh); much smaller than a .res file, which is compressed in pieces of 4 KB
+static func pack(m: ArrayMesh, to: String) -> int:
+	var a: Array = m.get("_surfaces")
+	for s: Dictionary in a: s.erase("material")
+	var raw := var_to_bytes(a); var f := FileAccess.open(to, FileAccess.WRITE); f.store_32(raw.size()); f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD)); f.close(); return OK
+
 func _init() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if not "=" in a: continue
@@ -22,5 +28,5 @@ func _init() -> void:
 		if h.get("lods", false): im.generate_lods(float(h.get("lod_angle", 45.0)), 60.0, [])
 		var m := im.get_mesh(); var t := 0
 		for i in m.get_surface_count(): m.surface_set_name(i, h.surfaces[i].name); t += m.surface_get_array_index_len(i) / 3
-		var e := ResourceSaver.save(m, p[1], ResourceSaver.FLAG_COMPRESS); print("%s %s tris %d surfaces %d lods %d, %d KB" % ["ok" if e == OK else "FAILED", p[1].get_file(), t, m.get_surface_count(), im.get_surface_lod_count(0) if m.get_surface_count() else 0, FileAccess.get_file_as_bytes(p[1]).size() / 1024])
+		var e := pack(m, p[1]); print("%s %s tris %d surfaces %d lods %d, %d KB" % ["ok" if e == OK else "FAILED", p[1].get_file(), t, m.get_surface_count(), im.get_surface_lod_count(0) if m.get_surface_count() else 0, FileAccess.get_file_as_bytes(p[1]).size() / 1024])
 	quit()

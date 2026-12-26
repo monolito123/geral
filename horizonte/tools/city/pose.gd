@@ -7,7 +7,7 @@ func _init() -> void:
 		var p := w.split(":"); var r := Rig.of("f" if p[0].begins_with("f") or p[0] == "hero_f" else "m"); var l: Array[Quaternion] = []; l.resize(Rig.N); var g: Array[Transform3D] = []; g.resize(Rig.N); var at := r.sample(p[1], float(p[2]), l); r.fk(l, at, g)
 		var m: Array[Transform3D] = []
 		for i in Rig.N: m.append(g[i] * r.inv[i])
-		var me: ArrayMesh = load("res://data/ppl/%s_0.res" % p[0]); var f := FileAccess.open("%s/%s_%s_%s.pose" % [out, p[0], p[1], p[2]], FileAccess.WRITE); f.store_32(me.get_surface_count())
+		var me: ArrayMesh = Tex.mesh("res://data/ppl/%s_0" % p[0]); var f := FileAccess.open("%s/%s_%s_%s.pose" % [out, p[0], p[1], p[2]], FileAccess.WRITE); f.store_32(me.get_surface_count())
 		for s in me.get_surface_count():
 			var A := me.surface_get_arrays(s); var V: PackedVector3Array = A[0]; var n: PackedVector3Array = A[1]; var U: PackedVector2Array = A[4]; var C: PackedColorArray = A[3]; var B: PackedByteArray = A[6]; var W: PackedByteArray = A[7]; var I: PackedInt32Array = A[12]
 			for i in V.size():

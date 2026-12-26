@@ -27,4 +27,4 @@ o = np.zeros((n, n, 3), np.uint8); o[..., 0] = r & 255; o[..., 1] = r >> 8; Imag
 p = np.pad(r, ((1, 2), (1, 2)), "edge"); mn = np.full((512, 512), 1 << 30); mx = np.zeros((512, 512), np.int64)      # one cell more on every side, because the heights are interpolated smoothly
 for y in range(11):
     for x in range(11): t = np.pad(p[y::8, x::8], ((0, 1), (0, 1)), "edge")[:512, :512]; mn = np.minimum(mn, t); mx = np.maximum(mx, t)
-old = np.fromfile(f"{D}/bounds.bin", np.uint16).reshape(512, 512, 2).astype(np.int64); print("bounds: fields that differ", int((old[..., 0] != mn).sum()), int((old[..., 1] != mx).sum())); np.stack([mn, mx], -1).astype(np.uint16).tofile(f"{D}/bounds.bin")
+old = np.fromfile(f"{D}/bounds.bin", np.uint16).reshape(512, 512, 2).astype(np.int64); print("bounds: fields that differ", int((old[..., 0] != mn).sum()), int((old[..., 1] != mx).sum())); np.stack([mn // 32 * 32, np.minimum((mx + 31) // 32 * 32, 65535)], -1).astype(np.uint16).tofile(f"{D}/bounds.bin")      # outwards, in steps of 1.4 m

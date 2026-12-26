@@ -16,7 +16,7 @@ func setup(q: int, c: City, cr: Crowd, t: Traffic) -> void:
 	for n: String in KIND:
 		var K: Array = KIND[n]; var e := {r0 = K[0] * g, r1 = K[1] * g, ts = clampf(K[1] * g / 5.0, 24.0, 96.0), tiles = {}, mm = [], cap = [0, 0, 0]}; _names.append(n); _k[n] = e
 		for l in 2:
-			var me: ArrayMesh = _flat(1.5, 27.0) if n == "pit" else load("res://data/city/props/%s_%d.res" % [n, l])
+			var me: ArrayMesh = _flat(1.5, 27.0) if n == "pit" else Tex.mesh("res://data/city/props/%s_%d" % [n, l])
 			for s in me.get_surface_count(): me.surface_set_material(s, pane if me.surface_get_name(s) == "pane" else mat)
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-16400, -10, -16400), Vector3(32800, 400, 32800)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 and n != "drive" and n != "pit" and not n in HEAVY else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
 			if l == 1 and n in HEAVY and q > 0: var sm := mm.duplicate() as MultiMesh; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = bars if n == "balcony" or n == "escape" else shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(si); e.mm.append(sm)

@@ -27,7 +27,7 @@ func setup(quality: int, c: City, rd: Roads, cr: Crowd) -> void:
 	for k: String in KINDS:
 		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/traffic/%s.json" % k)); dims.append([j.axles[0], j.axles[-1], -j.lo[2] + j.axles[0], j.hi[2] - j.axles[-1], minf(j.hi[0], 1.28) - (0.0 if k == "bus" else 0.14), j.hi[1], j.r]); var a := []; var b := []
 		for l in 3:
-			var me: ArrayMesh = load("res://data/veh/traffic/%s_%d.res" % [k, l]); me.surface_set_material(0, mt)
+			var me: ArrayMesh = Tex.mesh("res://data/veh/traffic/%s_%d" % [k, l]); me.surface_set_material(0, mt)
 			for s in 2:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = CAP if s == 0 else ([10, 40, 90][l] if k != "bus" else 1); mm.visible_instance_count = 0; mm.custom_aabb = big; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); (a if s == 0 else b).append(mm)
 				if l == 2: var sm := mm.duplicate() as MultiMesh; sm.instance_count = 0; sm.use_custom_data = false; sm.instance_count = 40; sm.visible_instance_count = 0; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.visible = quality > 0; add_child(si); (_ms if s == 0 else _ps).append(sm)

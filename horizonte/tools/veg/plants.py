@@ -65,7 +65,7 @@ def meshes():
         for _, p, n, u, ix in g.prim(m):
             p = p * sc; c = (p.min(0) + p.max(0)) / 2; h = np.ptp(p[:, 1]); p = p - [c[0], p[:, 1].min() + sink * h, c[2]]; r = np.hypot(p[:, 0], p[:, 2]).max(); y = np.clip(p[:, 1] / max(h, 1e-3), 0, 1)
             C = np.stack([np.clip(.35 + .8 * y + (.25 * np.hypot(p[:, 0], p[:, 2]) / r if mat == "fern" else .3), 0, 1), np.hypot(p[:, 0], p[:, 2]) / r if mat == "fern" else y * 0, rng.random(len(p)) * 0 + .3, np.ones(len(p))], 1); parts.append(("cards" if mat == "fern" else mat, p, n, u, ix, C)); size = np.ptp(p, 0)
-        hm(f"{O}/{name}.hm", parts, dict(lods=False, tangents=False, cw=False) if False else dict(lods=0)); jobs.append(f"{O}/{name}.hm=res://data/flora/{name}.res"); info[name] = [round(float(x), 3) for x in size]; print(name, info[name], sum(len(q[4]) // 3 for q in parts), "tris, seen x", len(w[m]))
+        hm(f"{O}/{name}.hm", parts, dict(lods=False, tangents=False, cw=False) if False else dict(lods=0)); jobs.append(f"{O}/{name}.hm=res://data/flora/{name}.mz"); info[name] = [round(float(x), 3) for x in size]; print(name, info[name], sum(len(q[4]) // 3 for q in parts), "tris, seen x", len(w[m]))
     return jobs, info
 
 if __name__ == "__main__":

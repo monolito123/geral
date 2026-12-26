@@ -212,7 +212,7 @@ func _old_town() -> void:
 		var p := Vector3(olds[i + 1], STREET + WALK - 0.03, olds[i + 2]); var B := _old_basis(i); by[int(olds[i])].append_array([B.x.x, B.y.x, B.z.x, p.x, B.x.y, B.y.y, B.z.y, p.y, B.x.z, B.y.z, B.z.z, p.z, olds[i + 5], fmod(p.x * 1.7 + p.z, 17.0), 0.0, 0.0])
 	_old_far = f; f.set_shader_parameter("hide", _old_r); _old_buf = by
 	for t in OLD.size():
-		var m0: ArrayMesh = load("res://data/city/%s_0.res" % OLD[t]); var m1: ArrayMesh = load("res://data/city/%s_1.res" % OLD[t]); m1.surface_set_material(0, f)
+		var m0: ArrayMesh = Tex.mesh("res://data/city/%s_0" % OLD[t]); var m1: ArrayMesh = Tex.mesh("res://data/city/%s_1" % OLD[t]); m1.surface_set_material(0, f)
 		for s in m0.get_surface_count(): m0.surface_set_material(s, ir if m0.surface_get_name(s) == "iron" else a)
 		for lv in 2:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = [m0, m1][lv]; mm.instance_count = by[t].size() / 16 if lv == 1 else 48; mm.visible_instance_count = -1 if lv == 1 else 0; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.custom_aabb = AABB(Vector3(-3220, 8, 11680), Vector3(800, 32, 840)); n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(n)

@@ -171,3 +171,7 @@ wet={
 "type": "float",
 "value": 0.0
 }
+
+[compression]
+
+formats/zstd/compression_level=22

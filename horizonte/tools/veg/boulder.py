@@ -25,5 +25,5 @@ jobs = []
 for i, (seed, cuts, st) in enumerate([(3, 16, (1.25, .85, 1.0)), (8, 11, (1.0, 1.05, .92)), (21, 20, (1.5, .62, 1.1))]):
     V, F = boulder(seed, cuts, st); N = normals(V, F)
     for l, t in enumerate((620, 130)):
-        v, f, u = reduce(V, F, t); n = N[u]; ao = np.clip(.45 + 1.1 * v[:, 1], .35, 1); C = np.stack([ao, ao * 0, ao * 0, ao * 0 + 1], 1); hm(f"{O}/boulder_{i}_{l}.hm", [("rock", v, n, v[:, [0, 2]], f.ravel(), C)], dict(lods=0)); jobs.append(f"{O}/boulder_{i}_{l}.hm=res://data/flora/boulder_{i}_{l}.res")
+        v, f, u = reduce(V, F, t); n = N[u]; ao = np.clip(.45 + 1.1 * v[:, 1], .35, 1); C = np.stack([ao, ao * 0, ao * 0, ao * 0 + 1], 1); hm(f"{O}/boulder_{i}_{l}.hm", [("rock", v, n, v[:, [0, 2]], f.ravel(), C)], dict(lods=0)); jobs.append(f"{O}/boulder_{i}_{l}.hm=res://data/flora/boulder_{i}_{l}.mz")
 r = subprocess.run([f"{S}/engine/godot", "--headless", "--path", P, "--script", "res://tools/godot/meshes.gd", "--"] + jobs, capture_output=True, text=True); print("\n".join(l for l in (r.stdout + r.stderr).splitlines() if re.match(r"ok|FAIL|SCRIPT|ERROR", l)))

@@ -46,7 +46,7 @@ func setup(quality: int) -> void:
 	for k in KINDS.size():
 		var row := []; var i: Dictionary = info[KINDS[k]]
 		for lod in 2:
-			var m: ArrayMesh = load(DIR + "%s_%d.res" % [KINDS[k], lod]); var band := Vector2(-10.0, L0) if lod == 0 else Vector2(L0, L1)
+			var m: ArrayMesh = Tex.mesh(DIR + "%s_%d" % [KINDS[k], lod]); var band := Vector2(-10.0, L0) if lod == 0 else Vector2(L0, L1)
 			for s in m.get_surface_count():
 				var n := m.surface_get_name(s); var mt := ShaderMaterial.new(); var card := n == "cards"; var tw := i.has("twig"); mt.shader = (leaf if tw else tree) if card else bark; mt.set_shader_parameter("band", band)
 				var base: String = DIR + KINDS[k] + "_card" if card else DIR + "bark_" + i.mats[n]

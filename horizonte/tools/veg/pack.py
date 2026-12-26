@@ -20,7 +20,7 @@ for n in SP + ["clump_" + c for c in ("spruce", "pine", "mixed", "broadleaf", "a
     for f in glob.glob(f"{O}/{n}/*.ktx2"): k = os.path.basename(f); (n in ("bush", "sage", "karoo") and k.startswith("imp")) or shutil.copy(f, f"{D}/{n}_{k}")
     if "mats" in i:
         e["mats"] = {k: bark(v) for k, v in i["mats"].items()}
-        for l in (0, 1): mesh.append(f"{O}/{n}/lod{l}.hm=res://data/flora/{n}_{l}.res")
+        for l in (0, 1): mesh.append(f"{O}/{n}/lod{l}.hm=res://data/flora/{n}_{l}.mz")
     info[n] = e
 json.dump(info, open(f"{D}/flora.json", "w"), separators=(",", ":"))
 subprocess.run(["xargs", "-P4", "-L1", f"{S}/ktxenc.sh"], input="\n".join(f"{a} {b} 160" for a, b in jobs if not os.path.exists(b) or os.path.getmtime(b) < os.path.getmtime(a) - 5), text=True)

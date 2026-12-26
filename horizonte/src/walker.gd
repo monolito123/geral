@@ -19,7 +19,7 @@ func dress(who: String) -> void:
 	for s: String in ["hero", "hero_hair"]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % s); Surf.bind(m); m.set_shader_parameter("t_c", tc); m.set_shader_parameter("t_n", tn); mats.append(m)
 	var lim := [0.0, 14.0, 45.0, 400.0]
 	for l in 3:
-		var me: ArrayMesh = load("res://data/ppl/%s_%d.res" % [id, l])
+		var me: ArrayMesh = Tex.mesh("res://data/ppl/%s_%d" % [id, l])
 		for i in me.get_surface_count():
 			var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, me.surface_get_arrays(i), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			var h := me.surface_get_name(i) == "hair"; var n := MeshInstance3D.new(); n.mesh = one; n.material_override = mats[1 if h else 0]; n.custom_aabb = AABB(Vector3(-1.2, -0.4, -1.2), Vector3(2.4, 2.7, 2.4)); n.visibility_range_begin = lim[l]; n.visibility_range_end = lim[l + 1]; vis.add_child(n); parts.append(n)

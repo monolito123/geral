@@ -38,7 +38,7 @@ func setup(quality: int, f: Flora) -> void:
 			for t: Array in LAYERS[l][3].values(): used = used or t.has(w % K.size()) or (k[1] == "rock" and t.has(40))
 			var plain: bool = quality == 0 or (k[1] == "" and quality < 2) or (l == 0 and k[1] == "rock") or k[0] in ["fir_s", "pine_s"]      # only the lighter model is used
 			if not used or (far and plain): row.append(null); continue
-			var own: bool = k[1] == ""; var twig: bool = not own or info[k[0]].has("twig"); var m: ArrayMesh = load(Flora.DIR + k[0] + ("_1" if far or plain else "_0") + ".res").duplicate()
+			var own: bool = k[1] == ""; var twig: bool = not own or info[k[0]].has("twig"); var m: ArrayMesh = Tex.mesh(Flora.DIR + k[0] + ("_1" if far or plain else "_0")).duplicate()
 			for s in m.get_surface_count():
 				var n := m.surface_get_name(s); var card := n == "cards"; var mt := ShaderMaterial.new(); mt.shader = (leaf if twig else tree) if card else bark; var base: String = Flora.DIR + (k[0] + "_card" if own and card else ("bark_" + info[k[0]].mats[n] if own else k[1]))
 				mt.set_shader_parameter("alb", Tex.load2d(base + "_a.ktx2")); var hn: bool = FileAccess.file_exists(base + "_n.ktx2"); mt.set_shader_parameter("has_n", hn); mt.set_shader_parameter("grow", true); mt.set_shader_parameter("band", Vector2(-10, reach))

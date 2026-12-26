@@ -27,7 +27,7 @@ static var _dg: Texture2D
 static func digits() -> Texture2D:
 	if _dg == null: var i := World.webp("res://data/veh/digits.webp"); i.convert(Image.FORMAT_R8); i.generate_mipmaps(); _dg = ImageTexture.create_from_image(i)
 	return _dg
-static func mesh(p: String) -> Mesh: return load("res://data/veh/%s.res" % p)
+static func mesh(p: String) -> Mesh: return Tex.mesh("res://data/veh/" + p)
 static func paint(shader := "vehicle") -> ShaderMaterial: return Surf.mat(shader)
 static func inst(m: Mesh, parent: Node3D, mats: Array, from := 0.0, to := 0.0, shadow := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.mesh = m
