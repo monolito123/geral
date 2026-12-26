@@ -119,3 +119,13 @@ func places() -> void:
 		n += 1
 		if n % int(part[1]) != int(part[0]): continue
 		var k: String = "walk" if "walk" in L[6] else L[6][0]; g.set_time(float(m.args.get("hour", "16.0"))); g.go(L[0], k); await begun(); await secs(0.8); print("  %s y=%.1f ground=%.1f water=%.1f %s" % [L[0], g.here().y, World.height(g.here().x, g.here().z), World.water_level(g.here().x, g.here().z), "swims" if g.veh == null and g.me.swim else ""]); await snap("p_" + L[0])
+## prints where some of the street furniture stands: X="--find=shelter,cross --near=-1984,11136"
+func where() -> void:
+	var n: PackedStringArray = str(m.args.get("near", "-1984,11136")).split(","); var c := Vector2(float(n[0]), float(n[1]))
+	for k: String in str(m.args.get("find", "shelter")).split(","):
+		var L := []; var T: Dictionary = m.props._k[k].tiles
+		for t: Vector2i in T:
+			var a: PackedFloat32Array = T[t]
+			for i in range(0, a.size(), 16): L.append([Vector2(a[i + 3], a[i + 11]).distance_to(c), a[i + 3], a[i + 11], rad_to_deg(atan2(a[i + 2], a[i])), a[i + 7]])
+		L.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); print("  ", k, " ", L.size())
+		for i in mini(4, L.size()): print("    x %.1f z %.1f yaw %.0f y %.2f" % [L[i][1], L[i][2], L[i][3], L[i][4]])

@@ -5,7 +5,7 @@ render_mode skip_vertex_transform, cull_back, diffuse_lambert, specular_schlick_
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D w_yards : filter_linear_mipmap, repeat_disable;                    // metres inside the edge of drives and paths, 128 = edge
-uniform vec4 g_mean[9];
+uniform vec4 g_mean[16];
 varying vec3 wp; varying flat vec4 cell; varying flat vec4 hw; varying flat vec4 kd; varying flat vec3 N0;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; cell = CUSTOM0; hw = CUSTOM1; kd = CUSTOM2; N0 = NORMAL; vec3 v = CAMERA_POSITION_WORLD - wp; float d = length(v); vec3 q = wp + v / d * min(d * 0.0012, 1.2); NORMAL = mat3(VIEW_MATRIX) * NORMAL; VERTEX = (VIEW_MATRIX * vec4(q, 1.0)).xyz; }
 float rbox(vec2 p, vec4 r, float k) { vec2 c = vec2(r.x + r.y, r.z + r.w) * 0.5, h = vec2(r.y - r.x, r.w - r.z) * 0.5 - k; vec2 q = abs(p - c) - h; return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - k; }

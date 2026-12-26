@@ -9,7 +9,7 @@ var city: City; var crowd: Crowd; var mat: ShaderMaterial; var quality := 2; var
 var _k := {}; var _names := []; var _turn := 0; var _cam := Vector3(1e9, 0, 0); var _fwd := Vector3.ZERO; var _dirty := 0; var _rng := RandomNumberGenerator.new()
 
 func setup(q: int, c: City, cr: Crowd, t: Traffic) -> void:
-	city = c; crowd = cr; quality = q; _rng.seed = 21; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]
+	city = c; crowd = cr; quality = q; _rng.seed = 21; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); mat.set_shader_parameter("poster", Tex.load2d("res://data/city/posters.ktx2")); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]
 	for n: String in KIND:
 		var K: Array = KIND[n]; var e := {r0 = K[0] * g, r1 = K[1] * g, ts = clampf(K[1] * g / 5.0, 24.0, 96.0), tiles = {}, mm = [], cap = [0, 0]}; _names.append(n); _k[n] = e
 		for l in 2:

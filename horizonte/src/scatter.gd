@@ -57,7 +57,9 @@ func _block(l: int, b: Vector2i) -> Array:
 			if k < 0 or paved(x, z) < 6.5 + 2.0 * l: continue
 			var q: Array = K[k]; var u := ((r >> 24) & 255) / 255.0; var s: float = lerpf(q[3], q[4], u * u) * L[2]; var a := ((r >> 4) & 1023) / 1023.0 * TAU; var y := World.height(x, z)
 			if y < 0.4: continue
-			var up := Vector3.UP.lerp(World.normal(x, z), q[5]).normalized(); var fw := Vector3(-sin(a), 0, cos(a)); var rt := up.cross(fw).normalized(); fw = rt.cross(up); rt *= s; fw *= s; up *= s
+			var nn := World.normal(x, z)
+			if l == 1 and nn.y < 0.68: continue                                       # nothing rests on a wall
+			var up := Vector3.UP.lerp(nn, q[5]).normalized(); var fw := Vector3(-sin(a), 0, cos(a)); var rt := up.cross(fw).normalized(); fw = rt.cross(up); rt *= s; fw *= s; up *= s
 			var g := 0.80 + 0.36 * ((r >> 12) & 255) / 255.0; var g2 := Vector3(1.5, 1.35, 1.15) if f >> 4 == 5 and q[1] == "dead" else (Vector3(1.10, 0.92, 3.1) if q[0] == "sage" else Vector3.ONE); o.append([k, Vector3(x, y, z), s, PackedFloat32Array([rt.x, up.x, fw.x, x, rt.y, up.y, fw.y, y - 0.04 * s, rt.z, up.z, fw.z, z, g * g2.x, g * g2.y, g * g2.z, 0.0])])
 	return o
 

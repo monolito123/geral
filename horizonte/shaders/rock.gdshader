@@ -8,7 +8,7 @@ global uniform float wet;
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
 #include "ground.gdshaderinc"
-uniform vec4 g_mean[9];
+uniform vec4 g_mean[16];
 uniform vec2 band = vec2(-10.0, 170.0);
 varying flat vec4 rock; varying flat vec3 col; varying flat vec3 topc; varying vec3 wp; varying float up; varying float ao;
 void vertex() {

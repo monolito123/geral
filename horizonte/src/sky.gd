@@ -39,7 +39,6 @@ var _period := 1.0
 var _wrap := []
 var _amb := Vector3.ZERO
 var _gnd := Vector3.ZERO
-var ground_albedo := Color(0.12, 0.13, 0.08)
 
 func setup(quality: int) -> void:
 	cloud_res = [384, 512, 768, 1024][quality]; tiles_per_frame = [1, 1, 2, 2][quality]
@@ -121,8 +120,14 @@ func gloom(p: Vector3, fwd: Vector3, open: float) -> float:
 	return maxf(maxf(clampf(1.0 - open, 0.0, 1.0) * 1.15, World.forest(p.x, p.z) * (1.0 - smoothstep(6.0, 22.0, h))), lerpf(1.3, 3.3, dim) * (1.0 - s) * near * day * (1.0 - 0.7 * storm))
 
 var _push := PackedByteArray()
+var _bounce := Vector3(0.12, 0.13, 0.08)
+## what the land around sends back up: orange in the desert, blinding on snow, grey between houses
+func _land(cam: Vector3, dt: float) -> void:
+	var c := Vector3.ZERO
+	for o: Vector2 in [Vector2.ZERO, Vector2(130, 0), Vector2(-130, 0), Vector2(0, 130), Vector2(0, -130)]: c += World.land_colour(cam.x + o.x, cam.z + o.y) * 0.2
+	var town := 1.0 - smoothstep(-40.0, 200.0, maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0)); c = c.lerp(Vector3(0.20, 0.19, 0.175), town * 0.8); _bounce = c if dt <= 0.0 else _bounce.lerp(c, 1.0 - exp(-dt * 0.8))
 func update(cam: Vector3, dt: float) -> void:
-	time = fposmod(time + day_speed * dt, 24.0); dir = sun_vector(time); var hk := maxf(cam.y, 0.0) / 1000.0
+	_land(cam, dt); time = fposmod(time + day_speed * dt, 24.0); dir = sun_vector(time); var hk := maxf(cam.y, 0.0) / 1000.0
 	var moon := -dir; day = smoothstep(-0.10, 0.06, dir.y); var use_moon := dir.y < -0.055; light_dir = moon if use_moon else dir
 	var T := transmittance(hk, light_dir.y); var E := Vector3.ZERO
 	if use_moon: E = T * Vector3(0.55, 0.72, 1.0) * 0.0022 * smoothstep(-0.055, -0.16, dir.y)
@@ -131,7 +136,7 @@ func update(cam: Vector3, dt: float) -> void:
 	var up := Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT; sun.global_transform = Transform3D(Basis.looking_at(-light_dir, up), Vector3.ZERO)
 	sun.light_color = Color(E.x / m, E.y / m, E.z / m).linear_to_srgb(); sun.light_energy = m / PI * 1.0; sun.visible = m > 2e-5
 	# ambient estimates for the clouds
-	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y); _amb = Vector3(0.105, 0.155, 0.26) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = Vector3(ground_albedo.r, ground_albedo.g, ground_albedo.b) * (E / PI * maxf(light_dir.y, 0.0) + _amb)
+	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y); _amb = Vector3(0.105, 0.155, 0.26) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = _bounce * (E / PI * maxf(light_dir.y, 0.0) + _amb)
 	_drift += Vector2(6.5, 2.4) * dt
 	RenderingServer.global_shader_parameter_set("sun_dir", light_dir); RenderingServer.global_shader_parameter_set("sun_az", dir); RenderingServer.global_shader_parameter_set("sun_rad", E / PI); RenderingServer.global_shader_parameter_set("atm", Vector4(haze, mist, 60.0, 0.0))
 	RenderingServer.global_shader_parameter_set("cloud_off", Vector4(_drift.x, _drift.y, coverage, 0.86)); RenderingServer.global_shader_parameter_set("wet", wetness)
