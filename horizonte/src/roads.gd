@@ -7,7 +7,7 @@ const CHUNK := 48                              # samples per chunk
 var chunks := []                               # {road, from, to, c, lod, node, body}
 var pts := []                                  # per road: resampled positions
 var len_ := []
-var ends := PackedVector3Array()
+var ends := PackedVector3Array(); var _way := PackedVector2Array()
 var mat: ShaderMaterial
 var rail_mat: ShaderMaterial
 var _task := -1
@@ -27,7 +27,7 @@ func setup(quality: int) -> void:
 	for i in bn + 1: var x: float = lerpf(bridge.x0 - 7.0, bridge.x1 + 7.0, float(i) / bn); bp.append([x, bridge.deck if i > 0 and i < bn else (ga if i == 0 else gb), bridge.z])
 	list.append({name = "bridge", pts = bp}); _bridge = list.size() - 1
 	for r: Dictionary in list:
-		var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); var out := PackedVector3Array(); var carry := 0.0
+		var p: Array = r.pts; ends.append(Vector3(p[0][0], p[0][1], p[0][2])); ends.append(Vector3(p[-1][0], p[-1][1], p[-1][2])); _way.append(Vector2(p[1][0] - p[0][0], p[1][2] - p[0][2]).normalized()); _way.append(Vector2(p[-2][0] - p[-1][0], p[-2][2] - p[-1][2]).normalized()); var out := PackedVector3Array(); var carry := 0.0
 		for i in p.size() - 1:
 			var q := []
 			for k: int in [i - 1, i, i + 1, i + 2]: var a: Array = p[clampi(k, 0, p.size() - 1)]; q.append(Vector3(a[0], a[1], a[2]))
@@ -44,7 +44,7 @@ func setup(quality: int) -> void:
 	var keep := PackedVector3Array()
 	for i in ends.size():
 		var near := 0
-		for k in ends.size(): near += 1 if k != i and ends[i].distance_to(ends[k]) < 9.0 else 0
+		for k in ends.size(): if k != i and ends[i].distance_to(ends[k]) < 9.0: near += 1 if _way[i].dot(_way[k]) < -0.86 else 2
 		if near != 1: keep.append(ends[i])
 	ends = keep
 
@@ -68,7 +68,7 @@ func _build(j: Dictionary) -> void:
 		for x: float in X:
 			var q := p + s * x; var a := absf(x); q.y = (p.y if on else World.height(q.x, q.z)) + (0.07 if a <= W else (0.035 if a < W + 1.0 else -0.35)) + _ramp(q);
 			if on and a > W + 1.0 and p.y - World.height(q.x, q.z) < 8.0: q.y = World.height(q.x, q.z) - 0.8
-			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, 1.0 if on else 0.0))
+			V.append(q - o); N.append(up); U.append(Vector2(x, k * STEP)); U2.append(Vector2(e, (1.0 if on else 0.0) + 2.0 * (int(j.road) % 4)))
 		if r > 0:
 			for x in n - 1:
 				var b := (r - 1) * n + x; I.append_array([b, b + n, b + 1, b + 1, b + n, b + n + 1])

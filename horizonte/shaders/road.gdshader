@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "city.gdshaderinc"
-// Country roads. UV: metres from the centre line, metres along; UV2: metres to the nearest junction, 1 on bridges.
+// Country roads. UV: metres from the centre line, metres along; UV2: metres to the nearest junction, 1 on bridges + 2 * layer: where two roads overlap, the higher layer is seen.
 global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D w_macro_y : filter_linear_mipmap, repeat_disable;
-varying vec3 wp; varying vec3 wn;
+varying vec3 wp; varying vec3 wn; varying float br;
 void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; vec3 v = CAMERA_POSITION_WORLD - wp; float d = length(v); wp += v / d * min(d * 0.004, 5.0); VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; vec3 v = CAMERA_POSITION_WORLD - wp; float d = length(v), k = floor(UV2.y * 0.5 + 0.01); br = UV2.y - 2.0 * k; wp += v / d * min(d * (0.004 + 0.0012 * k), 5.0); VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 }
 void fragment() {
 	vec2 u = UV; float s = abs(u.x), fx = fwidth(u.x), fy = fwidth(u.y); vec2 q = wp.xz / 2.6; float dist = distance(CAMERA_POSITION_WORLD, wp);
@@ -20,7 +20,7 @@ void fragment() {
 	float line = max(box1(u.x, 0.065, fx) * ds * min(1.0, 0.13 / max(fx, 0.13)), box1(s - 3.62, 0.065, fx) * min(1.0, 0.13 / max(fx, 0.13))) * clear * mix(0.55, 1.0, worn);
 	vec3 paint = mix(vec3(0.60, 0.60, 0.57), vec3(0.62, 0.42, 0.06), step(s, 0.5)); alb = mix(alb, paint * (0.75 + 0.35 * a.g / 0.11), line); rough = mix(rough, 0.6, line);
 	// broken edge, gravel and dust of the country beside it
-	vec2 wu = world_uv(wp.xz); vec4 ctl = texture(w_control, wu); float dry = smoothstep(0.2, 0.6, ctl.b), edge = s + (d2.b - 0.5) * 0.55; vec3 soil = mix(vec3(0.115, 0.095, 0.070), vec3(0.40, 0.255, 0.145), dry) * (0.7 + 0.6 * d2.r); float off = smoothstep(4.02, 4.22, edge) * (1.0 - UV2.y);
+	vec2 wu = world_uv(wp.xz); vec4 ctl = texture(w_control, wu); float dry = smoothstep(0.2, 0.6, ctl.b), edge = s + (d2.b - 0.5) * 0.55; vec3 soil = mix(vec3(0.115, 0.095, 0.070), vec3(0.40, 0.255, 0.145), dry) * (0.7 + 0.6 * d2.r); float off = smoothstep(4.02, 4.22, edge) * (1.0 - br) * smoothstep(5.5, 10.0, UV2.x + (d2.r - 0.5) * 3.0);
 	alb = mix(alb, soil, off); alb = mix(alb, soil * 1.05, dry * 0.55 * smoothstep(1.6, 4.0, edge + d1.r * 1.4) * (1.0 - 0.5 * track)); rough = mix(rough, 0.95, off);
 	float sn = smoothstep(0.35, 0.8, ctl.r) * smoothstep(0.35, 0.65, d1.g + 0.55 * smoothstep(0.5, 0.0, track) + off * 0.5); alb = mix(alb, vec3(0.74, 0.78, 0.84), sn); rough = mix(rough, 0.65, sn);
 	vec3 n = normalize(wn); float pud = wet * smoothstep(0.50, 0.66, d1.r + 0.25 * track * d2.g) * (1.0 - off); float w = wet * (1.0 - sn); alb *= 1.0 - 0.45 * w; rough = mix(mix(rough, 0.34, w), 0.04, pud); tn.xy *= 1.0 - pud; n = normalize(n + vec3(tn.x, 0.0, -tn.y) * (1.0 - smoothstep(30.0, 90.0, dist)) * (1.0 - sn));

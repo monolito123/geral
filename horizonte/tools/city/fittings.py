@@ -1,6 +1,6 @@
 """fittings.py <Poly Haven models> <out> [names] (first acfront.py into <out>): what hangs on house fronts (awnings, projecting signs, balconies, fire escapes, air conditioners, down pipes) and scanned things of the pavement (hydrants,
 cabinets, bin bags, a covered car). Scans: Poly Haven (CC0), the rest is modelled here. The wall is the plane z = 0, +z is the street, y = 0 the pavement or the floor of the storey.
-Kinds for street.gdshader: 0 plain, 15 textured from the second sheet (fit.png), 28 fabric of awnings, 29 face of a projecting sign."""
+Kinds for street.gdshader: 0 plain, 15 textured from the second sheet (fit.png), 18 colour of the instance, 19 pane from afar, 24 railing from afar (UV2: metres along and up, roughness: distance of the bars), 28 fabric of awnings, 29 face of a projecting sign, 30 its rim."""
 import sys, os, numpy as np; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, H + "/../veh", H + "/../veg"]
 import props as Q; from props import simp, pack, turn, shift; from common import Vis, hm; from kit import Kit, rot; from scan import Scan; from PIL import Image
 TILE = dict(ac=(0, 0, 512), acr=(512, 0, 512), hydrant=(1024, 0, 512), box1=(1536, 0, 512), box2=(0, 512, 512), car=(512, 512, 512), bag=(1024, 512, 512), aged=(1536, 512, 256)); AW, AH = 2048, 1024
@@ -25,7 +25,7 @@ def awning(l):
     sheet(G, n); xs = np.linspace(-w, w, 41 if l == 0 else 2); s = .045 * np.abs(np.sin(np.pi * xs / .24)) if l == 0 else xs * 0; sheet(np.array([[(x, y1 - .01, z1 + .036) for x in xs], [(x, y1 - .20 - b, z1 + .040) for x, b in zip(xs, s)]]), np.array([0, 0, 1.]))
     if l == 0:
         K.look((.34, .34, .335), .4, 0)
-        for m in (1, -1): K.tube([(m * 1.75, 3.06, .14), (m * .95, 2.90, .80), (m * 1.75, y1 - .02, z1 - .02)], .018, 5)
+        for m in (1, -1): K.tube([(m * 1.75, 3.00, .14), (m * .95, 2.70, .80), (m * 1.75, y1 - .045, z1 - .03)], .018, 5)
     return K.parts
 def emblem(l):
     K = Kit(); n = (32, 12)[l]; y, z, r = 3.60, .60, .31; K.look(*IRON); K.tube([(0, 3.99, .10), (0, 3.99, .96)], .013, 5 if l == 0 else 3)
@@ -35,8 +35,14 @@ def emblem(l):
     K.look((1, 1, 1), .4, 30); K.lathe((-.028, y, z), (1, 0, 0), [(0, r), (.056, r)], n, 30., caps=False); a = np.arange(n) / n * 2 * np.pi
     for s in (1, -1): P = np.c_[np.full(n, .028 * s), y + r * np.sin(a), z + r * np.cos(a)]; T = np.array([(0, i, i + 1) for i in range(1, n - 1)]); c = np.cross(P[T[0, 1]] - P[T[0, 0]], P[T[0, 2]] - P[T[0, 0]])[0]; K.parts.append(dict(P=P, N=np.tile([float(s), 0, 0], (n, 1)), T=T if c * s > 0 else T[:, ::-1], k=((1, 1, 1), .35, 29), uv=np.c_[.5 - s * (P[:, 2] - z) / r * .5, .5 - (P[:, 1] - y) / r * .5]))
     return K.parts
+def sheets(K, w, d, y0, y1, k):
+    """front and sides as single sheets seen from both sides"""
+    for A, B, n in (((-w, d), (w, d), (0, 1)), ((w, d), (w, 0.), (1, 0)), ((-w, 0.), (-w, d), (-1, 0))):
+        L = np.hypot(A[0] - B[0], A[1] - B[1]); P = np.array([(A[0], y0, A[1]), (B[0], y0, B[1]), (B[0], y1, B[1]), (A[0], y1, A[1])]); uv = np.array([(0, y0), (L, y0), (L, y1), (0, y1)])
+        for s in (1, -1): K.parts.append(dict(P=P, N=np.tile([s * n[0], 0., s * n[1]], (4, 1)), T=np.array([(0, 1, 2), (0, 2, 3)])[:, ::s], k=k, uv=uv))
 def rails(K, w, d, l, y0=.08, y1=1.02, step=.108, r=.0085, wall=0.):
     """railing around a platform: front at z = d, half width w"""
+    if l: return sheets(K, w, d, y0 - .01, y1 + .012, (IRON[0], step * 2, 24))
     K.look(*IRON); K.box((0, y1, d), (w + .012, .012, .020)); K.box((0, y0, d), (w, .009, .012)); n = int(2 * w / step) if l == 0 else 9; m = max(int((d - wall) / step), 1) if l == 0 else 3
     for s in (1, -1): K.box((s * w, y1, (d + wall) / 2), (.020, .012, (d - wall) / 2)); K.box((s * w, y0, (d + wall) / 2), (.012, .009, (d - wall) / 2))
     def bar(x, z, q=r):
@@ -48,7 +54,28 @@ def balcony(l):
     if l == 0:
         K.box((0, -.145, d / 2 - .01), (w, .03, d / 2), bev=.01)
         for s in (1, -1): K.grid([[(s * .72 + a, -.175 - b, z) for z, b in ((.02, .0), (.62, .0), (.60, .07), (.30, .13), (.10, .30), (.02, .34))] for a in (-.07, .07)], True, (True, True), 30.)
+    else: [K.grid([[(s * .72 + a, -.115 - b, z) for z, b in ((.02, .0), (.62, .0), (.02, .38))] for a in (-.07, .07)], True, (True, True), 30.) for s in (1, -1)]
     rails(K, w, d - .02, l); return K.parts
+def loggia(l):
+    """balcony with a solid parapet and a handrail on top"""
+    K = Kit(); w, d = 1.0, 1.08; b = .012 if l == 0 else 0
+    if l: K.look((1, 1, 1), .8, 18); K.box((0, -.08, d / 2 + .04), (w + .055, .072, d / 2 + .05)); sheets(K, w + .055, d + .09, -.10, .866, ((1, 1, 1), .8, 18)); K.look((.30, .31, .32), .42, 0); K.box((0, 1.02, d + .035), (w + .03, .016, .022)); return K.parts
+    K.look((1, 1, 1), .8, 18); K.box((0, -.075, d / 2 + .02), (w + .05, .07, d / 2 + .05), bev=b); K.box((0, .355, d + .040), (w + .056, .512, .05), bev=b)
+    for s in (1, -1): K.box((s * (w + .008), .355, d / 2), (.05, .512, d / 2 - .005), bev=b)
+    K.look((.30, .31, .32), .42, 0); K.box((0, 1.02, d + .035), (w + .03, .016, .022))
+    for s in (1, -1): K.box((s * (w - .005), 1.02, d / 2), (.022, .016, d / 2))
+    if l == 0: [K.box((x, .94, d + .035), (.012, .08, .012)) for x in (-w + .05, -.33, .33, w - .05)]
+    return K.parts
+def glass(l):
+    """balcony with a balustrade of glass"""
+    K = Kit(); w, d = 1.0, 1.08; b = .012 if l == 0 else 0; K.look((1, 1, 1), .8, 18); K.box((0, -.075, d / 2 + .02), (w + .05, .07, d / 2 + .05), bev=b); K.look((.30, .31, .32), .42, 0); K.box((0, 1.05, d), (w + .02, .016, .026))
+    for s in (1, -1): K.box((s * w, 1.05, d / 2), (.026, .016, d / 2)); K.box((s * w, .52, d), (.014, .52, .014)); l or K.box((s * w, .52, .03), (.014, .52, .014))
+    if l == 0: [K.box((x, .52, d - .012), (.014, .52, .012)) for x in (-.34, .34)]
+    if l: sheets(K, w, d, .10, .98, ((.105, .135, .125), .08, 19)); return K.parts
+    G = Kit(); G.look((.105, .135, .125), .08, 19)
+    for x, h in ((-.67, .31), (0, .31), (.67, .31)): G.box((x, .55, d), (h, .43, .005))
+    for s in (1, -1): G.box((s * w, .55, d / 2), (.005, .43, d / 2 - .06))
+    return K.parts, G.parts
 def escape(l):
     """one storey (3.15 m) of a fire escape: platform with a hatch, railing, flight of steps up to the next one"""
     K = Kit(); w, d = 1.80, 1.02; K.look(*IRON)
@@ -83,7 +110,7 @@ def bags(l):
     for x, z, y, a, s in ((-.38, .02, 0, .3, 1.25), (.30, .10, 0, 2.1, 1.35), (-.02, -.30, 0, 4.0, 1.15), (.92, -.02, 0, 5.2, 1.1), (-.05, -.02, .50, 1.2, 1.0)): o += [dict(p, P=p["P"] * s + [x, y, z]) for p in shift(b, (0, 0, 0), a)]
     return o
 def cover(l): return turn([part(p, "car", .8) for p in scan("covered_car").parts() if not (l and "wheel" in p[0])], 0.)
-MAKE = dict(awning=awning, emblem=emblem, balcony=balcony, escape=escape, pipe=pipe, aircon=aircon, acrust=lambda l: aircon(l, True), hydrant=hydrant, aged=aged, box1=box1, box2=box2, bags=bags, cover=cover)
+MAKE = dict(awning=awning, emblem=emblem, balcony=balcony, loggia=loggia, glass=glass, escape=escape, pipe=pipe, aircon=aircon, acrust=lambda l: aircon(l, True), hydrant=hydrant, aged=aged, box1=box1, box2=box2, bags=bags, cover=cover)
 ERR = dict(hydrant=((.004, 1500), (.03, 260)), aged=((.004, 1500), (.03, 260)), box1=((.004, 500), (.08, 60)), box2=((.004, 560), (.08, 70)), bags=((.02, 1800), (.12, 260)), cover=((.02, 2200), (.10, 420)))
 if __name__ == "__main__":
     R = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True); names = sys.argv[3:] or ["atlas"] + list(MAKE)
@@ -91,7 +118,8 @@ if __name__ == "__main__":
     from auto import glb
     for name in names:
         for l in (0, 1):
-            raw = MAKE[name](l)
+            raw = MAKE[name](l); pane = None
+            if isinstance(raw, tuple): raw, pane = raw
             for p in raw: p.setdefault("tag", "")
-            if l == 0: P = np.concatenate([p["P"] for p in raw]); o = np.cumsum([0] + [len(p["P"]) for p in raw]); V = Vis(P, np.concatenate([p["T"] + a for p, a in zip(raw, o)]), res=360, n=96)
-            e, t = ERR.get(name, ((0, 0), (0, 0)))[l]; q = simp(raw, V, e, target=t, loose=True, aw=.5 if l == 0 else .22); hm(f"{OUT}/{name}_{l}.hm", [pack(q)]); glb(f"{OUT}/{name}_{l}.glb", q); print(name, l, "size", np.ptp(np.concatenate([p["P"] for p in q]), 0).round(2).tolist(), "raw", sum(len(p["T"]) for p in raw), "->", sum(len(p["T"]) for p in q), flush=True)
+            if l == 0 or name not in ERR: P = np.concatenate([p["P"] for p in raw]); o = np.cumsum([0] + [len(p["P"]) for p in raw]); V = Vis(P, np.concatenate([p["T"] + a for p, a in zip(raw, o)]), res=360, n=96)
+            e, t = ERR.get(name, ((0, 0), (0, 0)))[l]; q = simp(raw, V, e, target=t, loose=True, aw=.5 if l == 0 else .22); hm(f"{OUT}/{name}_{l}.hm", [pack(q)] + ([pack([dict(p, ao=np.ones(len(p["P"])), uv=None) for p in pane], "pane")] if pane else [])); glb(f"{OUT}/{name}_{l}.glb", q); print(name, l, "size", np.ptp(np.concatenate([p["P"] for p in q]), 0).round(2).tolist(), "raw", sum(len(p["T"]) for p in raw), "->", sum(len(p["T"]) for p in q), flush=True)

@@ -14,7 +14,7 @@ void main() {
 	if (raw <= 0.0) { imageStore(dst, id, vec4(1.0)); return; }
 	vec3 c = pos(uv), l = c - pos(uv - vec2(e.x, 0.0)), r = pos(uv + vec2(e.x, 0.0)) - c, t = c - pos(uv - vec2(0.0, e.y)), b = pos(uv + vec2(0.0, e.y)) - c;
 	vec3 dx = abs(l.z) < abs(r.z) ? l : r, dy = abs(t.z) < abs(b.z) ? t : b, V = normalize(-c), n = cross(dy, dx); n = dot(n, n) > 1e-16 ? normalize(n) : V; if (dot(n, V) < 0.0) n = -n;
-	float z = -c.z, R = max(1.7, z * 0.075), rp = clamp(R * p.px / z, 3.0, 60.0), vis = 0.0; R = rp * z / p.px;
+	float z = -c.z, R = max(1.7, z * 0.055), rp = clamp(R * p.px / z, 3.0, 60.0), vis = 0.0; R = rp * z / p.px;
 	int q = (id.x & 3) | ((id.y & 3) << 2); const float B[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 	float rot = (B[q] + 0.5) / 16.0, jit = fract(rot * 5.0 + 0.31 * float((id.x + id.y) & 1)); int N = int(p.taps);
 	for (int s = 0; s < 2; s++) {

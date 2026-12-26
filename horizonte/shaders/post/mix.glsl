@@ -31,7 +31,7 @@ void main() {
 	if (d > 0.0) {
 		vec2 hs = vec2(textureSize(ao, 0)), q = uv * hs - 0.5, fr = fract(q); ivec2 i = ivec2(floor(q)), m = ivec2(hs) - 1; float zz = log2(1.0 + z) / 16.0, s = 0.0, w = 0.0;
 		for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec4 t = texelFetch(ao, clamp(i + ivec2(x, y), ivec2(0), m), 0); float v = (x == 0 ? 1.0 - fr.x : fr.x) * (y == 0 ? 1.0 - fr.y : fr.y) * (max(1.0 - abs(t.y + t.z / 255.0 - zz) * 260.0, 0.0) + 0.002); s += t.x * v; w += v; }
-		float o = s / max(w, 1e-6), li = blend ? 0.4 : smoothstep(0.25, 1.6, lum(c) * p.expo), far = exp(-z / 9000.0); o = mix(1.0, o * o * (1.0 + 0.0 * o), p.amount * far * mix(1.0, 0.45, li)); if (p.show > 0.5) { col = vec4(vec3(o) / max(p.expo, 1e-3), 1.0); return; }
+		float o = s / max(w, 1e-6), li = blend ? 0.4 : smoothstep(0.25, 1.6, lum(c) * p.expo), far = exp(-z / 9000.0); o = mix(1.0, max(o * mix(o, 1.0, smoothstep(25.0, 90.0, z)), 0.2), p.amount * far * mix(1.0, 0.45, li)); if (p.show > 0.5) { col = vec4(vec3(o) / max(p.expo, 1e-3), 1.0); return; }
 		c *= mix(vec3(1.0), vec3(o * (1.06 - 0.06 * o), o, o), 1.0);
 	}
 	vec3 add = vec3(0.0);

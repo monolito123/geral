@@ -3,23 +3,26 @@ extends Node3D
 ## Street furniture: lamps, signals, signs, benches, bins, shelters, café terraces, scooters. Positions follow from the blocks; tiles near the camera are copied into one MultiMesh per kind and detail.
 ## name -> reach of the detailed and of the simple mesh at quality 2, half size of the collision box (0: none), height
 const KIND := {lamp = [55.0, 430.0, 0.11, 8.0], lantern = [26.0, 210.0, 0.12, 4.0], signals = [38.0, 230.0, 0.09, 3.6], gantry = [42.0, 330.0, 0.13, 6.0], bench = [22.0, 95.0, 0.0, 0.0], bin = [22.0, 95.0, 0.26, 1.0], shelter = [42.0, 210.0, 0.0, 0.0], cross = [30.0, 110.0, 0.05, 2.9], park = [30.0, 110.0, 0.05, 2.9], stop = [30.0, 110.0, 0.05, 2.9], limit = [30.0, 110.0, 0.05, 2.9], terrace = [16.0, 80.0, 0.0, 0.0], menu = [16.0, 70.0, 0.28, 1.0], vespa = [15.0, 90.0, 0.0, 0.0], planter = [20.0, 90.0, 0.33, 1.0], flowers = [16.0, 80.0, 0.0, 0.0], bollard = [16.0, 80.0, 0.16, 0.6], cabinet = [18.0, 80.0, 0.12, 1.2],
-	hedge = [30.0, 210.0, 0.0, 0.0], fence = [24.0, 180.0, 0.0, 0.0], picket = [20.0, 130.0, 0.0, 0.0], shrub = [26.0, 150.0, 0.0, 0.0], pool = [45.0, 520.0, 0.0, 0.0], shed = [32.0, 300.0, 0.0, 0.0], mail = [18.0, 80.0, 0.06, 1.2], drive = [200.0, 620.0, 0.0, 0.0], pit = [30.0, 150.0, 0.0, 0.0]}
+	hedge = [30.0, 210.0, 0.0, 0.0], fence = [24.0, 180.0, 0.0, 0.0], picket = [20.0, 130.0, 0.0, 0.0], shrub = [26.0, 150.0, 0.0, 0.0], pool = [45.0, 520.0, 0.0, 0.0], shed = [32.0, 300.0, 0.0, 0.0], mail = [18.0, 80.0, 0.06, 1.2], drive = [200.0, 620.0, 0.0, 0.0], pit = [30.0, 150.0, 0.0, 0.0],
+	awning = [24.0, 230.0, 0.0, 0.0], emblem = [16.0, 110.0, 0.0, 0.0], balcony = [13.0, 240.0, 0.0, 0.0], loggia = [24.0, 240.0, 0.0, 0.0], glass = [24.0, 240.0, 0.0, 0.0], escape = [18.0, 240.0, 0.0, 0.0], pipe = [18.0, 120.0, 0.0, 0.0], aircon = [15.0, 130.0, 0.0, 0.0], acrust = [15.0, 130.0, 0.0, 0.0],
+	hydrant = [11.0, 70.0, 0.15, 0.8], aged = [11.0, 70.0, 0.15, 0.8], box1 = [13.0, 90.0, 0.24, 1.1], box2 = [13.0, 90.0, 0.34, 1.1], bags = [13.0, 90.0, 0.0, 0.0], cover = [24.0, 170.0, 0.0, 0.0]}
 const GARDEN := ["hedge", "fence", "picket", "shrub", "pool", "shed", "drive", "", "terrace", "bench", "bin", "mail", "lantern"]
 var city: City; var crowd: Crowd; var mat: ShaderMaterial; var quality := 2; var glows := Glow.new(); var seats := []; var st := Statics.new()
-const HEAVY := ["bench", "bin", "bollard", "chair", "flowers", "gantry", "lantern", "terrace", "vespa", "menu", "shelter", "signals", "lamp"]
-var _k := {}; var _names := []; var _turn := 0; var _cam := Vector3(1e9, 0, 0); var _fwd := Vector3.ZERO; var _dirty := 0; var _rng := RandomNumberGenerator.new()
+const HEAVY := ["bench", "bin", "bollard", "chair", "flowers", "gantry", "lantern", "terrace", "vespa", "menu", "shelter", "signals", "lamp", "awning", "balcony", "loggia", "glass", "escape", "hydrant", "aged", "box1", "box2", "bags", "cover"]
+var _k := {}; var _names := []; var _turn := 0; var _cam := Vector3(1e9, 0, 0); var _fwd := Vector3.ZERO; var _dirty := 0; var _rng := RandomNumberGenerator.new(); var _rb := RandomNumberGenerator.new(); var fit: Fittings
 
 func setup(q: int, c: City, cr: Crowd, t: Traffic) -> void:
-	city = c; crowd = cr; quality = q; _rng.seed = 21; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); mat.set_shader_parameter("poster", Tex.load2d("res://data/city/posters.ktx2")); mat.set_shader_parameter("covers", Tex.load2d("res://data/city/covers_a.ktx2", 0)); mat.set_shader_parameter("covers_n", Tex.load2d("res://data/city/covers_n.ktx2", 0)); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]; var shade := ShaderMaterial.new(); shade.shader = load("res://shaders/shade.gdshader"); shade.set_shader_parameter("inset", 0.004)
+	city = c; crowd = cr; quality = q; _rng.seed = 21; _rb.seed = 5; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mat = Surf.mat("street"); mat.set_shader_parameter("atlas", Tex.load2d("res://data/city/props.ktx2", 0)); mat.set_shader_parameter("fit", Tex.load2d("res://data/city/fit.ktx2", 0)); mat.set_shader_parameter("poster", Tex.load2d("res://data/city/posters.ktx2")); mat.set_shader_parameter("covers", Tex.load2d("res://data/city/covers_a.ktx2", 0)); mat.set_shader_parameter("covers_n", Tex.load2d("res://data/city/covers_n.ktx2", 0)); var pane := Surf.mat("pane"); var g: float = [0.45, 0.7, 1.0, 1.4][q]; var shade := ShaderMaterial.new(); shade.shader = load("res://shaders/shade.gdshader"); shade.set_shader_parameter("inset", 0.004); var bars := ShaderMaterial.new(); bars.shader = load("res://shaders/shade_rail.gdshader")
 	for n: String in KIND:
 		var K: Array = KIND[n]; var e := {r0 = K[0] * g, r1 = K[1] * g, ts = clampf(K[1] * g / 5.0, 24.0, 96.0), tiles = {}, mm = [], cap = [0, 0, 0]}; _names.append(n); _k[n] = e
 		for l in 2:
 			var me: ArrayMesh = _flat(1.5, 27.0) if n == "pit" else load("res://data/city/props/%s_%d.res" % [n, l])
 			for s in me.get_surface_count(): me.surface_set_material(s, pane if me.surface_get_name(s) == "pane" else mat)
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.custom_aabb = AABB(Vector3(-16400, -10, -16400), Vector3(32800, 400, 32800)); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 and q > 0 and n != "drive" and n != "pit" and not n in HEAVY else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi); e.mm.append(mm)
-			if l == 1 and n in HEAVY and q > 0: var sm := mm.duplicate() as MultiMesh; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(si); e.mm.append(sm)
-	_streets(); _signals(t); _squares(); _trunks(); _gardens(t); st.enter(self); add_child(glows); glows.build()
-func _exit_tree() -> void: st.free_all()
+			if l == 1 and n in HEAVY and q > 0: var sm := mm.duplicate() as MultiMesh; var si := MultiMeshInstance3D.new(); si.multimesh = sm; si.material_override = bars if n == "balcony" or n == "escape" else shade; si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; si.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(si); e.mm.append(sm)
+	_streets(); _signals(t); _squares(); _trunks(); _gardens(t); st.enter(self); add_child(glows); glows.build(); fit = Fittings.new(c, self, 240.0 * g)
+func _exit_tree() -> void: st.free_all(); fit.free_all()
+func refresh() -> void: _dirty = _names.size()
 ## a square lying on the ground, for grates
 static func _flat(size: float, kind: float) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); var h := size * 0.5; a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
@@ -30,13 +33,20 @@ func put(kind: String, x: float, z: float, yaw := 0.0, s := 1.0, custom := Color
 	var e: Dictionary = _k[kind]; var k := Vector2i(floori(x / e.ts), floori(z / e.ts)); if not e.tiles.has(k): e.tiles[k] = PackedFloat32Array()
 	var c := cos(yaw) * s; var n := sin(yaw) * s; e.tiles[k].append_array([c, 0.0, n, x, 0.0, s, 0.0, y, -n, 0.0, c, z, custom.r, custom.g, custom.b, custom.a])
 	var K: Array = KIND[kind]; if K[2] > 0.0: st.box(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + K[3] * s * 0.5, z)), Vector3(K[2], K[3] * s * 0.5, K[2]))
+## the same with a different scale along each axis
+func put3(kind: String, x: float, y: float, z: float, yaw: float, sx: float, sy: float, sz: float, custom: Color) -> void:
+	var e: Dictionary = _k[kind]; var k := Vector2i(floori(x / e.ts), floori(z / e.ts)); if not e.tiles.has(k): e.tiles[k] = PackedFloat32Array()
+	var c := cos(yaw); var n := sin(yaw); e.tiles[k].append_array([c * sx, 0.0, n * sz, x, 0.0, sy, 0.0, y, -n * sx, 0.0, c * sz, z, custom.r, custom.g, custom.b, custom.a])
 ## hedges, fences, drives, sheds and cars at home, from tools/city/houses.py
 func _gardens(t: Traffic) -> void:
 	var g := World.bytes("res://data/city/gardens.bin").to_float32_array()
 	for i in range(0, g.size(), 8):
 		var k := int(g[i]); var x := g[i + 1]; var y := g[i + 2]; var z := g[i + 3]; var a := g[i + 4]; var sx := g[i + 5]; var sz := g[i + 6]; var v := g[i + 7]
 		if k == 30: st.box(Transform3D(Basis(Vector3.UP, a), Vector3(x, y + v * 0.5, z)), Vector3(sx, v * 0.5, sz)); continue
-		if k == 7: t.add_home(Vector3(x, y, z), a, v); continue
+		if k == 7:
+			if _rb.randf() < 0.07: put("cover", x, z, a, 1.0, Color(0, 0, 0, 0), y); st.box(Transform3D(Basis(Vector3.UP, a), Vector3(x, y + 0.65, z)), Vector3(0.85, 0.65, 2.1))
+			else: t.add_home(Vector3(x, y, z), a, v)
+			continue
 		if k > 19: st.box(Transform3D(Basis.IDENTITY, Vector3(x, y + 1.6, z)), Vector3(0.15, 1.6, 0.15)); continue
 		var n: String = GARDEN[k]; var e: Dictionary = _k[n]; var key := Vector2i(floori(x / e.ts), floori(z / e.ts)); if not e.tiles.has(key): e.tiles[key] = PackedFloat32Array()
 		var c := cos(a); var s := sin(a); var sy := sx if k == 3 else 1.0; e.tiles[key].append_array([c * sx, 0.0, s * sz, x, 0.0, sy, 0.0, y, -s * sx, 0.0, c * sz, z, v if k == 6 else 0.0, 0.35 + v * 0.45 if k == 1 else v, 0.0, 0.0])
@@ -67,7 +77,9 @@ func _streets() -> void:
 				u = _rng.randf()
 				if u < (0.42 if zone == 4 else (0.26 if busy and hw > 8.0 else 0.06)): p = at.call((j + 0.38) * st, 0.95); put("bench", p.x, p.y, yaw + PI); _solid(p.x, p.y, yaw + PI, Vector3(0.9, 0.42, 0.28)); if busy: seats.append([p, yaw + PI, 1])
 				if j > 0 and hw > 8.0 and L > 80.0 and j == n / 2 and _rng.randf() < (0.7 if busy else 0.4) and zone != 5: p = at.call(j * st, 1.35); put("shelter", p.x, p.y, yaw); _shelter(p, yaw)
-				elif j > 0 and _rng.randf() < 0.30 and zone != 4: p = at.call(j * st + 0.8, 0.55); put("cabinet", p.x, p.y, yaw)
+				elif j > 0 and _rng.randf() < 0.30 and zone != 4: p = at.call(j * st + 0.8, 0.55); var bx := _rb.randf(); put("cabinet" if bx < 0.4 else ("box1" if bx < 0.72 else "box2"), p.x, p.y, yaw)
+				if j % 3 == 1 and _rb.randf() < 0.8: p = at.call((j + 0.24) * st, 0.42); put("hydrant" if _rb.randf() < 0.6 else "aged", p.x, p.y, yaw + _rb.randf_range(-0.3, 0.3))
+				if (busy or zone == 5) and zone != 4 and _rb.randf() < 0.09: p = at.call((j + 0.72) * st, 0.80); put("bags", p.x, p.y, yaw + (PI if _rb.randf() < 0.5 else 0.0) + _rb.randf_range(-0.2, 0.2))
 			if old or L < 40.0: continue
 			var q: Vector2 = at.call(L - 9.0, 0.45) if s == 1 or s == 2 else at.call(9.0, 0.45); var face: float = [0.0, PI, -PI / 2, PI / 2][s]              # faces the cars on this side
 			if _rng.randf() < 0.55: put(["park", "park", "limit"][_rng.randi() % 3], q.x, q.y, face)
@@ -153,7 +165,7 @@ func update(cam: Vector3, fwd: Vector3, night: float) -> void:
 	for i in get_child_count(): var n: Node3D = get_child(i); if n != glows and n.visible != on: n.visible = on
 	glows.visible = night > 0.02
 	if not on: return
-	mat.set_shader_parameter("clock", fposmod(crowd.clock, 48.0))
+	mat.set_shader_parameter("clock", fposmod(crowd.clock, 48.0)); fit.update(cam)
 	if cam.distance_squared_to(_cam) > 36.0 or fwd.dot(_fwd) < 0.965:
 		if cam.distance_squared_to(_cam) > 1e4: _dirty = 0; _cam = cam; _fwd = fwd; for n: String in _names: _fill(n)
 		else: _dirty = _names.size(); _cam = cam; _fwd = fwd
@@ -170,7 +182,7 @@ func _fill(name_: String) -> void:
 			if fine and d < rs:
 				var T: PackedFloat32Array = e.tiles[k]
 				for o in range(0, T.size(), 16):
-					var a := T.slice(o, o + 16); var dd := Vector3(a[3] - _cam.x, _cam.y - _ty, a[11] - _cam.z).length(); out[0 if dd < e.r0 else 1].append_array(a)
+					var a := T.slice(o, o + 16); var dd := Vector3(a[3] - _cam.x, _cam.y - a[7], a[11] - _cam.z).length(); out[0 if dd < e.r0 else 1].append_array(a)
 					if dd < rs: out[2].append_array(a)
 			else: out[0 if d < e.r0 else 1].append_array(e.tiles[k])
 	for l in e.mm.size():

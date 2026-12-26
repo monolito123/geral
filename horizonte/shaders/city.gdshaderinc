@@ -60,13 +60,14 @@ float city_open(vec3 p) {
 	return 1.0 - 0.42 * smoothstep(-2.0, 24.0, a - y) - 0.16 * smoothstep(0.0, 60.0, b * 1.6 - y);
 }
 vec3 sky_at(vec3 d, float h) { return textureLod(sky_src, sky_uv(d, h), 0.0).rgb; }
-// what a pane mirrors: the house fronts across the street with the sky above them, or low woods in open country
+// what a pane mirrors: the house fronts that stand across the street (their height comes from the roof map) or trees, with the sky above them
 // rgb: what stands across, a: how much of it is sky
 vec4 across(vec3 r, vec3 p, float open) {
-	vec3 lit = sky_at(vec3(0.0, 1.0, 0.0), p.y) * 0.42 + sun_rad * 0.07 * max(sun_dir.y, 0.0); bool ax = abs(r.x) > abs(r.z); vec3 h = p + r * (18.0 / max(ax ? abs(r.x) : abs(r.z), 0.05));
-	float c = ax ? h.z : h.x, lot = floor(c / 14.0), sd = lot * 3.1 + floor((ax ? p.x : p.z) / 50.0) * 13.0 + (r.x + r.z > 0.0 ? 7.0 : 0.0), a = h11(sd), fr = c - lot * 14.0, in_city = smoothstep(1.0, 0.72, open), top = mix(1.5 + 3.0 * a, 13.0 + 34.0 * a * a, in_city), y = h.y - mix(p.y, STREET, step(0.01, in_city)), fd = min(fwidth(c), 0.5);
-	float up = smoothstep(top - 0.3 - fd, top + 0.3 + fd, y); vec3 wall = mix(vec3(0.46, 0.38, 0.30), vec3(0.32, 0.33, 0.35), h11(sd * 1.7 + 2.0)) * (0.55 + 0.7 * h11(sd * 2.3 + 5.0)); vec2 g = fract(vec2(fr / 2.8, (y - 4.2) / 3.3)); float win = smoothstep(0.24, 0.27, g.x) * smoothstep(0.76, 0.73, g.x) * smoothstep(0.22, 0.25, g.y) * smoothstep(0.80, 0.77, g.y); if (y < 3.9) win = smoothstep(0.5, 0.9, y) * smoothstep(3.6, 3.3, y) * step(0.08, g.x) * step(g.x, 0.92);
-	win = mix(win, 0.25, smoothstep(0.35, 1.2, fd)); vec3 b = mix(vec3(0.06, 0.08, 0.045), mix(wall, vec3(0.09, 0.11, 0.13), win), in_city); b = mix(vec3(0.11, 0.11, 0.115), b, smoothstep(-0.05, 0.05, y)); return vec4(b * lit, up);
+	vec3 lit = sky_at(vec3(0.0, 1.0, 0.0), p.y) * 0.42 + sun_rad * 0.07 * max(sun_dir.y, 0.0); bool ax = abs(r.x) > abs(r.z); vec3 g3 = r / max(ax ? abs(r.x) : abs(r.z), 0.05), h = p + g3 * 18.0;
+	vec2 c1 = city_uv(p.xz + g3.xz * 21.0), c2 = city_uv(p.xz + g3.xz * 34.0); bool town = all(greaterThan(c1, vec2(0.0))) && all(lessThan(c1, vec2(1.0))); float a1 = town ? textureLod(w_city, c1, 1.6).r * 255.0 : 0.0, a2 = town ? textureLod(w_city, c2, 1.6).r * 255.0 : 0.0, roof = max(a1, a2), built = smoothstep(4.0, 9.0, roof); if (a1 < roof - 3.0) h = p + g3 * 28.0;
+	float c = ax ? h.z : h.x, lot = floor(c / 14.0), sd = lot * 3.1 + floor((ax ? p.x : p.z) / 50.0) * 13.0 + (r.x + r.z > 0.0 ? 7.0 : 0.0), a = h11(sd), fr = c - lot * 14.0, y = h.y - mix(p.y, STREET, step(0.01, built)), fd = min(fwidth(c), 0.5);
+	vec4 d = textureLod(w_detail, vec2(c / 23.0, y / 19.0), 0.0); float top = mix(town ? 5.0 + 5.0 * d.r : 1.5 + 3.0 * a, roof + 0.6, built), up = smoothstep(top - 0.3 - fd - 1.2 * (1.0 - built) * d.g, top + 0.3 + fd, y); vec3 wall = mix(vec3(0.46, 0.38, 0.30), vec3(0.32, 0.33, 0.35), h11(sd * 1.7 + 2.0)) * (0.55 + 0.7 * h11(sd * 2.3 + 5.0)); vec2 g = fract(vec2(fr / 2.8, (y - 4.2) / 3.3)); float win = smoothstep(0.24, 0.27, g.x) * smoothstep(0.76, 0.73, g.x) * smoothstep(0.22, 0.25, g.y) * smoothstep(0.80, 0.77, g.y); if (y < 3.9) win = smoothstep(0.5, 0.9, y) * smoothstep(3.6, 3.3, y) * step(0.08, g.x) * step(g.x, 0.92);
+	win = mix(win, 0.25, smoothstep(0.35, 1.2, fd)); vec3 leaf = vec3(0.045, 0.062, 0.030) * (0.45 + 1.3 * d.g), b = mix(leaf, mix(wall, vec3(0.09, 0.11, 0.13), win), built); b = mix(vec3(0.11, 0.11, 0.115), b, smoothstep(-0.05, 0.05, y)); return vec4(b * lit, up);
 }
 vec3 mirror(vec3 r, vec3 p, float open) { vec4 m = across(r, p, open); return mix(m.rgb, sky_at(vec3(r.x, max(r.y, 0.02), r.z), p.y), m.a); }
 // normal map without stored tangents
