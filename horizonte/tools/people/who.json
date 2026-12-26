@@ -1,0 +1,104 @@
+{
+ "Male_Adult_05": {
+  "id": "hero_m",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_05",
+  "hero": true
+ },
+ "Female_Adult_04": {
+  "id": "hero_f",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_04",
+  "hero": true
+ },
+ "Male_Adult_02": {
+  "id": "m0",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_02"
+ },
+ "Male_Adult_03": {
+  "id": "m1",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_03"
+ },
+ "Male_Adult_04": {
+  "id": "m2",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_04"
+ },
+ "Male_Adult_06": {
+  "id": "m3",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_06"
+ },
+ "Male_Adult_07": {
+  "id": "m4",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_07"
+ },
+ "Male_Adult_08": {
+  "id": "m5",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_08"
+ },
+ "Male_Adult_12": {
+  "id": "m6",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_12"
+ },
+ "Male_Adult_13": {
+  "id": "m7",
+  "sex": "m",
+  "dir": "Adults/Male_Adult_13"
+ },
+ "Business_Male_02": {
+  "id": "m8",
+  "sex": "m",
+  "dir": "Professions/Business_Male_02"
+ },
+ "Business_Male_07": {
+  "id": "m9",
+  "sex": "m",
+  "dir": "Professions/Business_Male_07"
+ },
+ "Female_Adult_05": {
+  "id": "f0",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_05"
+ },
+ "Female_Adult_07": {
+  "id": "f1",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_07"
+ },
+ "Female_Adult_08": {
+  "id": "f2",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_08"
+ },
+ "Female_Adult_09": {
+  "id": "f3",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_09"
+ },
+ "Female_Adult_13": {
+  "id": "f4",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_13"
+ },
+ "Female_Adult_15": {
+  "id": "f5",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_15"
+ },
+ "Female_Adult_17": {
+  "id": "f6",
+  "sex": "f",
+  "dir": "Adults/Female_Adult_17"
+ },
+ "Business_Female_01": {
+  "id": "f7",
+  "sex": "f",
+  "dir": "Professions/Business_Female_01"
+ }
+}

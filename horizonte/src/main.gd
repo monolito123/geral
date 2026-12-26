@@ -9,6 +9,7 @@ var scatter := Scatter.new()
 var city := City.new()
 var roads := Roads.new()
 var sites := Sites.new()
+var crowd := Crowd.new()
 var cam := Camera3D.new()
 var args := {}
 var q := 2
@@ -20,7 +21,7 @@ func _ready() -> void:
 		var p := a.trim_prefix("--").split("=", true, 1); args[p[0]] = p[1] if p.size() > 1 else "1"
 	if args.has("test"): var t: Node3D = load("res://tests/phys.gd").new(); add_child(t); t.setup(args.test); return
 	q = int(args.get("q", "2")); await World.load_all(q == 0)
-	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); _debug()
+	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city)
 	cam.far = 120000.0; cam.near = 0.25; cam.fov = 60.0; add_child(cam); cam.make_current()
 	if args.has("shots"): await _shots()
 
@@ -39,14 +40,6 @@ func structure_below(p: Vector3) -> bool: return not get_world_3d().direct_space
 func ground_y(x: float, z: float) -> float:
 	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 600.0 + World.height(x, z), z), Vector3(x, -50.0, z), 1 | 2)); return maxf(World.height(x, z), h.position.y if not h.is_empty() else -50.0)
 
-func _debug() -> void:
-	if args.has("only"):
-		for c in flora.get_children():
-			var ring := c is MeshInstance3D
-			if (args["only"] != "ring") == ring: flora.remove_child(c)
-			elif args["only"] == "noshadow": c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			elif args["only"] == "lod1" and c.get_index() % 2 == 0: flora.remove_child(c)
-
 ## --shots=file.json : [{"out":..,"pos":[x,y,z] (y above ground if "agl"),"look":[yaw,pitch],"t":hour,"fov":..}]
 func _shots() -> void:
 	var L: Array = JSON.parse_string(FileAccess.get_file_as_string(args.shots))
@@ -61,6 +54,10 @@ func _shots() -> void:
 		vehicles.clear(); if s.has("veh"): await get_tree().physics_frame
 		for k: Array in s.get("veh", []): spawn(k[0], k[1], k[2], k[3], int(k[4]) if k.size() > 4 else 0, k[5] if k.size() > 5 else INF)
 		if s.has("in"): cam.reparent(vehicles[int(s["in"])]); cam.position = vehicles[int(s["in"])].seat; cam.rotation = Vector3(deg_to_rad(s.look[1]), deg_to_rad(-s.look[0]), 0); cam.near = 0.08
+		crowd.people = crowd.people.filter(func(p: Crowd.Person) -> bool: return not p.fixed)
+		for k: Array in s.get("ppl", []): crowd.add_fixed(k[0], Vector3(k[1], crowd.ground(k[1], k[2]) if City.inside(k[1], k[2]) else ground_y(k[1], k[2]), k[2]), deg_to_rad(k[3]), k[4])
+		for i in int(s.get("crowd", 0)): crowd.update(p, -cam.global_basis.z, 1.0 / 20.0, [])
+		crowd.update(p, -cam.global_basis.z, 0.0, [])
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
