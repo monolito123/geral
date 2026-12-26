@@ -31,24 +31,29 @@ void slabs(vec2 p, float size, float l, out vec3 c, out vec3 t) {
 uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D signs : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float relief_end = 0.0;
-float room_depth(vec2 x, vec2 g, float b, float l) { vec2 u = x + g * b; return textureLod(rooms, vec3(0.5 + u.x, 0.5 - u.y, l), 0.0).a; }
-// q: where the ray meets the pane, 0..1 from the lower left corner; k: its slope in room sizes per room depth; l: which room, + 100: mirrored. rgb and the depth reached
+// how deep the picture is at a point of the ray; walls, floor and ceiling lie exactly on the box 2 - 4 max(|u|, |v|) and never stop a ray, so that they stay flat and clean
+float room_depth(vec2 x, vec2 g, float b, float l, float lod) { vec2 u = x + g * b, m = abs(u); float d = textureLod(rooms, vec3(0.5 + u.x, 0.5 - u.y, l), lod).a; return d > min(2.0 - 4.0 * max(m.x, m.y), 1.0) - 0.06 ? 2.0 : d; }
+// q: where the ray meets the pane, 0..1 from the lower left corner; k: its slope in room sizes per room depth; l: which room, + 100: mirrored; lod: level that fits a pixel on the pane. rgb and the depth reached
 vec4 interior(vec2 q, vec2 k, float l, float lod, bool deep) {
 	if (l > 99.0) { l -= 100.0; q.x = 1.0 - q.x; k.x = -k.x; }
-	vec2 x = q - 0.5; k = mix(k, vec2(1e-4), lessThan(abs(k), vec2(1e-4))); vec2 e = (0.5 * sign(k) - x) / k; float s = min(min(e.x, e.y), 1.0), t = 2.0 * s / (1.0 + s);                          // where it leaves the empty box
+	k /= sqrt(1.0 + 0.55 * dot(k, k));                                                                  // steep looks are bent towards the front, where the picture was taken: less comes into view that it does not show
+	vec2 x = q - 0.5; k = mix(k, vec2(1e-4), lessThan(abs(k), vec2(1e-4))); vec2 e = (0.5 * sign(k) - x) / k, g = (k - x) * 0.5; float s = min(min(e.x, e.y), 1.0), t = 2.0 * s / (1.0 + s);                          // where it leaves the empty box
+	vec2 u = x + g * t;
 	if (deep) {
-		vec2 g = (k - x) * 0.5; float px = length(g * vec2(1024.0, 512.0)), n = clamp(ceil(px * t / 9.0), 8.0, 40.0), dt = t / n, a = 0.0, was = 1.0; bool hit = false;
+		// the relief is read at the level of the pixel too, so that outlines are smooth
+		float ld = clamp(lod - 0.6, 0.0, 4.0), tx = exp2(ld), px = length(g * vec2(1024.0, 512.0)), n = clamp(ceil(px * t / (9.0 * max(tx * 0.5, 1.0))), 6.0, 40.0), dt = t / n, a = 0.0, was = 1.0, st = 3.0 * tx / max(px, 20.0); bool hit = false; vec2 back = u;
 		for (float i = 0.0; i < n; i++) {
-			float b = a + dt, d = room_depth(x, g, b, l) - b;
+			float b = a + dt, d = room_depth(x, g, b, l, ld) - b;
 			if (d < 0.0 && was >= 0.0) {
-				float lo = a, hi = b; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; if (room_depth(x, g, m, l) < m) hi = m; else lo = m; }
-				float st = 3.0 / max(px, 20.0); if (room_depth(x, g, hi + st, l) - hi - st > -st * 1.6 - 0.02) { t = hi; hit = true; break; }      // a surface; otherwise the ray slips past the edge of something
+				float lo = a, hi = b; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; if (room_depth(x, g, m, l, ld) < m) hi = m; else lo = m; }
+				if (room_depth(x, g, hi + st, l, ld) - hi - st > -st * 1.6 - 0.02) { t = hi; u = x + g * t; hit = true; break; }      // a surface; otherwise the ray slips past the edge of something
+				back = x + g * max(lo - st, 0.0);                                                      // seen right beside the edge: stands in for what is hidden behind it
 			}
 			was = d; a = b;
 		}
-		if (!hit && was < -0.02) lod = max(lod, 4.0);                                                 // what the picture does not show: a soft guess
+		if (!hit && was < -0.02) { u = back; lod = max(lod, 3.0); }
 	}
-	return vec4(textureLod(rooms, vec3(0.5 + x.x * (1.0 - t * 0.5) + k.x * t * 0.5, 0.5 - x.y * (1.0 - t * 0.5) - k.y * t * 0.5, l), lod).rgb, t);
+	return vec4(textureLod(rooms, vec3(0.5 + u.x, 0.5 - u.y, l), max(lod + log2(1.0 - 0.45 * t), 0.0)).rgb, t);
 }
 // a name of the sign sheet: distance to the edge of the letters in cell widths, positive inside. u: 0..1 across the cell, i: number of the name
 float lettering(vec2 u, float i, float fu) { if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return -1.0; return (textureLod(signs, vec2((mod(i, 2.0) + clamp(u.x, 0.002, 0.998)) * 0.5, (floor(i * 0.5) + 1.0 - clamp(u.y, 0.01, 0.99)) / 20.0), log2(max(fu * 512.0, 1.0))).r - 0.5) * 10.0 / 512.0; }
@@ -60,14 +65,20 @@ float city_open(vec3 p) {
 	return 1.0 - 0.42 * smoothstep(-2.0, 24.0, a - y) - 0.16 * smoothstep(0.0, 60.0, b * 1.6 - y);
 }
 vec3 sky_at(vec3 d, float h) { return textureLod(sky_src, sky_uv(d, h), 0.0).rgb; }
-// what a pane mirrors: the house fronts that stand across the street (their height comes from the roof map) or trees, with the sky above them
-// rgb: what stands across, a: how much of it is sky
+// one row of house fronts, or of trees where nothing is built, as a pane mirrors it. The height comes from the roof map once for every lot of 14 m, so that roofs step along straight lines
+// h: where the ray crosses the row, behind: from there to the middle of the houses. rgb: colour without light, a: how much passes above it
+vec4 row_of(vec3 p, vec3 h, bool ax, vec2 behind, float lod, float side, float fd) {
+	float c = ax ? h.z : h.x, lot = floor(c / 14.0), mid = (lot + 0.5) * 14.0, fr = c - lot * 14.0; vec2 at = city_uv(ax ? vec2(h.x + behind.x, mid) : vec2(mid, h.z + behind.y)); bool town = all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)));
+	float roof = town ? textureLod(w_city, at, lod).r * 255.0 : 0.0, built = step(6.0, roof), sd = lot * 3.1 + floor((ax ? p.x : p.z) / 50.0) * 13.0 + side, a = h11(sd), y = h.y - mix(p.y, STREET, built);
+	vec4 d = textureLod(w_detail, vec2(c / 23.0, y / 19.0), 0.0); float top = mix(town ? 5.0 + 5.0 * d.r : 1.5 + 3.0 * a, roof + 0.6, built), up = smoothstep(top - 0.3 - fd - 1.2 * (1.0 - built) * d.g, top + 0.3 + fd, y); vec3 wall = mix(vec3(0.46, 0.38, 0.30), vec3(0.32, 0.33, 0.35), h11(sd * 1.7 + 2.0)) * (0.55 + 0.7 * h11(sd * 2.3 + 5.0));
+	vec2 g = fract(vec2(fr / 2.8, (y - 4.2) / 3.3)); float win = smoothstep(0.24, 0.27, g.x) * smoothstep(0.76, 0.73, g.x) * smoothstep(0.22, 0.25, g.y) * smoothstep(0.80, 0.77, g.y); if (y < 3.9) win = smoothstep(0.5, 0.9, y) * smoothstep(3.6, 3.3, y) * step(0.08, g.x) * step(g.x, 0.92);
+	win = mix(win, 0.25, smoothstep(0.35, 1.2, fd)); vec3 leaf = vec3(0.045, 0.062, 0.030) * (0.45 + 1.3 * d.g), b = mix(leaf, mix(wall, vec3(0.09, 0.11, 0.13), win), built); return vec4(mix(vec3(0.11, 0.11, 0.115), b, smoothstep(-0.05, 0.05, y)), up);
+}
+// what a pane mirrors: the near row across the street and, above it, the one behind. rgb: what stands there, a: how much of it is sky
 vec4 across(vec3 r, vec3 p, float open) {
-	vec3 lit = sky_at(vec3(0.0, 1.0, 0.0), p.y) * 0.42 + sun_rad * 0.07 * max(sun_dir.y, 0.0); bool ax = abs(r.x) > abs(r.z); vec3 g3 = r / max(ax ? abs(r.x) : abs(r.z), 0.05), h = p + g3 * 18.0;
-	vec2 c1 = city_uv(p.xz + g3.xz * 21.0), c2 = city_uv(p.xz + g3.xz * 34.0); bool town = all(greaterThan(c1, vec2(0.0))) && all(lessThan(c1, vec2(1.0))); float a1 = town ? textureLod(w_city, c1, 1.6).r * 255.0 : 0.0, a2 = town ? textureLod(w_city, c2, 1.6).r * 255.0 : 0.0, roof = max(a1, a2), built = smoothstep(4.0, 9.0, roof); if (a1 < roof - 3.0) h = p + g3 * 28.0;
-	float c = ax ? h.z : h.x, lot = floor(c / 14.0), sd = lot * 3.1 + floor((ax ? p.x : p.z) / 50.0) * 13.0 + (r.x + r.z > 0.0 ? 7.0 : 0.0), a = h11(sd), fr = c - lot * 14.0, y = h.y - mix(p.y, STREET, step(0.01, built)), fd = min(fwidth(c), 0.5);
-	vec4 d = textureLod(w_detail, vec2(c / 23.0, y / 19.0), 0.0); float top = mix(town ? 5.0 + 5.0 * d.r : 1.5 + 3.0 * a, roof + 0.6, built), up = smoothstep(top - 0.3 - fd - 1.2 * (1.0 - built) * d.g, top + 0.3 + fd, y); vec3 wall = mix(vec3(0.46, 0.38, 0.30), vec3(0.32, 0.33, 0.35), h11(sd * 1.7 + 2.0)) * (0.55 + 0.7 * h11(sd * 2.3 + 5.0)); vec2 g = fract(vec2(fr / 2.8, (y - 4.2) / 3.3)); float win = smoothstep(0.24, 0.27, g.x) * smoothstep(0.76, 0.73, g.x) * smoothstep(0.22, 0.25, g.y) * smoothstep(0.80, 0.77, g.y); if (y < 3.9) win = smoothstep(0.5, 0.9, y) * smoothstep(3.6, 3.3, y) * step(0.08, g.x) * step(g.x, 0.92);
-	win = mix(win, 0.25, smoothstep(0.35, 1.2, fd)); vec3 leaf = vec3(0.045, 0.062, 0.030) * (0.45 + 1.3 * d.g), b = mix(leaf, mix(wall, vec3(0.09, 0.11, 0.13), win), built); b = mix(vec3(0.11, 0.11, 0.115), b, smoothstep(-0.05, 0.05, y)); return vec4(b * lit, up);
+	vec3 lit = sky_at(vec3(0.0, 1.0, 0.0), p.y) * 0.42 + sun_rad * 0.07 * max(sun_dir.y, 0.0); bool ax = abs(r.x) > abs(r.z); vec3 g3 = r / max(ax ? abs(r.x) : abs(r.z), 0.05), h1 = p + g3 * 18.0, h2 = p + g3 * 36.0; float side = r.x + r.z > 0.0 ? 7.0 : 0.0, f1 = min(fwidth(ax ? h1.z : h1.x), 0.5), f2 = min(fwidth(ax ? h2.z : h2.x), 0.5);
+	vec4 m = row_of(p, h1, ax, sign(r.xz) * 5.0, 1.3, side, f1); if (m.a > 0.01) { vec4 q = row_of(p, h2, ax, sign(r.xz) * 6.0, 1.6, side + 3.0, f2); float a = m.a * q.a; m = vec4(mix(m.rgb, q.rgb, m.a * (1.0 - q.a) / max(1.0 - a, 1e-3)), a); }
+	return vec4(m.rgb * lit, m.a);
 }
 vec3 mirror(vec3 r, vec3 p, float open) { vec4 m = across(r, p, open); return mix(m.rgb, sky_at(vec3(r.x, max(r.y, 0.02), r.z), p.y), m.a); }
 // normal map without stored tangents
