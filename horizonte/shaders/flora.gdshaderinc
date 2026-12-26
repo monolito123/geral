@@ -20,3 +20,5 @@ vec3 sway(vec3 base, float h, float k, float ph) {
 	return vec3(wind.x, 0.0, wind.y) * lean + (vec3(wind.x, 0.4, wind.y) * b + vec3(s.x, 0.7, s.y) * c * 0.35) * k * w * g * 0.055;
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
+// leaves in the sun are a duller green than their scans
+vec3 leafy(vec3 c, float k) { return mix(vec3(dot(c, vec3(0.28, 0.65, 0.07))), c, k); }

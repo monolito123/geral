@@ -57,12 +57,17 @@ void fragment() {
 	nb += (d1.xy * 2.0 - 1.0) * amp * 0.42 * (1.0 - smoothstep(2500.0, 6000.0, dist)) + (d2.xy * 2.0 - 1.0) * (0.05 + amp * 0.12);
 	vec3 n = vec3(nb.x, sqrt(max(1.0 - dot(nb, nb), 0.04)), nb.y); n = normalize(n);
 	float slope = 1.0 - n.y, var = d1.b * 0.6 + d2.b * 0.4, var2 = d2.b;
+	// the satellite map blurs snow into rock: pull them apart again, and let snow lie higher up
+	float sr = clamp(ctl.r + smoothstep(780.0, 1500.0, wp.y + (d2.b - 0.5) * 420.0) * (0.75 - smoothstep(0.10, 0.34, slope) * 0.9) * (1.0 - ctl.b), 0.0, 1.0), sn = 0.0;
+	if (sr > 0.02) {
+		float brk = (var - 0.5) * 0.9 + (texture(cloud_shadow, wp.xz / 190.0).g - 0.5) * 0.7 + (0.16 - slope) * 0.8; sn = smoothstep(0.40, 0.60, sr + brk * smoothstep(0.0, 0.30, sr) * smoothstep(1.02, 0.62, sr));
+		macro = clamp(macro + (sn - ctl.r) * vec3(0.66, 0.70, 0.76), vec3(0.030, 0.028, 0.026), vec3(0.90)); ctl.r = sn;
+	}
 	// what the ground is made of
 	float sand = smoothstep(0.62, 0.92, ctl.b), red = smoothstep(0.12, 0.42, ctl.b) * (1.0 - sand), tmp = 1.0 - sand - red;
 	float steep = smoothstep(0.17, 0.30, slope + (var - 0.5) * 0.10), sheer = smoothstep(0.30, 0.46, slope + (var2 - 0.5) * 0.12);
 	float bare = clamp(ctl.g * 1.15 + (var - 0.5) * 0.35 * ctl.g, 0.0, 1.0), fo = clamp(veg.r * 1.5, 0.0, 1.0);
-	float snow = smoothstep(0.30, 0.62, ctl.r + (0.18 - slope) * 0.5 * step(0.04, ctl.r) + (var - 0.5) * 0.30);
-	snow = max(snow, smoothstep(0.75, 0.95, ctl.r)) * (1.0 - sheer * 0.85);
+	float snow = sn;
 	float nr = 1.0 - snow; steep *= 1.0 - fo * 0.45 * (1.0 - sheer);
 	float near = 1.0 - smoothstep(detail_end * 0.25, detail_end, dist);
 	float mid = 1.0 - smoothstep(detail_end * 2.0, detail_end * 9.0, dist);

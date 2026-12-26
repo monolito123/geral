@@ -77,19 +77,23 @@ void fragment() {
 	foam = max(foam, smoothstep(0.30, 0.85, wk * 1.05 + (0.52 - ft) * 0.9 * step(0.02, wk)) * 0.92); foam *= 1.0 - smoothstep(2500.0, 6000.0, dist);
 	// reflection: the real sky map, then the relief marched on the height map
 	vec3 R = reflect(-V, normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.72))); R.y = abs(R.y) + 0.002; R = normalize(R);
-	vec4 refl = vec4(0.0); float shadow_r = 1.0;
+	vec4 refl = vec4(0.0);
 	if (reflect_steps > 0 && R.y < 0.75) {
-		float t = 40.0, st = 0.0, pd = 0.0, pt = 0.0; bool hit = false; vec3 q;
-		for (int i = 0; i < reflect_steps; i++) {
-			q = wp + R * t; if (q.y > 2330.0) break; float hh = textureLod(low_h, world_uv(q.xz), 0.0).r - 2.5, dd = q.y - hh;
-			if (dd < 0.0) { hit = true; t = mix(pt, t, clamp(pd / max(pd - dd, 1e-3), 0.0, 1.0)); break; }
-			pd = dd; pt = t; t += max(dd * 0.75, t * 0.34);
+		int steps = lake ? 12 : reflect_steps; float t = lake ? 14.0 : 40.0, gf = pow(150.0, 1.0 / float(steps)) - 1.0, pd = 0.0, pt = 0.0, km = 1e3; int left = -1; vec3 q, qm = wp + R * 40.0, qh = qm;
+		for (int i = 0; i < steps + 2; i++) {
+			q = wp + R * t; if (q.y > 2330.0 || left == 0 || (left < 0 && i >= steps)) break; float hh; if (lake) hh = ground(q.xz) - 0.5; else { hh = textureLod(low_h, world_uv(q.xz), 0.0).r; hh -= 6.0 + 16.0 * exp(-max(hh, 0.0) / 18.0); }      // low coasts only show as a thin line
+			float dd = q.y - hh, k = dd / t;
+			if (k < km) { km = k; qm = q; }
+			if (left > 0) left--; else if (dd < 0.0) { left = 2; qh = wp + R * mix(pt, t, lake ? clamp(pd / max(pd - dd, 1e-3), 0.0, 1.0) : 1.0); }
+			pd = dd; pt = t; t += max(dd * 0.75, t * gf);
 		}
-		if (hit) {
-			q = wp + R * t; vec2 u = world_uv(q.xz); float my = textureLod(w_macro_y, u, 3.0).r; vec3 mc = textureLod(w_macro_c, u, 2.0).rgb; float co = mc.r - 0.502, cg = mc.g - 0.502;
+		float w = 0.022 + 0.075 * smoothstep(10.0, 500.0, dist), cov = smoothstep(w, -w, km);      // km: clearance above the relief as an angle
+		if (cov > 0.004) {
+			q = left >= 0 ? qh : qm; vec2 u = world_uv(q.xz + normalize(R.xz + 1e-5) * (lake ? 22.0 : 75.0));      // a little inland, past the water's own colour
+			 float my = textureLod(w_macro_y, u, 3.0).r; vec3 mc = textureLod(w_macro_c, u, 2.0).rgb; float co = mc.r - 0.502, cg = mc.g - 0.502;
 			vec3 al = to_lin(vec3(my + co - cg, my + cg, my - co - cg)); vec2 nn = textureLod(w_normal, u, 2.0).rg * 2.0 - 1.0; vec3 tn = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), 0.05)), nn.y);
 			vec3 J = textureLod(sky_src, vec2(0.5, 0.80), 0.0).rgb; vec3 tint; vec4 ap = aerial(wp, q, tint);
-			vec3 c = al * (max(dot(tn, L), 0.0) * terrain_sun(u) * sun_rad + J * 1.15 * mc.b); refl = vec4(mix(c * tint, ap.rgb, ap.a), 1.0);
+			vec3 c = al * (max(dot(tn, L), 0.0) * terrain_sun(u) * sun_rad + J * 1.15 * mc.b); refl = vec4(mix(c * tint, ap.rgb, ap.a), cov);
 		}
 	}
 	RADIANCE = refl;                            // where nothing is hit the engine's sky reflection is used

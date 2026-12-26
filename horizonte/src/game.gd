@@ -179,7 +179,7 @@ func scene() -> void: set_time(16.5); set_weather("w_fair", true); _tour = 0.0; 
 
 func crashed(v: Vehicle) -> void:
 	if v != veh or busy: return
-	snd.crash(1.0); ui.toast(Lang.t("crash"), Lang.t("again")); await get_tree().create_timer(1.7).timeout
+	var q := v.global_position; var sea := q.y < World.water_level(q.x, q.z) + 1.5 and World.height(q.x, q.z) < World.water_level(q.x, q.z); fx.boom(q, sea); snd.crash(1.0); ui.toast(Lang.t("crash"), Lang.t("again")); await get_tree().create_timer(1.7).timeout
 	if veh != v or busy: return
 	var a := v as Aircraft; var h := _heading(-v.global_basis.z); var p := v.global_position; busy = true; await ui.fade(true); p.y = maxf(World.base_height(p.x, p.z), 0.0) + 700.0
 	for i in 8: p.y = maxf(p.y, World.base_height(p.x + sin(h) * i * 400.0, p.z - cos(h) * i * 400.0) + 500.0)
