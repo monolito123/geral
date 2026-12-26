@@ -1,6 +1,6 @@
 extends Node3D
 ## Builds the world and keeps it running around the camera. With --shots or --test it is only a test bench.
-var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new(); var traffic := Traffic.new()
+var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new(); var traffic := Traffic.new(); var props := Props.new()
 var cam := Camera3D.new(); var args := {}; var q := 2; var vehicles: Array[Vehicle] = []; var game: Game; var ui: UI; var _dolls: Array[Walker] = []; var _next := 0.0
 var _scale := 1.0; var _dyn := 1.0; var _gpu := 0.0; var _cpu := 0.0; var _hold := 4.0; var _best := 1.0
 
@@ -20,7 +20,7 @@ func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
 func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
 func build() -> void:
-	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd)
+	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
 
 ## everything around a point, at once
 func settle(p: Vector3) -> void:
@@ -37,7 +37,7 @@ func tick(dt: float) -> void:
 	for v in vehicles: if v.global_position.distance_squared_to(p) < 22500.0 and not v is Ship: th.append([v.global_position, v.linear_velocity, 2.4 if v is Car else 6.0, 1.05 if v is Car else 1.6, -v.global_basis.z])
 	var me := game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0); crowd.night = sky.dark; traffic.night = sky.dark; traffic.wet = sky.wetness
 	if game.mode != "photo" or dt > 0.0: traffic.update(p, fwd, dt, f, me, vehicles)
-	th.append_array(traffic.threats(p)); crowd.update(p, fwd, dt, th, me); if dt > 0.0: _dynamic(dt)
+	props.update(p, fwd, sky.dark); th.append_array(traffic.threats(p)); crowd.update(p, fwd, dt, th, me); if dt > 0.0: _dynamic(dt)
 
 # ---- quality -----------------------------------------------------------------------------------------------------
 ## a first guess from the name of the graphics chip and the memory; the settings can always override it
@@ -107,13 +107,14 @@ func _shots() -> void:
 		for k: Dictionary in s.get("dolls", []):
 			var w := Walker.new(k.get("sex", "m")); add_child(w); w.set_physics_process(false); w.set_process(false); w.place(Vector3(k.x, k.get("y", ground_y(k.x, k.z)), k.z), deg_to_rad(k.get("h", 0.0))); w.v = k.get("v", 0.0); w.swim = k.get("swim", false); w.air = k.get("air", 0.0); w.grounded = w.air == 0.0; w.look = Vector2(w.heading + k.get("gaze", 0.0), 0); w.phase = k.get("ph", 0.1); _dolls.append(w); await get_tree().physics_frame
 			for i in int(k.get("n", 30)): w._process(1.0 / 30.0)
-		crowd.people = crowd.people.filter(func(p: Crowd.Person) -> bool: return not p.fixed)
+		crowd.people = crowd.people.filter(func(p: Crowd.Person) -> bool: return not p.fixed or p.clip == 10)
 		for k: Array in s.get("ppl", []): crowd.add_fixed(k[0], Vector3(k[1], crowd.ground(k[1], k[2]) if City.inside(k[1], k[2]) else ground_y(k[1], k[2]), k[2]), deg_to_rad(k[3]), k[4])
 		for i in int(s.get("crowd", 0)): crowd.update(p, -cam.global_basis.z, 1.0 / 20.0, [])
 		crowd.update(p, -cam.global_basis.z, 0.0, []); traffic.night = sky.dark; traffic.wet = sky.wetness; traffic._first = true; traffic._pat = Vector3(1e9, 0, 0); for a in traffic.cars: traffic._leave(a)
 		traffic.on = s.get("traf", 0) > 0
 		for i in int(float(s.get("traf", 0)) * 15.0): crowd.clock += 1.0 / 15.0; traffic.update(p, -cam.global_basis.z, 1.0 / 15.0, p, Vector3(1e9, 0, 0), vehicles)
 		if s.get("traf", 0) > 0: print("traffic: ", traffic.report())
+		props._cam = Vector3(1e9, 0, 0); props.update(p, -cam.global_basis.z, sky.dark); if s.has("props"): print("props: ", props.report())
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

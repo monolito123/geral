@@ -95,6 +95,8 @@ func _cross(a: Auto) -> void:
 	a.L = maxf((2.0 * a.p0.distance_to(a.p2) + a.p0.distance_to(a.p1) + a.p1.distance_to(a.p2)) / 3.0, 0.5); a.t = maxf(over, 0.0)
 static func _bez(a: Auto, u: float) -> Vector2: return a.p0.lerp(a.p1, u).lerp(a.p1.lerp(a.p2, u), u)
 
+## crossings with signals: where two real streets meet
+func lights(n: int) -> bool: return N_deg[n] > 2 and N_h[n].x > 4.0 and N_h[n].y > 4.0
 static func _pack(c: Array) -> float: return roundf(sqrt(c[0]) * 63.0) + 64.0 * roundf(sqrt(c[1]) * 63.0) + 4096.0 * roundf(sqrt(c[2]) * 63.0)
 static func _pick(list: Array, u: float) -> Array:
 	var s := 0.0; for c: Array in list: s += c[3]
@@ -166,7 +168,7 @@ static func _idm(v: float, v0: float, gap: float, lv: float) -> float:
 static func _key(e: int, d: int, lane: int) -> int: return e * 4 + (d >> 1) * 2 + lane
 ## may this car drive onto the crossing now?
 func _free(a: Auto, ds: float) -> bool:
-	if N_deg[a.node] > 2:
+	if lights(a.node):
 		var n := N_pos[a.node]; var li := Crowd.light(n.x, n.y, crowd.clock); var ph := int(li.x); var z := a.d == 0 or a.d == 2
 		if not (ph == (0 if z else 2) or (ph == (1 if z else 3) and ds < a.v * a.v / 5.0 and li.y < 2.0)): return false
 	var turn := (a.nd - a.d) & 3; var tail: Array = _q.get(_key(a.ne, a.nd, a.nl), [])
@@ -238,7 +240,8 @@ func _look(a: Auto, D: Array) -> void:
 # ---- parked cars -------------------------------------------------------------------------------------------------
 static func _h(a: int, b: int) -> float: return fposmod(sin(float(a) * 12.9898 + float(b) * 78.233) * 43758.5453, 1.0)
 ## nobody parks where one of the player's vehicles waits
-func keep_clear(p: Vector3) -> void: _taken.append(p); _slots.clear(); _pat = Vector3(1e9, 0, 0)
+func keep_clear(p: Vector3) -> void:
+	if City.inside(p.x, p.z): _taken.append(p); _slots.clear(); _pat = Vector3(1e9, 0, 0)
 func _parked(e: int) -> PackedFloat32Array:                                      # x z angle kind paint
 	if _slots.has(e): return _slots[e]
 	var o := PackedFloat32Array(); var hw := E_hw[e]

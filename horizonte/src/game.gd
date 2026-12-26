@@ -30,8 +30,9 @@ static func _heading(f: Vector3) -> float: return atan2(f.x, -f.z)
 static func at(x: float, z: float, h := 0.0, y := INF) -> Transform3D: return Transform3D(Basis(Vector3.UP, -h), Vector3(x, y, z))
 
 func setup(world: Node3D) -> void:
-	w = world; cam = w.cam; me = Walker.new(cfg.sex); w.add_child(me); me.visible = false; me.set_physics_process(false)
+	w = world; cam = w.cam; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; me = Walker.new(cfg.sex); w.add_child(me); me.visible = false; me.set_physics_process(false)
 	for s: Array in Places.stations(w.crowd, w.sites.spawn): stations.append({kind = s[0], arg = s[1], at = s[2], v = null})
+	for s in stations: if s.kind == "car": w.traffic.keep_clear(s.at.origin)
 	fx = Fx.new(); w.add_child(fx); fx.setup(w.q); snd = Sound.new(); add_child(snd); snd.setup(self)
 
 # ---- beginnings ----------------------------------------------------------------------------------------------------
