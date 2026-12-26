@@ -75,7 +75,7 @@ func _render_callback(type: int, data: RenderData) -> void:
 	var st := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT; var c := &"horizonte"
 	if not b.has_texture(c, &"ao"):
 		for k: Array in [[&"ao", h], [&"ao2", h], [&"s1", q], [&"s2", q]]: b.create_texture(c, k[0], RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, st, RenderingDevice.TEXTURE_SAMPLES_1, k[1], 1, 1, true, false)
-		if not lite: b.create_texture(c, &"tmp", _rd.texture_get_format(col).format, RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT, RenderingDevice.TEXTURE_SAMPLES_1, s, 1, 1, true, false)
+	if not lite and not b.has_texture(c, &"tmp"): b.create_texture(c, &"tmp", _rd.texture_get_format(col).format, RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT, RenderingDevice.TEXTURE_SAMPLES_1, s, 1, 1, true, false)
 	var ao := b.get_texture(c, &"ao"); var ao2 := b.get_texture(c, &"ao2"); var s1 := b.get_texture(c, &"s1"); var s2 := b.get_texture(c, &"s2");
 	_run("ao", [_tex(0, _near, dep), _img(1, ao)], [h.x, h.y, tn.x, tn.y, n, f, h.y / (2.0 * tn.y), 3.0 if lite else 4.0], (h + Vector2i(7, 7)) / 8); _run("blur", [_tex(0, _near, ao), _img(1, ao2)], [h.x, h.y, 0.0, 0.0], (h + Vector2i(7, 7)) / 8)
 	var v := sd.get_cam_transform().basis.inverse() * sun; var uv := Vector2(0.5, 0.5); var on := 0.0

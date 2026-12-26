@@ -11,6 +11,7 @@ var haze := 1.0
 var storm := 0.0
 var cirrus := 0.55
 var mist := 0.0
+var flurry := 0.0                              # 1 where the rain falls as snow
 var wetness := 0.0
 var cloud_res := 768
 var tiles_per_frame := 2
@@ -146,8 +147,10 @@ func update(cam: Vector3, dt: float) -> void:
 	if use_moon: E = T * Vector3(0.55, 0.72, 1.0) * 0.0022 * smoothstep(-0.055, -0.16, dir.y)
 	else: E = T * SUN_E * PI * smoothstep(-0.03, 0.012, dir.y)
 	# weather in the air: rain fills it with haze, mist lies in the valley and swallows part of the sunlight
-	closed = smoothstep(0.55, 0.90, coverage) * (1.0 - smoothstep(2900.0, 4300.0, cam.y)); _hz = haze * (1.0 + 9.0 * closed) + 95.0 * storm * wetness + 14.0 * mist; var mx := mist * 0.012; var mh := lerpf(60.0, 300.0, storm)
-	if mist > 0.0 and (dt <= 0.0 or Engine.get_process_frames() % 12 == 0):
+	closed = smoothstep(0.55, 0.90, coverage) * (1.0 - smoothstep(2900.0, 4300.0, cam.y)); _hz = haze * (1.0 + 9.0 * closed) + 95.0 * storm * wetness
+	if dt <= 0.0 or Engine.get_process_frames() % 12 == 0: flurry = move_toward(flurry, 1.0 if World.snow(cam.x, cam.z) > 0.25 or cam.y > 900.0 else 0.0, 1.0 if dt <= 0.0 else dt * 4.0)
+	var thick := maxf(mist, 0.95 * flurry * storm * wetness); _hz += 14.0 * thick; var mx := thick * 0.012; var mh := lerpf(60.0, 300.0, storm)
+	if thick > 0.0 and (dt <= 0.0 or Engine.get_process_frames() % 12 == 0):
 		var lo := World.height(cam.x, cam.z)
 		for i in 8: lo = minf(lo, World.height(cam.x + cos(i * TAU / 8.0) * 350.0, cam.z + sin(i * TAU / 8.0) * 350.0))
 		_floor = maxf(lo, 0.0) if dt <= 0.0 else lerpf(_floor, maxf(lo, 0.0), 1.0 - exp(-dt * 12.0 / 6.0))

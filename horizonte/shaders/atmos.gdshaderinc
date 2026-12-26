@@ -32,7 +32,7 @@ vec4 aerial(vec3 cam, vec3 p, out vec3 tint) {
 	float mist = atm.y * path(cam.y - atm.w, p.y - atm.w, atm.z, d);
 	vec3 T = exp(-tau - mist);
 	vec3 J = textureLod(sky_src, sky_uv(vec3(dir.x, max(dir.y, -0.06), dir.z), cam.y), 0.0).rgb;
-	vec3 L = J * (1.0 - exp(-tau)); if (mist > 1e-4) L = L * exp(-mist) + mist_light(J) * (1.0 - exp(-mist));
+	vec3 L = J * (1.0 - exp(-tau)); if (mist > 1e-4) L = L * exp(-mist) + mist_light(textureLod(sky_src, sky_uv(vec3(dir.x, max(dir.y, 0.012), dir.z), cam.y), 0.0).rgb) * (1.0 - exp(-mist));      // mist glows like the sky just above the horizon
 	float a = 1.0 - dot(T, vec3(0.3333));
 	tint = T / max(1.0 - a, 1e-3);
 	return vec4(L / max(a, 1e-4), a);

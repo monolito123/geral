@@ -39,7 +39,7 @@ func setup(world: Node3D) -> void:
 # ---- beginnings ----------------------------------------------------------------------------------------------------
 func start(id: String) -> void:
 	match id:
-		"city": set_time(16.3); set_weather("w_fair", true); travel("walk", at(-1973.4, 11062.0, 0.0))
+		"city": set_time(16.3); set_weather("w_fair", true); travel("walk", at(-1971.9, 11062.0, 0.0))
 		"desert": set_time(17.0); set_weather("w_clear", true); var r := Places.road(Vector3(8700, 0, 4780)); travel("car", r[0])
 		"forest": set_time(9.2); set_weather("w_fair", true); var T: Transform3D = Places.road(Vector3(-9350, 0, 9300), -2.3)[0]; travel("car", Transform3D(T.basis * Basis(Vector3.UP, PI), T.origin))
 		"ice": set_time(14.2); set_weather("w_fair", true); travel("bush_air", at(-8300, -300, deg_to_rad(330), 2150.0))
@@ -56,6 +56,7 @@ func set_weather(k: String, now := false) -> void:
 func _apply_weather() -> void: var s: SkySystem = w.sky; s.coverage = _w[0]; s.cirrus = _w[1]; s.mist = _w[2]; s.wetness = _w[3]; s.storm = _w[4]
 
 ## to a named place of the map with one of its vehicles
+const FRONT := {airport = ["city", 482.0, -97.0, -1.95], ffield = ["forest", -418.0, -26.0, 2.56], dfield = ["desert", -238.0, -34.0, -1.92], gfield = ["glacier", -193.0, 0.0, 2.56]}      # in front of the plane that waits there
 func go(id: String, kind: String) -> void:
 	var p := Places.find(id); var T := at(p[3], p[4], deg_to_rad(p[5]))
 	if kind == "ship":
@@ -66,10 +67,9 @@ func go(id: String, kind: String) -> void:
 	elif kind != "walk":
 		for s in stations:
 			if s.kind == kind and Vector2(s.at.origin.x - p[3], s.at.origin.z - p[4]).length() < 420.0: T = s.at if s.v == null else s.v.global_transform; break
-	elif id in ["lighthouse", "pier"]: T = w.sites.spawn[id]
-	elif id == "airport": T = Places.field("city", 545.0, -150.0, -2.4)
-	elif id in ["ffield", "dfield", "gfield"]: var n: String = {ffield = "forest", dfield = "desert", gfield = "glacier"}[id]; var q: Dictionary = {forest = [-395.0, -14.0], desert = [-205.0, -60.0], glacier = [-168.0, 8.0]}; T = Places.field(n, q[n][0], q[n][1], 0.6)
-	elif id in ["dtown", "gvil", "ftown", "nvil"]: T = Places.road(Vector3(p[3], 0, p[4]), 4.4)[0]
+	elif id == "pier": T = w.sites.spawn[id]
+	elif FRONT.has(id): var q: Array = FRONT[id]; T = Places.field(q[0], q[1], q[2], q[3])
+	elif id == "dtown": T = Places.road(Vector3(p[3], 0, p[4]), 4.4)[0]
 	travel(kind, T)
 
 ## moves the player anywhere and waits until the ground there exists

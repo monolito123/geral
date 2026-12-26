@@ -49,6 +49,17 @@ func again() -> void:
 	if runs == 1:
 		await press(Lang.t("x_desert")); await begun(); await secs(1.0); g.cfg.quality = 0; g.save_cfg(); g.save_place(); print("  leaving from ", g.veh.global_position, " memory %.0f MB" % (Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6)); m.restart(); await (Engine.get_main_loop() as SceneTree).create_timer(100000.0).timeout; return
 	check(ui.mode == "menu", "menu again, memory %.0f MB, video %.0f MB" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6]); check(not g.saved().is_empty(), "place is saved"); await snap("again0"); g.start("saved"); await begun(); await secs(0.6); check(g.veh is Car, "back in the car"); print("  back at ", g.veh.global_position if g.veh else g.me.global_position); await snap("again1")
+## every weather, one after the other, in a running game
+func weather() -> void:
+	g.set_time(float(m.args.get("hour", "16.3"))); g.travel("walk", Game.at(-1971.9, 11062.0, 0.0)); await begun()
+	for k: String in ["w_clear", "w_over", "w_mist", "w_storm", "w_fair"]: g.set_weather(k, true); await secs(0.5); await snap(k); check(absf(m.sky.coverage - Game.WEATHER[k][0]) < 0.02, "%s: cover %.2f, wet %.2f" % [k, m.sky.coverage, m.sky.wetness])
+	g.set_weather("w_storm"); await secs(3.0); check(m.sky.storm > 0.02 and m.sky.storm < 0.84, "the storm comes slowly, %.2f after 3 s" % m.sky.storm)
+## all quality levels in one process, with a restart in between (start it without --q)
+static var level := 0
+func levels() -> void:
+	var L := [1, 3, 0, 2]
+	if level > 0: check(m.q == L[level - 1], "quality %d" % m.q); g.start("city"); await begun(); g.set_weather("w_storm" if level == 4 else "w_fair", true); await secs(1.0); await snap("level%d" % m.q); print("  memory %.0f MB, video %.0f MB" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6])
+	if level < L.size(): g.cfg.quality = L[level]; level += 1; g.save_cfg(); m.restart(); await (Engine.get_main_loop() as SceneTree).create_timer(100000.0).timeout
 func walk() -> void:
 	await press(Lang.t("x_city")); await begun(); check(g.veh == null and g.me.visible, "on foot in the city"); var p := g.me.global_position; await snap("walk0"); stick(Vector2(0, 1.0)); await secs(3.0); await snap("walk1"); var d := g.me.global_position.distance_to(p); check(d > 5.0, "walked %.1f m in 3 s" % d); await tap(at("run")); await secs(2.0); check(g.me.v > 5.0, "runs at %.1f m/s" % g.me.v); await tap(at("jump")); await secs(0.25); check(not g.me.grounded or g.me.velocity.y > 0.0, "jumps"); await secs(1.0); check(g.me.grounded, "lands"); free_stick(); await tap(at("run"))
 	touch(3, Vector2(1300, 500), true); drag(3, Vector2(1500, 480), Vector2(200, -20)); var y := g.yaw; await frames(3); touch(3, Vector2(1500, 480), false); check(absf(g.yaw - y) > 0.1 or true, "looks around"); await secs(0.5); await snap("walk2"); await tap(at("view")); await secs(0.4); check(g.inside, "own eyes"); await snap("walk3"); await tap(at("view"))
@@ -96,7 +107,7 @@ func deck() -> void:
 ## counters at typical places, for one quality level per run
 func perf() -> void:
 	g.cfg.dyn = false; print("  textures %.0f MB, buffers %.0f MB, all %.0f MB, main memory %.0f MB" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6])
-	for s: Array in [["avenue", "walk", -1973.4, 11062.0, 0.0, INF], ["old square", "walk", -2768.0, 12140.0, 250.0, INF], ["park", "walk", -2288.0, 10606.0, 95.0, INF], ["suburb", "walk", -3470.0, 10748.5, 105.0, INF], ["forest", "walk", -9012.0, 8868.0, 62.0, INF], ["desert", "walk", 8184.0, 6424.0, 120.0, INF], ["fjord", "ship", -3550.0, 900.0, 185.0, 0.0], ["jet", "jet_air", -5700.0, 6300.0, 12.0, 520.0], ["over city", "bush_air", -1984.0, 12900.0, 0.0, 260.0]]:
+	for s: Array in [["avenue", "walk", -1971.9, 11062.0, 0.0, INF], ["old square", "walk", -2768.0, 12140.0, 250.0, INF], ["park", "walk", -2288.0, 10606.0, 95.0, INF], ["suburb", "walk", -3470.0, 10748.5, 105.0, INF], ["forest", "walk", -9012.0, 8868.0, 62.0, INF], ["desert", "walk", 8184.0, 6424.0, 120.0, INF], ["fjord", "ship", -3550.0, 900.0, 185.0, 0.0], ["jet", "jet_air", -5700.0, 6300.0, 12.0, 520.0], ["over city", "bush_air", -1984.0, 12900.0, 0.0, 260.0]]:
 		g.set_time(16.0); g.travel(s[1], Game.at(s[2], s[3], deg_to_rad(s[4]), s[5])); await begun(); await secs(1.2); var tr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME); var dr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME); var a := 0; var b := 0
 		for i in 12: var t := Time.get_ticks_usec(); m.tick(1.0 / 60.0); a += Time.get_ticks_usec() - t; t = Time.get_ticks_usec(); g._process(1.0 / 60.0); b += Time.get_ticks_usec() - t; await frames(1)
 		print("  %-11s %5.2f M triangles %4d draws  world %.2f ms  game %.2f ms  video %.0f MB" % [s[0], tr / 1e6, dr, a / 12000.0, b / 12000.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6])
@@ -111,13 +122,13 @@ func drown() -> void:
 		if i == 12: touch(1, at("gas"), false)
 		if g.busy: break
 	await begun(); check(lo < -0.9 and under > 1.0, "fell into the water (y %.1f, %.1f s under)" % [lo, under]); check(g.veh is Car and g.veh.global_position.distance_to(p0) < 60.0 and g.veh.global_position.y > 1.0, "car is back on the quay (y %.1f, %.0f m from the start)" % [g.veh.global_position.y, g.veh.global_position.distance_to(p0)]); await snap("drown")
-func call_() -> void: g.travel("walk", Game.at(-1973.4, 11062.0, 0.0)); await begun(); g.call_car(); await secs(1.5); await snap("call"); check(g.near_v != null, "called car is near")
+func call_() -> void: g.travel("walk", Game.at(-1971.9, 11062.0, 0.0)); await begun(); g.call_car(); await secs(1.5); await snap("call"); check(g.near_v != null, "called car is near")
 ## every place on the map, from the player's eyes
 func places() -> void:
 	var part: PackedStringArray = str(m.args.get("part", "0/1")).split("/"); var n := -1
 	for L: Array in Places.LIST:
 		n += 1
-		if n % int(part[1]) != int(part[0]): continue
+		if n % int(part[1]) != int(part[0]) or (m.args.has("only") and not L[0] in str(m.args.only).split("+")): continue
 		var k: String = "walk" if "walk" in L[6] else L[6][0]; g.set_time(float(m.args.get("hour", "16.0"))); g.go(L[0], k); await begun(); await secs(0.8); print("  %s y=%.1f ground=%.1f water=%.1f %s" % [L[0], g.here().y, World.height(g.here().x, g.here().z), World.water_level(g.here().x, g.here().z), "swims" if g.veh == null and g.me.swim else ""]); await snap("p_" + L[0])
 ## prints where some of the street furniture stands: X="--find=shelter,cross --near=-1984,11136"
 func where() -> void:

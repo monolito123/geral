@@ -14,7 +14,7 @@ func _ready() -> void:
 	if args.has("shots"): q = int(args.get("q", "2")); await World.load_all(q == 0); build()
 	if args.has("traffic"): var t: Node = load("res://tests/traffic.gd").new(); add_child(t); t.run(self, float(args.traffic)); get_tree().quit(); return
 	if args.has("shots"): await _shots(); return
-	game = Game.new(); add_child(game); game.load_cfg(); q = int(args.get("q", str(game.cfg.quality if game.cfg.quality >= 0 else auto_quality()))); Engine.max_fps = game.cfg.fps; ui = UI.new(); add_child(ui); ui.setup(game); World.progress.connect(_progress); await get_tree().process_frame
+	game = Game.new(); add_child(game); game.load_cfg(); q = int(args.q) if str(args.get("q", "")) != "" else (int(game.cfg.quality) if game.cfg.quality >= 0 else auto_quality()); Engine.max_fps = game.cfg.fps; ui = UI.new(); add_child(ui); ui.setup(game); World.progress.connect(_progress); await get_tree().process_frame
 	await World.load_all(q == 0); await _step(0.90); build(); await _step(0.96); game.ui = ui; game.setup(self); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); apply_scale(); await game.scene(); World.progress.disconnect(_progress); ui.progress(1.0); game.mode = "menu"; await ui.fade(true); ui.show_mode("menu"); ui.fade(false)
 	if args.has("play"): var t: Node = load("res://tests/play.gd").new(); add_child(t); t.setup(self, args.play)
 func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
@@ -98,7 +98,7 @@ func _shots() -> void:
 		sky.sun.shadow_enabled = not s.has("noshadow")
 		if s.get("w", "") == "w_storm":
 			if _fx == null: _fx = Fx.new(); add_child(_fx); _fx.setup(q)
-			_fx.rain.visible = true; for k: Array in [["eye", p], ["moved", Vector3(3, 5, 7)], ["fall", Vector3(1.4, -8.8, 0.6)], ["speed", Vector3.ZERO], ["snow", 1.0 if World.snow(p.x, p.z) > 0.25 or p.y > 900.0 else 0.0], ["amount", 0.85]]: _fx.rm.set_shader_parameter(k[0], k[1])
+			_fx.rain.visible = true; _fx.freeze(sky.flurry > 0.5); for k: Array in [["eye", p], ["moved", Vector3(3, 5, 7)], ["fall", Fx.DRIFT if sky.flurry > 0.5 else Fx.FALL], ["speed", Vector3.ZERO], ["amount", 0.85]]: _fx.rm.set_shader_parameter(k[0], k[1])
 		elif _fx != null: _fx.rain.visible = false
 		if s.has("lod"): flora.bands(s.lod[0], s.lod[1])
 		for k: String in s.get("glob", {}): RenderingServer.global_shader_parameter_set(k, s.glob[k])

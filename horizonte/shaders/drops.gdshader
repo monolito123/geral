@@ -16,11 +16,16 @@ uniform float rain = 1.0;
 uniform float wind = 0.0;                      // -1 drops run down, +1 they are driven back
 uniform float fast = 0.10;                     // how fast they run, m/s
 uniform vec3 pin; uniform vec4 fan = vec4(0.0, 1.6, 0.2, 1.3);        // wiper: pin; angle at rest, sweep, nearest and farthest reach
+uniform float bridge = 0.0;                    // 1: the five front panes of the ship, each with an upright blade on a swinging arm (src/ship.gd)
 uniform vec2 beat = vec2(0.0, 0.0);            // phase 0..1 and length of one stroke there and back, 0 without a wiper
 void vertex() { lp = VERTEX; ln = NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 // seconds since the blade came by; a long time where it never does
 float since(vec3 p) {
-	if (beat.y <= 0.0) return 60.0; vec2 q = p.xz - pin.xz; float r = length(q), a = atan(q.y, q.x) - fan.x; if (r < fan.z || r > fan.w || a < 0.0 || a > fan.y) return 60.0;
+	if (beat.y <= 0.0) return 60.0;
+	if (bridge > 0.5) {
+		float ax = abs(p.x), c = ax < 0.55 ? 0.0 : (ax < 1.60 ? 1.075 : 2.145), x = (p.x - c * sign(p.x)) / 0.66; if (abs(ln.z) < 0.6 || ax > 2.69 || abs(x) > 0.682) return 60.0;
+		float an = asin(x), s = (p.y - 5.38) / 0.947; if (abs(s - 1.288 + 0.66 * cos(an)) > 0.42) return 60.0; float f = acos(clamp(-an / 0.7505, -1.0, 1.0)) / TAU; return min(fract(beat.x - f), fract(beat.x - 1.0 + f)) * beat.y;
+	} vec2 q = p.xz - pin.xz; float r = length(q), a = atan(q.y, q.x) - fan.x; if (r < fan.z || r > fan.w || a < 0.0 || a > fan.y) return 60.0;
 	float f = acos(clamp(1.0 - 2.0 * a / fan.y, -1.0, 1.0)) / TAU; return min(fract(beat.x - f), fract(beat.x - 1.0 + f)) * beat.y;
 }
 vec3 seed(vec2 c, float k) { uvec2 u = uvec2(ivec2(c) + 4096); uint h = pcg(u.x * 7919u + pcg(u.y * 104729u + uint(k))); return vec3(rnd(h, 1u), rnd(h, 2u), rnd(h, 3u)); }
@@ -36,7 +41,7 @@ void fragment() {
 	for (int k = 0; k < 3; k++) {
 		float w = k == 0 ? 0.021 : (k == 1 ? 0.012 : 0.0065); vec2 c = floor(q / w + float(k) * 0.37), f = q / w + float(k) * 0.37 - c; vec3 s = seed(c, float(k) + 1.0); float life = 5.0 + 14.0 * s.z, ph = fract(TIME / life + s.x * 7.0), n = floor(TIME / life + s.x * 7.0); vec3 s2 = seed(c + n * 17.0, float(k) + 11.0);
 		if (s2.z > (0.30 + 0.45 * rain) * (k == 2 ? 1.15 : 1.0)) continue; float born = s2.x * s2.x * 3.2, r = (0.18 + 0.24 * s.y) * smoothstep(0.0, 0.10, ph) * (1.0 - smoothstep(0.94, 1.0, ph)) * smoothstep(0.0, 0.5, t - born); if (r < 0.03) continue;
-		vec2 o = vec2(r) + 0.02 + (1.0 - 2.0 * r - 0.04) * s2.xy, d = (f - o) / r; d.y *= d.y * dir < 0.0 ? 0.80 : 1.0; d += (vec2(sin(d.y * 2.3 + s.x * 9.0), cos(d.x * 2.1 + s.y * 9.0))) * 0.10; float e = length(d), m = smoothstep(1.0, 1.0 - clamp(1.6 * px / (r * w), 0.12, 1.0), e) * clamp(r * w / px, 0.0, 1.0);
+		vec2 o = vec2(r) + 0.02 + (1.0 - 2.0 * r - 0.04) * s2.xy, d = (f - o) / r; d.y *= d.y * dir < 0.0 ? 0.80 : 1.0; d += (vec2(sin(d.y * 2.3 + s.x * 9.0), cos(d.x * 2.1 + s.y * 9.0))) * 0.10; float e = length(d), m = smoothstep(1.0, 1.0 - clamp(1.6 * px / (r * w), 0.12, 1.0), e) * smoothstep(0.30, 1.25, r * w / px);
 		if (m > mask) { mask = m; at = d; }
 	}
 	// runners, each with a wet track behind it

@@ -10,7 +10,7 @@ func setup(q: int) -> void:
 	burst = _puffs([30, 40, 60, 80][q], 3.4, 2.2, 9.0, 0.45, true); fire = _puffs([14, 18, 26, 34][q], 1.0, 1.6, 4.5, 0.7, true); (fire.draw_pass_1 as QuadMesh).material.set_shader_parameter("glow", 0.9)
 	bits = GPUParticles3D.new(); var bm := ParticleProcessMaterial.new(); bm.direction = Vector3.UP; bm.spread = 70.0; bm.initial_velocity_min = 9.0; bm.initial_velocity_max = 26.0; bm.gravity = Vector3(0, -9.8, 0); bm.angular_velocity_min = -420.0; bm.angular_velocity_max = 420.0; bm.angle_max = 360.0; bm.particle_flag_align_y = true; bm.scale_min = 0.25; bm.scale_max = 1.0; bm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; bm.emission_sphere_radius = 1.2
 	var box := BoxMesh.new(); box.size = Vector3(0.55, 0.05, 0.38); var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.09, 0.09, 0.10); dm.metallic = 0.4; dm.roughness = 0.5; box.material = dm; bits.process_material = bm; bits.draw_pass_1 = box; bits.amount = [16, 24, 36, 48][q]; bits.lifetime = 3.0; bits.one_shot = true; bits.explosiveness = 1.0; bits.emitting = false; bits.local_coords = false; bits.visibility_aabb = AABB(Vector3(-90, -40, -90), Vector3(180, 100, 180)); bits.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(bits)
-	rm = ShaderMaterial.new(); rm.shader = load("res://shaders/rain.gdshader"); rain = MeshInstance3D.new(); rain.mesh = _drops([700, 1500, 3000, 5000][q]); rain.material_override = rm; rain.visible = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rain.custom_aabb = AABB(Vector3(-3e4, -3e4, -3e4), Vector3(6e4, 6e4, 6e4)); add_child(rain)
+	rm = ShaderMaterial.new(); rm.shader = load("res://shaders/rain.gdshader"); rain = MeshInstance3D.new(); rain.mesh = _drops([700, 1500, 3000, 5000][q]); _flakes = _drops([1600, 3600, 7500, 12000][q]); _wet = rain.mesh; rain.material_override = rm; rain.visible = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rain.custom_aabb = AABB(Vector3(-3e4, -3e4, -3e4), Vector3(6e4, 6e4, 6e4)); add_child(rain)
 
 func _puffs(n: int, life: float, s0: float, s1: float, dense: float, once := false) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = Vector3(0, 1, 0); m.spread = 32.0; m.initial_velocity_min = 0.6; m.initial_velocity_max = 1.9; m.gravity = Vector3(0, -0.25, 0); m.damping_min = 0.6; m.damping_max = 1.4; m.angle_min = -180.0; m.angle_max = 180.0; m.scale_min = s1 * 0.7; m.scale_max = s1 * 1.25; m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius = 0.22
@@ -22,13 +22,17 @@ func shelter(v: Vehicle) -> void:
 	if v == null: rm.set_shader_parameter("hold_b", Vector3.ZERO); rm.set_shader_parameter("hold_a", Vector3.ZERO); return
 	rm.set_shader_parameter("hold", Projection(v.get_global_transform_interpolated().affine_inverse())); rm.set_shader_parameter("hold_a", v.cab.position); rm.set_shader_parameter("hold_b", v.cab.end)
 
+const FALL := Vector3(1.4, -8.8, 0.6); const DRIFT := Vector3(4.6, -1.9, 2.1)      # rain, driven snow
+var _flakes: ArrayMesh; var _wet: ArrayMesh
+func freeze(on: bool) -> void: _snow = 1.0 if on else 0.0; rain.mesh = _flakes if on else _wet; rm.set_shader_parameter("snow", _snow)
+
 func _drops(n: int) -> ArrayMesh:
-	var r := RandomNumberGenerator.new(); r.seed = 3; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
+	var r := RandomNumberGenerator.new(); r.seed = 3; var V := PackedVector3Array(); var W := PackedVector2Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
 	for i in n:
-		var s := Vector3(r.randf(), r.randf(), r.randf()) * 2.0 - Vector3.ONE
-		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: V.append(Vector3(c.x, c.y, 0)); N.append(s); U.append(c * 0.5 + Vector2(0.5, 0.5))
+		var s := Vector3(r.randf(), r.randf(), r.randf())
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: V.append(Vector3(c.x, c.y, s.x)); W.append(Vector2(s.y, s.z)); U.append(c * 0.5 + Vector2(0.5, 0.5))
 		I.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3])
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_CUSTOM0] = null; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_TEX_UV2] = W; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 
 func _on(p: GPUParticles3D, k: float, at: Vector3, v: Vector3, col: Color, plane: Vector4) -> void:
 	p.emitting = k > 0.02
@@ -47,8 +51,8 @@ func update(g: Game, dt: float) -> void:
 	var am := smoothstep(0.35, 0.95, s.wetness) * s.storm; rain.visible = am > 0.02 and c.y < 3200.0
 	if rain.visible:
 		var v := (c - _p) / maxf(dt, 0.001) if dt > 0.0 else Vector3.ZERO; if v.length() > 400.0: v = Vector3.ZERO
-		if Engine.get_process_frames() % 30 == 0: _snow = 1.0 if World.snow(c.x, c.z) > 0.25 or c.y > 900.0 else 0.0
-		var f := Vector3(1.4, -8.8, 0.6) if _snow < 0.5 else Vector3(0.9, -1.35, 0.4); _moved += f * dt; _moved = _moved.posmod(16.0 * 20.0); rm.set_shader_parameter("eye", c); rm.set_shader_parameter("moved", _moved); rm.set_shader_parameter("fall", f); rm.set_shader_parameter("speed", v); rm.set_shader_parameter("snow", _snow); rm.set_shader_parameter("amount", am); shelter(g.veh)
+		if (s.flurry > 0.5) != (_snow > 0.5): freeze(s.flurry > 0.5)
+		var f := FALL if _snow < 0.5 else DRIFT; _moved += f * dt; _moved = _moved.posmod(16.0 * 20.0); rm.set_shader_parameter("eye", c); rm.set_shader_parameter("moved", _moved); rm.set_shader_parameter("fall", f); rm.set_shader_parameter("speed", v); rm.set_shader_parameter("snow", _snow); rm.set_shader_parameter("amount", am); shelter(g.veh)
 	_p = c
 	if play and g.veh is Car:
 		var a := g.veh as Car; var X := a.get_global_transform_interpolated(); var sp := a.linear_velocity.length(); var sf := a._surf; var n := X.basis.y; var o := X.origin; var pl := Vector4(n.x, n.y, n.z, n.dot(o)); var loose: float = [0.0, 0.55, 0.32, 1.0, 1.0][sf]; var fast := smoothstep(4.0, 24.0, sp) + smoothstep(2.0, 6.0, sp) * a.skid * 0.6; var wet_ := s.wetness; var deep := World.water_level(o.x, o.z) - o.y

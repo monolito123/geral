@@ -7,7 +7,7 @@ var seat := Vector3(0.36, 0.95, -0.05)         # eyes of the driver
 var door := Vector3(1.9, 0.3, 0.0)             # where one stands before getting in
 var chase := Vector3(0.0, 1.25, 5.6)           # look-at height and distance of the outside camera
 var cab := AABB(); var drops: MeshInstance3D; var drops_mat: ShaderMaterial      # the room where no rain falls; the drops on its windows
-var reach := 4.0                               # how close one has to be to get in
+var reach := 5.0                               # how close one has to be to get in
 var throttle := 0.0; var brake := 0.0; var steer := 0.0; var hand := false; var lift := 0.0
 var speed := 0.0
 var vis := Node3D.new()                        # everything that is seen
