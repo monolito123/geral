@@ -3,12 +3,11 @@
 #include "light.gdshaderinc"
 #include "citysun.gdshaderinc"
 global uniform float wet;
-global uniform float night;
+#include "lamps.gdshaderinc"
 global uniform sampler2D w_detail : filter_linear_mipmap, repeat_enable;
 uniform float SHADOW_END = 240.0;
 uniform sampler2DArray c_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray c_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
-const vec3 LAMP = vec3(1.0, 0.62, 0.30) * 0.0062;
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec4 mat_c(vec2 uv, float l) { return texture(c_alb, vec3(uv, l)); }

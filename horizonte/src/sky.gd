@@ -18,7 +18,7 @@ var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var we := WorldEnvironment.new()
 var sky_mat := ShaderMaterial.new()
-var exposure := 1.0
+var exposure := 1.0; var _adapt := true        # the eye needs a moment after a jump in time, and so does the light map of the sky
 var shade := 0.0                               # 0 open ground .. 1 deep in a forest or a tunnel; the eye adapts
 var dir := Vector3.UP                              # towards the sun
 var light_dir := Vector3.UP
@@ -142,7 +142,7 @@ func update(cam: Vector3, dt: float) -> void:
 	sky_mat.set_shader_parameter("cam", cam); sky_mat.set_shader_parameter("ground_rgb", _gnd); sky_mat.set_shader_parameter("moon_dir", moon); sky_mat.set_shader_parameter("stars", smoothstep(-0.05, -0.16, dir.y)); sky_mat.set_shader_parameter("star_turn", time / 24.0 * TAU)
 	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
 	# exposure follows the light the way a camera would
-	var ev := smoothstep(-0.13, 0.22, dir.y); exposure = lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); flash = move_toward(flash, 0.0, dt * 3.2); env.tonemap_exposure = exposure * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
+	var ev := smoothstep(-0.13, 0.22, dir.y); var ex := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); env.tonemap_exposure = exposure * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
 	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); RenderingServer.global_shader_parameter_set("night", dark)
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0

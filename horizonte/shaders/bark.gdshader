@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "flora.gdshaderinc"
 #include "light.gdshaderinc"
+#include "lamps.gdshaderinc"
 // Trunks, rocks and logs: anything solid that is scattered.
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,5 +31,5 @@ void fragment() {
 	if (!grow) { float g = ign(FRAGCOORD.xy); if (g < 1.0 - smoothstep(band.x, band.x + blend, rot.z) || g >= 1.0 - smoothstep(band.y, band.y + blend, rot.z)) discard; }
 	vec3 c = texture(alb, UV).rgb, n = NORMAL; if (has_n) { vec3 t = texture(nrm, UV).xyz * 2.0 - 1.0; n = bump(NORMAL, VERTEX, UV, vec3(t.xy, sqrt(max(1.0 - dot(t.xy, t.xy), 0.05)))); }
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, p, tt); float foot = smoothstep(-0.1, 0.9, up);
-	ALBEDO = c * tint * tt; ROUGHNESS = rough; SPECULAR = 0.35; f0_v = 0.025; METALLIC = 0.0; AO = ao * mix(0.45, 1.0, foot); AO_LIGHT_AFFECT = 0.4; NORMAL = n; FOG = ap;
+	ALBEDO = c * tint * tt; EMISSION = ALBEDO * lamplight(p, vec3(0.0)) * ao; ROUGHNESS = rough; SPECULAR = 0.35; f0_v = 0.025; METALLIC = 0.0; AO = ao * mix(0.45, 1.0, foot); AO_LIGHT_AFFECT = 0.4; NORMAL = n; FOG = ap;
 }

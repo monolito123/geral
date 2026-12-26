@@ -36,13 +36,17 @@ void light() {
 void vertex() {
 	lp = VERTEX; ln = NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); rgh = UV.x; kind = floor(UV.y + 0.5); col = vec4(COLOR.rgb * COLOR.rgb, COLOR.a);
 #ifdef MULTI
-	inst = INSTANCE_CUSTOM;
+	{ float c = INSTANCE_CUSTOM.x, b = floor(c / 4096.0), g = floor((c - b * 4096.0) / 64.0); vec3 k = vec3(c - b * 4096.0 - g * 64.0, g, b) / 63.0; inst = vec4(k * k, INSTANCE_CUSTOM.w); }
+	if (abs(UV2.x) > 0.2) { rgh = min(rgh, 0.86);                   // wheels turn about the centre stored in UV2: z, and x in centimetres with the radius as fraction
+		float y = abs(UV2.y), xc = sign(UV2.y) * floor(y) * 0.01, r = fract(y), a = -INSTANCE_CUSTOM.y, ca = cos(a), sa = sin(a), st = UV2.x < 0.0 ? -INSTANCE_CUSTOM.z : 0.0, cs = cos(st), ss = sin(st); mat3 M = mat3(vec3(cs, 0.0, -ss), vec3(0.0, 1.0, 0.0), vec3(ss, 0.0, cs)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, ca, sa), vec3(0.0, -sa, ca));
+		vec3 o = vec3(xc, r, UV2.x); VERTEX = o + M * (VERTEX - o); NORMAL = M * NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	}
 #endif
 }
 void fragment() {
 	vec3 N = normalize(wn), n = N, V = normalize(CAMERA_POSITION_WORLD - wp), alb = col.rgb, em = vec3(0.0); float dist = distance(CAMERA_POSITION_WORLD, wp), rough = rgh, metal = 0.0, ao = col.a, nv = max(dot(N, V), 0.0); flake = 0.0; f0_v = 0.04;
 #ifdef MULTI
-	vec3 P1 = inst.rgb; vec4 LP = vec4(floor(inst.a * 0.1 + 0.01) * 0.1, step(0.5, mod(inst.a, 2.0)), 0.0, 0.0); float M1 = 0.55;
+	vec3 P1 = inst.rgb; float lb = floor(inst.a + 0.5); vec4 LP = vec4(floor(lb / 8.0) * 0.1, mod(lb, 2.0), mod(floor(lb / 2.0), 2.0), mod(floor(lb / 4.0), 2.0)); float M1 = 0.55 * (1.0 - smoothstep(0.45, 0.70, min(P1.r, min(P1.g, P1.b))));
 #else
 	vec3 P1 = paint1; vec4 LP = lamps; float M1 = metallic1;
 #endif
@@ -55,7 +59,11 @@ void fragment() {
 	else if (kind == 5.0) { em = vec3(1.0, 0.03, 0.02) * (LP.y * (LAMP.r * 60.0 * night + 0.6 * (1.0 - night)) + min(LP.x, 1.0) * LAMP.r * 9.0 * night); rough = 0.12; }
 	else if (kind == 6.0) { float b = lp.x < 0.0 ? LP.z : LP.w; em = vec3(1.0, 0.35, 0.02) * b * (LAMP.r * 45.0 * night + 0.6 * (1.0 - night)); rough = 0.15; }
 	else if (kind == 7.0) { em = col.rgb * (LAMP.r * 5.0 * night + 0.10 * (1.0 - night)); alb = vec3(0.01); }
-	else if (kind == 8.0) { alb *= 0.8 + 0.5 * d1.g; f0_v = 0.03; }
+	else if (kind == 8.0) { alb *= 0.8 + 0.5 * d1.g; f0_v = 0.03;
+#ifdef MULTI
+		if (abs(rgh - 0.90) < 0.012) { float px = 2.0 * dist / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])), c = smoothstep(0.25, 1.3, 0.0075 / px); alb = mix(P1 * 0.72, alb, c); rough = mix(0.10, rough, c); }        // panel gaps thinner than a pixel melt into the paint
+#endif
+	}
 	else if (kind == 9.0) { metal = 1.0; rough = 0.03; }
 	else if (kind == 10.0) { vec4 t = texture(w_detail, lp.zy * 9.0 + lp.x * 5.0); alb *= 0.8 + 0.4 * t.r; rough = clamp(rough + (t.g - 0.5) * 0.25, 0.2, 1.0); alb *= cabin; }
 	else if (kind == 11.0) {
@@ -74,6 +82,9 @@ void fragment() {
 	if (kind == 11.0) em = vec3(1.0, 0.95, 0.85) * lamps.x * (LAMP.r * 120.0 * night + 0.8 * (1.0 - night));
 	if (kind >= 15.0 && kind <= 19.0 && kind != 18.0) skin(lp + part_at, N, dist, d1, alb, rough, em, ao);
 #endif
+#if defined(SHIP) || defined(MULTI)
+	if (kind == 21.0) { em = col.rgb * LAMP * 26.0 * night; alb = col.rgb * 0.8; }
+#endif
 #ifdef SHIP
 	if (kind == 20.0) {
 		float f = max(fwidth(lp.y), 1e-4), y = lp.y; alb = P1 * (0.92 + 0.12 * d1.r); rough = 0.10; f0_v = 0.05; alb = mix(alb, vec3(0.62), clamp((0.10 - abs(y - 0.20)) / f + 0.5, 0.0, 1.0)); alb = mix(alb, vec3(0.20, 0.022, 0.018) * (0.7 + 0.5 * d1.g), clamp((0.02 - y) / f + 0.5, 0.0, 1.0)); if (y < 0.0) rough = 0.6;
@@ -81,7 +92,6 @@ void fragment() {
 		if (all(greaterThan(t, vec2(0.0))) && all(lessThan(t, vec2(1.0)))) { vec2 q = texture(decal, t).rg; alb = mix(alb, vec3(0.75, 0.74, 0.70), c < 0.5 ? q.r : q.g); }
 		alb *= 1.0 - 0.18 * smoothstep(0.55, 0.8, texture(w_detail, vec2(lp.z * 0.35, lp.y * 0.03)).g) * smoothstep(0.0, 1.5, y);
 	}
-	if (kind == 21.0) { em = col.rgb * LAMP * 26.0 * night; alb = col.rgb * 0.8; }
 #endif
 	if (kind <= 1.0 || kind == 2.0 || kind == 14.0) alb *= tint_mul.rgb;
 	if (dust > 0.0) { alb = mix(alb, vec3(0.17, 0.14, 0.11), dust); rough = mix(rough, 0.85, min(dust * 1.6, 1.0)); flake *= 1.0 - dust; metal *= 1.0 - dust; }
@@ -89,5 +99,5 @@ void fragment() {
 	float open = city_open(wp + N * 1.2), sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N * 1.5, 5.0, 5), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	// dark land and buildings around the horizon, which the sky map does not know
 	vec4 m = across(reflect(-V, N), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
-	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = max(rough, 0.03); METALLIC = metal; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; EMISSION = em * tt; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * mix(smoothstep(0.0, 0.25, ao0), 1.0, inside); trans_k = 0.0;
+	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = max(rough, 0.03); METALLIC = metal; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; EMISSION = (em + (metal > 0.5 ? alb * 0.5 : alb) * lamplight(wp, N) * ao) * tt; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * mix(smoothstep(0.0, 0.25, ao0), 1.0, inside); trans_k = 0.0;
 }

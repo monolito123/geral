@@ -1,6 +1,6 @@
 extends Node3D
 ## Builds the world and keeps it running around the camera. With --shots or --test it is only a test bench.
-var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new()
+var sky := SkySystem.new(); var terrain := Terrain.new(); var ocean := Ocean.new(); var flora := Flora.new(); var ground := Ground.new(); var grass := Grass.new(); var scatter := Scatter.new(); var city := City.new(); var roads := Roads.new(); var sites := Sites.new(); var crowd := Crowd.new(); var traffic := Traffic.new()
 var cam := Camera3D.new(); var args := {}; var q := 2; var vehicles: Array[Vehicle] = []; var game: Game; var ui: UI; var _dolls: Array[Walker] = []; var _next := 0.0
 var _scale := 1.0; var _dyn := 1.0; var _gpu := 0.0; var _cpu := 0.0; var _hold := 4.0; var _best := 1.0
 
@@ -10,7 +10,9 @@ func _ready() -> void:
 		var p := a.trim_prefix("--").split("=", true, 1); args[p[0]] = p[1] if p.size() > 1 else "1"
 	if args.has("test"): var t: Node3D = load("res://tests/phys.gd").new(); add_child(t); t.setup(args.test); return
 	cam.far = 120000.0; cam.near = 0.25; cam.fov = 60.0; add_child(cam); cam.make_current()
-	if args.has("shots"): q = int(args.get("q", "2")); await World.load_all(q == 0); build(); await _shots(); return
+	if args.has("shots"): q = int(args.get("q", "2")); await World.load_all(q == 0); build()
+	if args.has("traffic"): var t: Node = load("res://tests/traffic.gd").new(); add_child(t); t.run(self, float(args.traffic)); get_tree().quit(); return
+	if args.has("shots"): await _shots(); return
 	game = Game.new(); add_child(game); game.load_cfg(); q = int(args.get("q", str(game.cfg.quality if game.cfg.quality >= 0 else auto_quality()))); Engine.max_fps = game.cfg.fps; ui = UI.new(); add_child(ui); ui.setup(game); World.progress.connect(_progress); await get_tree().process_frame
 	await World.load_all(q == 0); await _step(0.90); build(); await _step(0.96); game.ui = ui; game.setup(self); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); apply_scale(); await game.scene(); World.progress.disconnect(_progress); ui.progress(1.0); game.mode = "menu"; await ui.fade(true); ui.show_mode("menu"); ui.fade(false)
 	if args.has("play"): var t: Node = load("res://tests/play.gd").new(); add_child(t); t.setup(self, args.play)
@@ -18,7 +20,7 @@ func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
 func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
 func build() -> void:
-	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city)
+	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd)
 
 ## everything around a point, at once
 func settle(p: Vector3) -> void:
@@ -33,7 +35,9 @@ func tick(dt: float) -> void:
 	elif game.veh != null: f += game.veh.linear_velocity * 0.35
 	sky.update(p, dt); terrain.update(p); ocean.update(p, dt); flora.update(p); ground.update(f); grass.update(p); scatter.update(p); city.update(p, fwd); roads.update(p); sites.update(p); var th := []
 	for v in vehicles: if v.global_position.distance_squared_to(p) < 22500.0 and not v is Ship: th.append([v.global_position, v.linear_velocity, 2.4 if v is Car else 6.0, 1.05 if v is Car else 1.6, -v.global_basis.z])
-	crowd.night = sky.dark; crowd.update(p, fwd, dt, th, game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0)); if dt > 0.0: _dynamic(dt)
+	var me := game.me.global_position if game.veh == null and game.me.visible else Vector3(1e9, 0, 0); crowd.night = sky.dark; traffic.night = sky.dark; traffic.wet = sky.wetness
+	if game.mode != "photo" or dt > 0.0: traffic.update(p, fwd, dt, f, me, vehicles)
+	th.append_array(traffic.threats(p)); crowd.update(p, fwd, dt, th, me); if dt > 0.0: _dynamic(dt)
 
 # ---- quality -----------------------------------------------------------------------------------------------------
 ## a first guess from the name of the graphics chip and the memory; the settings can always override it
@@ -106,7 +110,10 @@ func _shots() -> void:
 		crowd.people = crowd.people.filter(func(p: Crowd.Person) -> bool: return not p.fixed)
 		for k: Array in s.get("ppl", []): crowd.add_fixed(k[0], Vector3(k[1], crowd.ground(k[1], k[2]) if City.inside(k[1], k[2]) else ground_y(k[1], k[2]), k[2]), deg_to_rad(k[3]), k[4])
 		for i in int(s.get("crowd", 0)): crowd.update(p, -cam.global_basis.z, 1.0 / 20.0, [])
-		crowd.update(p, -cam.global_basis.z, 0.0, [])
+		crowd.update(p, -cam.global_basis.z, 0.0, []); traffic.night = sky.dark; traffic.wet = sky.wetness; traffic._first = true; traffic._pat = Vector3(1e9, 0, 0); for a in traffic.cars: traffic._leave(a)
+		traffic.on = s.get("traf", 0) > 0
+		for i in int(float(s.get("traf", 0)) * 15.0): crowd.clock += 1.0 / 15.0; traffic.update(p, -cam.global_basis.z, 1.0 / 15.0, p, Vector3(1e9, 0, 0), vehicles)
+		if s.get("traf", 0) > 0: print("traffic: ", traffic.report())
 		for i in int(s.get("frames", 6)): await get_tree().process_frame; sky.update(p, 0.0)
 		await RenderingServer.frame_post_draw
 		_save(s.out); print("SHOT ", s.out, " y=%.1f" % p.y, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

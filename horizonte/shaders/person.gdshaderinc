@@ -70,5 +70,5 @@ void fragment() {
 	rough = mix(rough, 0.06, eye); f0_v = mix(mix(0.035, 0.028, skin_v), 0.045, eye);
 	float open = city_open(wp + N * 0.8), sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N * 1.5, 5.0, 5), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	vec4 m = across(reflect(-V, n), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
-	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = rough; METALLIC = 0.0; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * smoothstep(0.0, 0.3, ao); trans_k = 0.0;
+	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; EMISSION = alb * lamplight(wp, N) * ao * tt; ROUGHNESS = rough; METALLIC = 0.0; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * smoothstep(0.0, 0.3, ao); trans_k = 0.0;
 }

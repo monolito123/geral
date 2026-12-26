@@ -40,10 +40,10 @@ class Kit:
                 o = len(P); P.append(S[e].mean(0))
                 for j in range(N): a, b = e * n + j, e * n + (j + 1) % n; q.append((a, b, o) if e == 0 else (b, a, o))
         s.add(P, q, deg, orient, tag)
-    def lathe(s, at, ax, prof, seg=20, deg=35., tag=""):
+    def lathe(s, at, ax, prof, seg=20, deg=35., tag="", caps=True):
         """prof: (distance along the axis, radius)"""
         ax = np.asarray(ax, float); ax /= np.linalg.norm(ax); u = np.cross(ax, [0, 1, 0] if abs(ax[1]) < .9 else [1, 0, 0]); u /= np.linalg.norm(u); v = np.cross(ax, u); a = np.arange(seg) / seg * 2 * np.pi
-        S = np.array([[np.asarray(at) + ax * d + (u * np.cos(t) + v * np.sin(t)) * max(r, 1e-4) for t in a] for d, r in prof]); s.grid(S, True, (prof[0][1] > 1e-3, prof[-1][1] > 1e-3), deg, tag=tag)
+        S = np.array([[np.asarray(at) + ax * d + (u * np.cos(t) + v * np.sin(t)) * max(r, 1e-4) for t in a] for d, r in prof]); s.grid(S, True, (caps and prof[0][1] > 1e-3, caps and prof[-1][1] > 1e-3), deg, tag=tag)
     def tube(s, pts, r, seg=8, caps=True, tag="", flat=1.):
         pts = np.asarray(pts, float); r = np.broadcast_to(r, len(pts)); d = np.gradient(pts, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); u = np.cross(d[0], [0, 1, 0] if abs(d[0][1]) < .9 else [1, 0, 0]); S = []; a = np.arange(seg) / seg * 2 * np.pi
         for i in range(len(pts)): u = u - d[i] * (u @ d[i]); u /= np.linalg.norm(u); v = np.cross(d[i], u); S.append([pts[i] + (u * np.cos(t) + v * np.sin(t) * flat) * r[i] for t in a])

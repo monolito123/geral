@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert, specular_schlick_ggx;
 #include "flora.gdshaderinc"
 #include "light.gdshaderinc"
+#include "lamps.gdshaderinc"
 // Leaves and needles of near trees and bushes. Tile normals are stored in the plant's own space.
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D nrm : filter_linear_mipmap, repeat_disable;
@@ -30,6 +31,6 @@ void fragment() {
 	if (has_n) { vec3 t = texture(nrm, UV).xyz * 2.0 - 1.0; n = normalize(vec3(t.x * rot.x - t.z * rot.y, t.y, t.x * rot.y + t.z * rot.x)); }
 	else n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (FRONT_FACING ? 1.0 : 1.0);
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, cam = CAMERA_POSITION_WORLD, tt; vec4 ap = aerial(cam, p, tt);
-	ALBEDO = leafy(c.rgb * tint, 0.74) * 0.92 * tt; ROUGHNESS = 0.62; SPECULAR = 0.12 * ao; f0_v = 0.022 * ao; METALLIC = 0.0; AO = 0.20 + 0.80 * ao * sqrt(ao); AO_LIGHT_AFFECT = 0.55;
+	ALBEDO = leafy(c.rgb * tint, 0.74) * 0.92 * tt; EMISSION = ALBEDO * lamplight(p, -n) * (0.25 + 0.5 * ao); ROUGHNESS = 0.62; SPECULAR = 0.12 * ao; f0_v = 0.022 * ao; METALLIC = 0.0; AO = 0.20 + 0.80 * ao * sqrt(ao); AO_LIGHT_AFFECT = 0.55;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap;
 }

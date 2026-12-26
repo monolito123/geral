@@ -1,6 +1,7 @@
 // Far trees, included by impostor.gdshader (placed by the grid hash) and city_tree.gdshader (listed one by one).
 #include "flora.gdshaderinc"
 #include "light.gdshaderinc"
+#include "lamps.gdshaderinc"
 #ifdef LISTED
 #include "citysun.gdshaderinc"
 #endif
@@ -60,5 +61,5 @@ void fragment() {
 	if (!IN_SHADOW_PASS && !patch && ign(FRAGCOORD.xy) < 1.0 - smoothstep(band.x, band.x + band.y, rot.z)) discard;
 	vec3 t = texture(nrm, vec3(UV, layer)).xyz * 2.0 - 1.0, n = normalize(vec3(t.x * rot.x - t.z * rot.y, t.y + 0.05, t.x * rot.y + t.z * rot.x));
 	vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, p, tt); float dk = mix(0.62, 1.0, smoothstep(0.0, 7.0, up));
-	ALBEDO = leafy(c.rgb * tint, 0.80) * 1.2 * tt; ROUGHNESS = 0.75; SPECULAR = 0.0; f0_v = 0.010; METALLIC = 0.0; AO = dk; AO_LIGHT_AFFECT = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap;
+	ALBEDO = leafy(c.rgb * tint, 0.80) * 1.2 * tt; EMISSION = ALBEDO * lamplight(p, -n) * 0.6; ROUGHNESS = 0.75; SPECULAR = 0.0; f0_v = 0.010; METALLIC = 0.0; AO = dk; AO_LIGHT_AFFECT = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap;
 }
