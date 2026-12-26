@@ -6,6 +6,7 @@ render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 #include "lamps.gdshaderinc"
 global uniform sampler2D w_height : filter_nearest, repeat_disable;
 uniform vec3 eye; uniform vec3 fall = vec3(0.0, -8.5, 0.0); uniform vec3 moved; uniform vec3 speed; uniform float snow = 0.0; uniform float amount = 1.0; uniform float box = 16.0;
+uniform mat4 hold = mat4(1.0); uniform vec3 hold_a = vec3(0.0); uniform vec3 hold_b = vec3(0.0);      // the cabin one sits in stays dry
 varying float k; varying vec3 lit; varying float burst;
 float hraw(ivec2 t) { vec2 v = texelFetch(w_height, clamp(t, ivec2(0), ivec2(4095)), 0).rg; return v.r * 255.0 + v.g * 65280.0; }
 float ground(vec2 xz) { if (xz.x > -3704.0 && xz.x < -264.0 && xz.y > 9776.0 && xz.y < 12496.0) return 9.33; vec2 g = xz / 8.0 + 2048.0; ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i); return mix(mix(hraw(i), hraw(i + ivec2(1, 0)), f.x), mix(hraw(i + ivec2(0, 1)), hraw(i + ivec2(1, 1)), f.x), f.y) * (2816.0 / 65535.0) - 256.0; }
@@ -19,6 +20,7 @@ void vertex() {
 		vec3 V = normalize(c + 1e-4), rel = fall * sz - speed; float d = length(c); w = eye + c; vec3 ax = snow > 0.5 ? normalize(cross(V, vec3(0.3, 1.0, 0.2))) : normalize(rel), side = normalize(cross(V, ax) + 1e-5); if (snow > 0.5) ax = cross(side, V);
 		float L = snow > 0.5 ? 0.011 + length(speed) * 0.0012 : length(rel) * (wide ? 0.022 : 0.0115), W = snow > 0.5 ? 0.011 : (wide ? d * 0.00060 : max(0.0016, d * 0.00055)); w += side * VERTEX.x * W + ax * VERTEX.y * L; k = step(s.y, amount) * (wide ? 0.75 * smoothstep(6.0, 9.0, d) : smoothstep(0.35, 1.2, d)) * smoothstep(bx * 0.5, bx * 0.36, d);
 	}
+	{ vec3 h = (hold * vec4(w, 1.0)).xyz; if (all(greaterThan(h, hold_a)) && all(lessThan(h, hold_b))) k = 0.0; }
 	vec3 V = normalize(w - eye); vec3 up = textureLod(sky_src, sky_uv(vec3(V.x, max(V.y, 0.15), V.z), 10.0), 0.0).rgb; lit = (up * 0.9 + sun_rad * 0.10) * mix(1.15, 1.6, snow) + 0.00006 + LAMP * night * 2.4 * lamp_pool(w.xz) * step(w.y, 22.0); VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; if (k < 0.01) VERTEX = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {

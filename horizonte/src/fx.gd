@@ -17,6 +17,11 @@ func _puffs(n: int, life: float, s0: float, s1: float, dense: float, once := fal
 	var c := Curve.new(); c.add_point(Vector2(0, s0 / s1)); c.add_point(Vector2(0.35, 0.68)); c.add_point(Vector2(1, 1)); var ct := CurveTexture.new(); ct.curve = c; ct.width = 64; m.scale_curve = ct; var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.08, 0.35, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.34), Color(1, 1, 1, 0)]); var gt := GradientTexture1D.new(); gt.gradient = g; gt.width = 64; m.color_ramp = gt
 	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/puff.gdshader"); sm.set_shader_parameter("dense", dense); qm.material = sm; p.process_material = m; p.draw_pass_1 = qm; p.amount = n; p.lifetime = life; p.randomness = 0.4; p.local_coords = false; p.emitting = false; p.one_shot = once; p.explosiveness = 0.85 if once else 0.0; p.fixed_fps = 0; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_aabb = AABB(Vector3(-60, -20, -60), Vector3(120, 60, 120)); p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(p); return p
 func _mat(p: GPUParticles3D) -> ShaderMaterial: return (p.draw_pass_1 as QuadMesh).material
+## no rain falls inside the vehicle one sits in
+func shelter(v: Vehicle) -> void:
+	if v == null: rm.set_shader_parameter("hold_b", Vector3.ZERO); rm.set_shader_parameter("hold_a", Vector3.ZERO); return
+	rm.set_shader_parameter("hold", Projection(v.get_global_transform_interpolated().affine_inverse())); rm.set_shader_parameter("hold_a", v.cab.position); rm.set_shader_parameter("hold_b", v.cab.end)
+
 func _drops(n: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 3; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
 	for i in n:
@@ -43,7 +48,7 @@ func update(g: Game, dt: float) -> void:
 	if rain.visible:
 		var v := (c - _p) / maxf(dt, 0.001) if dt > 0.0 else Vector3.ZERO; if v.length() > 400.0: v = Vector3.ZERO
 		if Engine.get_process_frames() % 30 == 0: _snow = 1.0 if World.snow(c.x, c.z) > 0.25 or c.y > 900.0 else 0.0
-		var f := Vector3(1.4, -8.8, 0.6) if _snow < 0.5 else Vector3(0.9, -1.35, 0.4); _moved += f * dt; _moved = _moved.posmod(16.0 * 20.0); rm.set_shader_parameter("eye", c); rm.set_shader_parameter("moved", _moved); rm.set_shader_parameter("fall", f); rm.set_shader_parameter("speed", v); rm.set_shader_parameter("snow", _snow); rm.set_shader_parameter("amount", am)
+		var f := Vector3(1.4, -8.8, 0.6) if _snow < 0.5 else Vector3(0.9, -1.35, 0.4); _moved += f * dt; _moved = _moved.posmod(16.0 * 20.0); rm.set_shader_parameter("eye", c); rm.set_shader_parameter("moved", _moved); rm.set_shader_parameter("fall", f); rm.set_shader_parameter("speed", v); rm.set_shader_parameter("snow", _snow); rm.set_shader_parameter("amount", am); shelter(g.veh)
 	_p = c
 	if play and g.veh is Car:
 		var a := g.veh as Car; var X := a.get_global_transform_interpolated(); var sp := a.linear_velocity.length(); var sf := a._surf; var n := X.basis.y; var o := X.origin; var pl := Vector4(n.x, n.y, n.z, n.dot(o)); var loose: float = [0.0, 0.55, 0.32, 1.0, 1.0][sf]; var fast := smoothstep(4.0, 24.0, sp) + smoothstep(2.0, 6.0, sp) * a.skid * 0.6; var wet_ := s.wetness; var deep := World.water_level(o.x, o.z) - o.y

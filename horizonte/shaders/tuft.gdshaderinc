@@ -34,7 +34,7 @@ void vertex() {
 		if (k3 < wood) { if (k1 < conifer) kind = g < 0.42 ? 11 : (g < 0.58 ? 8 : (g < 0.86 ? 13 : 10)); else kind = g < 0.24 ? 9 : (g < 0.40 ? 8 : (g < 0.56 ? 12 : (g < 0.70 ? 10 : (g < 0.84 ? 13 : 6)))); }
 		else if (k3 * 0.98 < arid) kind = dry > 0.5 ? (k2 < 0.35 ? 5 : 7) : (g < 0.55 ? 4 : (g < 0.88 ? 5 : 7));
 		float alp = smoothstep(0.45, 0.85, ctl.g) * (1.0 - dry); if (alp > k1) kind = k3 < 0.50 ? 13 : (k3 < 0.72 ? 5 : (k3 < 0.88 ? 11 : 4));      // thin growth between the stones
-		float lawn = 1.0 - smoothstep(11.0, 21.0, pv); if (lawn > k1) kind = k2 < 0.94 - 0.30 * smoothstep(0.5, 0.7, n2) ? 14 : 15;                  // mown: verges, parks, airfields
+		float lawn = (1.0 - smoothstep(11.0, 21.0, pv)) * (1.0 - smoothstep(0.12, 0.40, ctl.b)) * (1.0 - smoothstep(0.65, 0.95, ctl.g)) * (1.0 - smoothstep(0.2, 0.6, veg.r)); if (lawn > k1) kind = k2 < 0.94 - 0.30 * smoothstep(0.5, 0.7, n2) ? 14 : 15;                  // mown: verges, parks, airfields
 		bool low = kind > 7; float s = mix(size.x, size.y, k1) * (kind > 13 ? 1.0 : (0.78 + 0.44 * n2) * (1.0 - 0.40 * smoothstep(900.0, 1700.0, y)) * (1.0 - 0.42 * alp)) * far;
 		// each patch turns its front edge towards the viewer, not quite the same way
 		vec2 to = normalize(cam.xz - p + 1e-4); float a = (fract(UV2.x + float(r >> 8u & 255u) / 256.0) - 0.5) * PI * 0.50; vec2 f = vec2(to.x * cos(a) - to.y * sin(a), to.x * sin(a) + to.y * cos(a)), side = vec2(-f.y, f.x);

@@ -3,7 +3,7 @@ extends Object
 ## Textures shared by all built surfaces, and a small mesh builder.
 static var alb: Texture2DArray
 static var nrm: Texture2DArray
-static var rooms: Texture2DArray; static var signs: Texture2D; static var relief := 0.0            # interiors behind windows, names of shops
+static var rooms: Texture2DArray; static var signs: Texture2D; static var quality := 2; static var relief := 0.0            # interiors behind windows, names of shops
 static var shadow_end := 240.0
 
 static func load_all(small: bool) -> void:

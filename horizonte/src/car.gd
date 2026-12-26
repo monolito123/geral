@@ -6,7 +6,7 @@ const MASS := 1480.0; const K := 46000.0; const DROOP := 0.079; const BASE := 2.
 const RATIO := [3.4, 2.15, 1.52, 1.15, 0.92, 0.75]; const FINAL := 3.55
 const GRIP := [1.12, 0.78, 0.66, 0.58, 0.40]; const ROLL := [0.012, 0.035, 0.06, 0.12, 0.05]
 var j: Dictionary; var R := 0.384; var wheels: Array[Dictionary] = []; var body_mat: ShaderMaterial; var wheel_mat: ShaderMaterial; var wheel_steer: Node3D; var spots: Array[SpotLight3D] = []
-var gear := 1; var rpm := 900.0; var _shift := 0.0; var _surf := 0; var _tick := 0; var slip := 0.0; var lights := 0.0; var skid := 0.0; var air := 0.0; var _blink := 0.0; var _rev := false; var blob: MeshInstance3D; var _ax: Vector3; var _sc: Vector3
+var gear := 1; var rpm := 900.0; var _shift := 0.0; var _surf := 0; var _tick := 0; var slip := 0.0; var lights := 0.0; var skid := 0.0; var air := 0.0; var _blink := 0.0; var _rev := false; var blob: MeshInstance3D; var wiper: Node3D; var wipe := 0.0; var _way: Array[Quaternion] = []; var _ax: Vector3; var _sc: Vector3
 
 func _init(col := 0) -> void:
 	title = "car"; j = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/car/car.json")); R = j.radius
@@ -15,8 +15,10 @@ func _init(col := 0) -> void:
 	var pts := PackedVector3Array()
 	for s: float in [-1.0, 1.0]: pts.append_array([Vector3(s * 0.95, 0.30, -2.1), Vector3(s * 0.80, 0.34, -2.38), Vector3(s * 0.80, 0.62, -2.34), Vector3(s * 1.0, 0.26, 1.5), Vector3(s * 0.88, 0.38, 1.90), Vector3(s * 0.88, 0.95, 1.86), Vector3(s * 1.0, 0.72, -1.3), Vector3(s * 0.62, 1.13, -0.1), Vector3(s * 0.62, 1.13, 0.7)])
 	var cs := CollisionShape3D.new(); var sh := ConvexPolygonShape3D.new(); sh.points = pts; cs.shape = sh; add_child(cs)
-	body_mat = paint(); body_mat.set_shader_parameter("low", Vector2(0.1, 0.85)); wheel_mat = paint(); wheel_mat.set_shader_parameter("low", Vector2(-0.5, 1.4)); wheel_mat.set_shader_parameter("dirt", 0.12); color(col); add_child(vis); var gl := ShaderMaterial.new(); gl.shader = load("res://shaders/glass.gdshader")
-	inst(mesh("car/car_0"), vis, [body_mat, gl], 0.0, 45.0); inst(mesh("car/car_1"), vis, [body_mat], 45.0, 130.0); inst(mesh("car/car_2"), vis, [body_mat], 130.0, 1500.0, false); blob = contact(vis, Vector2(0.92, 2.05), 0.55, 0.85)
+	body_mat = paint(); body_mat.set_shader_parameter("low", Vector2(0.1, 0.85)); wheel_mat = paint(); wheel_mat.set_shader_parameter("low", Vector2(-0.5, 1.4)); wheel_mat.set_shader_parameter("dirt", 0.12); wheel_mat.set_shader_parameter("tyre", R); color(col); add_child(vis); var gl := ShaderMaterial.new(); gl.shader = load("res://shaders/glass.gdshader")
+	inst(mesh("car/car_0"), vis, [body_mat, gl], 0.0, 45.0); inst(mesh("car/car_1"), vis, [body_mat], 45.0, 130.0); inst(mesh("car/car_2"), vis, [body_mat], 130.0, 1500.0, false); drops = rain_on(mesh("car/car_0"), 1, vis); drops_mat = drops.get_surface_override_material(1); cab = AABB(Vector3(-0.92, 0.15, -1.75), Vector3(1.84, 1.02, 3.5)); blob = contact(vis, Vector2(0.92, 2.05), 0.55, 0.85)
+	var wi: Dictionary = j.wiper; wiper = Node3D.new(); wiper.position = Vector3(wi.pin[0], wi.pin[1], wi.pin[2]); vis.add_child(wiper); inst(mesh("car/wiper"), wiper, [body_mat], 0.0, 45.0, false); drops_mat.set_shader_parameter("pin", wiper.position); drops_mat.set_shader_parameter("fan", Vector4(wi.rest, wi.sweep, wi.r[0] - 0.01, wi.r[1] + 0.01))
+	for k: Array in wi.q: _way.append(Quaternion(k[0], k[1], k[2], k[3]))
 	wheel_steer = Node3D.new(); wheel_steer.position = Vector3(j.steer[0], j.steer[1], j.steer[2]); vis.add_child(wheel_steer); inst(mesh("car/steer"), wheel_steer, [body_mat], 0.0, 12.0, false)
 	for i in 4:
 		var c: Array = j.wheels[i]; var n := Node3D.new(); n.position = Vector3(c[0], c[1], c[2]); vis.add_child(n); var sp := Node3D.new(); n.add_child(sp); if c[0] < 0.0: sp.scale.x = -1.0
@@ -81,6 +83,10 @@ func _process(dt: float) -> void:
 	for q: Dictionary in wheels:
 		var n: Node3D = q.node; n.position.y = lerpf(n.position.y, q.at.y - DROOP + q.x, 1.0 - exp(-dt * 30.0)); n.rotation.y = -q.a if q.front else 0.0; var s: Node3D = q.spin; s.rotate_object_local(Vector3.RIGHT, -q.w * dt * (1.0 if s.scale.x > 0.0 else 1.0))
 	wheel_steer.basis = Basis(_ax, -wheels[0].a * 5.0)
+	var rn := _rain(absf(speed)); var on := rn > 0.02 and driven
+	if on or wipe > 0.0:
+		var T := 1.9 if rn < 0.5 else 1.35; wipe += dt / T; if wipe >= 1.0: wipe = fmod(wipe, 1.0) if on else 0.0
+		var k := (0.5 - 0.5 * cos(TAU * wipe)) * (_way.size() - 1); var i := mini(int(k), _way.size() - 2); wiper.quaternion = _way[i].slerp(_way[i + 1], k - i); drops_mat.set_shader_parameter("beat", Vector2(wipe, T if on else 0.0))
 	var dark: float = game.sky.dark if game != null else 0.0; var hl := (0.9 if driven else 0.0) if dark > 0.35 else (0.55 if driven else 0.0); lights = move_toward(lights, hl, dt * 4.0); var bl := 1.0 if driven and (brake > 0.05 and not _rev or hand) else 0.0; _blink = fmod(_blink + dt, 0.8)
 	body_mat.set_shader_parameter("lamps", Vector4(lights, bl, 0.0, 0.0)); blob.visible = air < 0.1
 	if driven: body_mat.set_shader_parameter("att", Vector4(0, 0, 0, clampf(rpm / 7200.0, 0.0, 1.0))); body_mat.set_shader_parameter("gau", Vector4(absf(speed) * 3.6, 0, 0, gear))

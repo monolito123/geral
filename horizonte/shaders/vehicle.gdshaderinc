@@ -27,6 +27,22 @@ uniform sampler2D plates : filter_linear_mipmap_anisotropic, repeat_disable;    
 #ifdef PLANE
 #include "plane.gdshaderinc"
 #endif
+uniform float tyre = 0.0;                      // radius of the wheel this material belongs to
+// rain standing on paint and glass in beads: which way each one bulges
+vec3 beads(vec3 p, vec3 nl, float px) {
+	vec3 a = abs(nl); vec2 q = a.y > 0.55 ? p.xz : (a.x > a.z ? p.zy : p.xy), o = vec2(0.0); float m = 0.0;
+	for (int k = 0; k < 2; k++) {
+		float w = k == 0 ? 0.017 : 0.0085; vec2 g = q / w + float(k) * 0.37, c = floor(g); uvec2 u = uvec2(ivec2(c) + 8192); uint h = pcg(u.x * 7919u + pcg(u.y * 104729u + uint(k))); if (rnd(h, 1u) > 0.62) continue;
+		float r = 0.16 + 0.24 * rnd(h, 2u), v = clamp(r * w / px * 1.4, 0.0, 1.0); vec2 d = (g - c - r - 0.02 - (0.96 - 2.0 * r) * vec2(rnd(h, 3u), rnd(h, 4u))) / r; if (dot(d, d) < 1.0 && v > m) { m = v; o = d * v; }
+	}
+	return a.y > 0.55 ? vec3(o.x, 0.0, o.y) : (a.x > a.z ? vec3(0.0, o.y, o.x) : vec3(o, 0.0));
+}
+// tread and side wall of a tyre: q from the hub, x along the axle; returns brightness and height
+vec2 tread(vec3 q, float R, float px) {
+	float r = length(q.yz), s = atan(q.z, q.y) * R, f9 = clamp(0.0065 / px - 0.35, 0.0, 1.0), f4 = clamp(0.0032 / px - 0.35, 0.0, 1.0);
+	if (r > R * 0.955) { float x = q.x, g = smoothstep(0.0052, 0.0034, abs(abs(x) - 0.026)) + smoothstep(0.0048, 0.0030, abs(abs(x) - 0.070)), l = abs(fract((s + abs(x) * 0.62) / 0.034) - 0.5) * 0.034, t = smoothstep(0.0028, 0.0012, l) * step(0.026, abs(x)), sh = smoothstep(0.0042, 0.0026, abs(fract(s / 0.034 + 0.2) - 0.5) * 0.034) * step(0.076, abs(x)); g = clamp(g, 0.0, 1.0) * f9; t = max(t * f4, sh * f9); return vec2(1.0 - 0.72 * max(g, t), -max(g, t)); }
+	float e = r / R, rib = sin(s / R * 180.0) * smoothstep(0.90, 0.92, e) * smoothstep(0.955, 0.94, e), ring = smoothstep(0.005, 0.0, abs(e - 0.895)) + smoothstep(0.005, 0.0, abs(e - 0.80)); return vec2(1.0 + (0.22 * rib + 0.35 * ring) * f4, (0.5 * rib + ring) * f4);
+}
 void light() {
 	float v = LIGHT_IS_DIRECTIONAL ? sunv : 1.0, nl = dot(NORMAL, LIGHT); if (nl <= 0.0) { DIFFUSE_LIGHT += vec3(0.0); }
 	else {
@@ -65,11 +81,18 @@ void fragment() {
 	else if (kind == 7.0) { em = col.rgb * (LAMP.r * 5.0 * night + 0.10 * (1.0 - night)); alb = vec3(0.01); }
 	else if (kind == 8.0) { alb *= 0.8 + 0.5 * d1.g; f0_v = 0.03;
 #ifdef MULTI
+		if (abs(UV2.x) > 0.2 && dist < 14.0) { float yy = abs(UV2.y); alb *= tread(lp - vec3(sign(UV2.y) * floor(yy + 0.001) * 0.01, fract(yy), UV2.x), fract(yy), 2.0 * dist / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]))).x; }
+#else
+		if (tyre > 0.0 && dist < 14.0) { vec2 td = tread(lp, tyre, 2.0 * dist / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]))); alb *= td.x; }
+#endif
+#ifdef MULTI
 		if (abs(rgh - 0.90) < 0.012) { float px = 2.0 * dist / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])), c = smoothstep(0.25, 1.3, 0.0075 / px); alb = mix(P1 * 0.72, alb, c); rough = mix(0.10, rough, c); }        // panel gaps thinner than a pixel melt into the paint
 #endif
 	}
 	else if (kind == 9.0) { metal = 1.0; rough = 0.03; }
-	else if (kind == 10.0) { vec4 t = texture(w_detail, lp.zy * 9.0 + lp.x * 5.0); alb *= 0.8 + 0.4 * t.r; rough = clamp(rough + (t.g - 0.5) * 0.25, 0.2, 1.0); alb *= cabin; }
+	else if (kind == 10.0) { vec4 t = texture(w_detail, lp.zy * 9.0 + lp.x * 5.0); alb *= 0.8 + 0.4 * t.r; rough = clamp(rough + (t.g - 0.5) * 0.25, 0.2, 1.0); alb *= cabin;
+		if (dist < 2.0) { vec3 an = abs(ln); vec2 q = an.y > 0.6 ? lp.xz : (an.x > an.z ? lp.zy : lp.xy); q *= 260.0; vec2 c = floor(q), f = q - c; float d0 = 9.0, d2 = 9.0; for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3 - 1), float(i / 3 - 1)); uvec2 u = uvec2(ivec2(c + o) + 32768); uint h = pcg(u.x * 7919u + pcg(u.y)); vec2 g = o + 0.15 + 0.7 * vec2(rnd(h, 1u), rnd(h, 2u)) - f; float e = dot(g, g); if (e < d0) { d2 = d0; d0 = e; } else if (e < d2) d2 = e; }
+			float k = smoothstep(0.05, 0.28, sqrt(d2) - sqrt(d0)), fd = 1.0 - smoothstep(0.7, 2.0, dist); alb *= mix(1.0, 0.62 + 0.42 * k, fd); rough = mix(rough, mix(0.75, rough - 0.06, k), fd); } }        // the grain of leather
 	else if (kind == 11.0) {
 #ifdef CANOPY
 		if (inside > 0.5) discard;
@@ -110,10 +133,11 @@ void fragment() {
 #endif
 	if (kind <= 1.0 || kind == 2.0 || kind == 14.0) alb *= tint_mul.rgb;
 	if (dust > 0.0) { alb = mix(alb, vec3(0.17, 0.14, 0.11), dust); rough = mix(rough, 0.85, min(dust * 1.6, 1.0)); flake *= 1.0 - dust; metal *= 1.0 - dust; }
+	vec3 Nr = N; if (wet > 0.3 && dist < 8.0 && (kind <= 2.0 || kind == 11.0 || kind == 14.0) && inside < 0.5) { vec3 b = mat3(MODEL_MATRIX) * beads(lp, ln, 2.0 * dist / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]))); if (dot(b, b) > 1e-4) { Nr = normalize(N + b * 0.8); n = Nr; rough = min(rough, 0.06); alb *= 0.85; } }
 	float ao0 = ao; ao = mix(ao, 0.26 + 0.74 * ao, inside);
 	float open = city_open(wp + N * 1.2), sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N * 1.5, 5.0, 5), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	// dark land and buildings around the horizon, which the sky map does not know
-	vec4 m = across(reflect(-V, N), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
+	vec4 m = across(reflect(-V, Nr), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
 #ifdef SHIP
 	if (room > 0.5) RADIANCE = vec4(indoor * 1.2, 0.82);
 #endif

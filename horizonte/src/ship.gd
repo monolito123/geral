@@ -7,7 +7,7 @@ var body_mat: ShaderMaterial; var radar: Node3D; var j: Dictionary; var power :=
 func _init(col := 0) -> void:
 	title = "ship"; mass = MASS; j = JSON.parse_string(FileAccess.get_file_as_string("res://data/veh/ship/ship.json")); center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.7, 0.6); inertia = Vector3(3.4e7, 3.6e7, 4.2e6); collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
 	var pm := PhysicsMaterial.new(); pm.friction = 0.25; pm.bounce = 0.0; physics_material_override = pm; add_child(vis); body_mat = paint("ship"); body_mat.set_shader_parameter("paint1", [Color(0.012, 0.026, 0.075), Color(0.62, 0.62, 0.60), Color(0.20, 0.012, 0.012), Color(0.02, 0.055, 0.05)][col % 4]); body_mat.set_shader_parameter("dirt", 0.0); body_mat.set_shader_parameter("digits", digits()); var pn := World.webp("res://data/veh/ship/panel.webp"); pn.generate_mipmaps(); body_mat.set_shader_parameter("panel", ImageTexture.create_from_image(pn)); body_mat.set_shader_parameter("decal", ImageTexture.create_from_image(Aircraft._mips(World.webp("res://data/veh/ship/name.webp"))))
-	var gl := ShaderMaterial.new(); gl.shader = load("res://shaders/glass.gdshader"); inst(mesh("ship/ship_0"), vis, [body_mat, gl], 0.0, 170.0); inst(mesh("ship/ship_1"), vis, [body_mat], 170.0, 650.0); inst(mesh("ship/ship_2"), vis, [body_mat], 650.0, 9000.0, false); radar = Node3D.new(); radar.position = Vector3(j.radar[0], j.radar[1], j.radar[2]); vis.add_child(radar); inst(mesh("ship/radar"), radar, [body_mat], 0.0, 300.0, false)
+	var gl := ShaderMaterial.new(); gl.shader = load("res://shaders/glass.gdshader"); inst(mesh("ship/ship_0"), vis, [body_mat, gl], 0.0, 170.0); drops = rain_on(mesh("ship/ship_0"), 1, vis); drops_mat = drops.get_surface_override_material(1); cab = AABB(Vector3(-3.32, 4.3, -8.42), Vector3(6.64, 2.36, 4.25)); inst(mesh("ship/ship_1"), vis, [body_mat], 170.0, 650.0); inst(mesh("ship/ship_2"), vis, [body_mat], 650.0, 9000.0, false); radar = Node3D.new(); radar.position = Vector3(j.radar[0], j.radar[1], j.radar[2]); vis.add_child(radar); inst(mesh("ship/radar"), radar, [body_mat], 0.0, 300.0, false)
 	var H: Array = j.hull
 	for i in H.size() - 1:
 		var pts := PackedVector3Array()
@@ -51,7 +51,7 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	radar.rotate_y(dt * 2.6); if freeze: return
-	_tt += dt; var X := get_global_transform_interpolated(); var f := Vector2(-X.basis.z.x, -X.basis.z.z).normalized(); course = fposmod(rad_to_deg(atan2(f.x, -f.y)), 360.0)
+	_rain(absf(speed) * 0.5); _tt += dt; var X := get_global_transform_interpolated(); var f := Vector2(-X.basis.z.x, -X.basis.z.z).normalized(); course = fposmod(rad_to_deg(atan2(f.x, -f.y)), 360.0)
 	if _in and game != null: _sw = fmod(_sw + dt * 0.42, 1.0); body_mat.set_shader_parameter("sweep", _sw); body_mat.set_shader_parameter("att", Vector4(deg_to_rad(course), absf(speed) * 1.944, rudder, engine)); body_mat.set_shader_parameter("geo", Vector4(X.origin.x, X.origin.z, -World.height(X.origin.x, X.origin.z), game.sky.time))
 	if game == null or not trail_on: return
 	var k := clampf(absf(speed) / TOP, 0.0, 1.0); var st := X * Vector3(0, 0, 17.5)

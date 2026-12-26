@@ -23,6 +23,7 @@ def level(err, err_in, see_through, drop=0):
     for p in body:
         if p["name"].startswith("InteriorSteeringWheel") or p["name"].startswith("InteriorSteeringHandle") or p["name"] == "InteriorSteeringEmblem":
             if see_through: continue
+        if p["name"] == "BodyWindshieldWipers" and see_through: continue        # a part of its own, it moves
         T = p["T"]; e = err_in if inner(p) else err
         if "Wipers" in p["name"]: e = max(err * 2.5, .003)
         P, N, T = weld(p["P"], p["N"], T); s = vis_tris(V if see_through else VO, P, T); T = T[s > drop] if not isglass(p) else T
@@ -53,4 +54,22 @@ out("car_2", ("body", f))
 st = [p for p in body if p["name"].startswith("InteriorSteeringWheel") or p["name"].startswith("InteriorSteeringHandle") or p["name"] == "InteriorSteeringEmblem"]; rim = np.concatenate([p["P"] for p in st if "Wheel" in p["name"]]); sc = rim.mean(0); u, s_, vt = np.linalg.svd(rim - sc, full_matrices=False); ax = vt[2] * np.sign(vt[2][2]); o = []
 for p in st: P, N, T = cut(p["P"], p["N"], p["T"], .0015); o.append((P - sc, N, T, p["k"][1], p["k"][2], p["k"][0], V.ao(P, N) * .8))
 out("steer", ("body", o)); r = tyre[0]["P"]; rad = max((r.max(0) - r.min(0))[1:]) / 2; rad = float(np.linalg.norm((wl[[p["mat"] for p in wl].index("Tiretread")]["P"] - c0)[:, 1:], axis=1).max())
-json.dump(dict(wheels=cen, radius=rad, steer=sc.tolist(), steer_axis=ax.tolist(), lo=lo.tolist(), hi=hi.tolist()), open(f"{OUT}/car.json", "w")); print("radius", rad, "steer", sc, ax)
+# the wiper: one arm with two blades that turns about a pin at the lower left corner of the windscreen. For every step of the way the small tilt that keeps the blades on the curved glass is worked out beforehand.
+from scipy.interpolate import LinearNDInterpolator; from scipy.optimize import least_squares; from scipy.spatial.transform import Rotation as Ro
+ws = [p for p in parts if p["name"] == "BodyWindshield"]; gp = np.concatenate([p["P"][p["N"][:, 1] > .2] for p in ws]); top = LinearNDInterpolator(gp[:, [0, 2]], gp[:, 1]); wp = [p for p in parts if p["name"] == "BodyWindshieldWipers"]; A = np.concatenate([p["P"] for p in wp]); pin = np.array([-.682, 0, -1.432]); pin[1] = float(top(pin[0], pin[2])) if np.isfinite(top(pin[0], pin[2])) else A[A[:, 0] < -.66][:, 1].min()
+h = .06; dx = float(top(pin[0] + 2 * h, pin[2] + h) - top(pin[0] + h, pin[2] + h)) / h; dz = float(top(pin[0] + h, pin[2] + 2 * h) - top(pin[0] + h, pin[2] + h)) / h; n0 = np.array([-dx, 1, -dz]); n0 /= np.linalg.norm(n0); gap = A[:, 1] - top(A[:, 0], A[:, 2]); near = np.isfinite(gap) & (gap < .012) & (A[:, 0] > -.46); C = A[near][:: max(1, near.sum() // 500)]; g0 = gap[near][:: max(1, near.sum() // 500)]; print("wiper: pin", pin.round(3), "normal", n0.round(3), "touching", near.sum(), "gap %.4f..%.4f" % (g0.min(), g0.max()))
+tip = A[A[:, 0].argmax()] - pin; u0 = tip / np.linalg.norm(tip); v0 = np.cross(n0, u0); v0 /= np.linalg.norm(v0); Q = []; K = 15
+def pose(a, t): return Ro.from_rotvec(n0 * a) * Ro.from_rotvec(u0 * t[0] + v0 * t[1])
+def off(a, t): X = pose(a, t).apply(C - pin) + pin; y = top(X[:, 0], X[:, 2]); return X[:, 1] - y - g0
+full = 0.
+for d in range(5, 100):
+    t = least_squares(lambda t: np.nan_to_num(off(-np.radians(d), t)), [0, 0]).x
+    if np.isnan(off(-np.radians(d), t)).mean() > .004: break
+    full = np.radians(d - 1.5)
+t = np.zeros(2)
+for k in range(K):
+    a = -full * k / (K - 1); t = least_squares(lambda t: np.nan_to_num(off(a, t)), t).x; e = off(a, t); Q.append(pose(a, t).as_quat().round(6).tolist()); print("  %5.1f deg tilt %s gap error rms %.1f mm max %.1f mm" % (np.degrees(-a), np.degrees(t).round(1), 1e3 * np.sqrt(np.nanmean(e ** 2)), 1e3 * np.nanmax(np.abs(e))))
+o = []
+for p in wp: P, N, T = weld(p["P"], p["N"], p["T"]); P, N, T = cut(P, N, T, .0030); o.append((P - pin, N, T, p["k"][1], p["k"][2], p["k"][0], np.maximum(V.ao(P, N), .4)))
+out("wiper", ("body", o)); rr = np.linalg.norm((C - pin)[:, [0, 2]], axis=1); wiper = dict(pin=pin.round(4).tolist(), sweep=float(full), q=Q, rest=float(np.arctan2(tip[2], tip[0])), r=[float(rr.min()), float(rr.max())]); print("sweep %.1f deg, from %.2f to %.2f m" % (np.degrees(full), *wiper["r"]))
+json.dump(dict(wiper=wiper, wheels=cen, radius=rad, steer=sc.tolist(), steer_axis=ax.tolist(), lo=lo.tolist(), hi=hi.tolist()), open(f"{OUT}/car.json", "w")); print("radius", rad, "steer", sc, ax)

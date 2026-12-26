@@ -91,7 +91,7 @@ void fragment() {
 	float my = (hq && dist < 1400.0) ? bspline(w_macro_y, uv, 4096.0) : texture(w_macro_y, uv).r;
 	float co = mc.r - 0.50196, cg = mc.g - 0.50196;
 	vec3 macro = to_lin(clamp(vec3(my + co - cg, my + cg, my - co - cg), 0.0, 1.0));
-	float mown = (1.0 - smoothstep(11.0, 21.0, textureLod(w_paved, uv, 0.0).r * 32.0)) * (1.0 - smoothstep(0.12, 0.40, ctl.b)) * (1.0 - smoothstep(0.35, 0.75, ctl.g)) * (1.0 - smoothstep(0.15, 0.45, ctl.r)) * (1.0 - smoothstep(0.2, 0.6, veg.r)); macro = mix(macro, LAWN * clamp(dot(macro, vec3(0.3, 0.6, 0.1)) / 0.085, 0.8, 1.25), mown * 0.85);
+	float mown = (1.0 - smoothstep(11.0, 21.0, textureLod(w_paved, uv, 0.0).r * 32.0)) * (1.0 - smoothstep(0.12, 0.40, ctl.b)) * (1.0 - smoothstep(0.65, 0.95, ctl.g)) * (1.0 - smoothstep(0.15, 0.45, ctl.r)) * (1.0 - smoothstep(0.2, 0.6, veg.r)); macro = mix(macro, LAWN * clamp(dot(macro, vec3(0.3, 0.6, 0.1)) / 0.085, 0.8, 1.25), mown * 0.85);
 	vec2 nb = texture(w_normal, uv).rg * 2.0 - 1.0;
 	vec4 d1 = texture(w_detail, wp.xz / 256.0), d2 = texture(w_detail, wp.xz / 1210.0 + 0.37);
 	float amp = veg.b * 2.2;
