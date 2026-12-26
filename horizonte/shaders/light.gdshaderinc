@@ -2,6 +2,7 @@
 varying float sunv;                          // terrain and cloud shadow on the sun
 varying float f0_v;                          // reflectance at normal incidence; SPECULAR_AMOUNT in light() belongs to the light, not the material
 varying float trans_k;                       // light through leaves, 0 for solid things
+#ifndef OWN_LIGHT
 void light() {
 	float v = LIGHT_IS_DIRECTIONAL ? sunv : 1.0;
 	vec3 irr = LIGHT_COLOR * ATTENUATION * v;
@@ -14,3 +15,4 @@ void light() {
 		SPECULAR_LIGHT += irr * l * D * V * (F0 + (min(50.0 * F0.g, 1.0) * (1.0 - 1.6 * trans_k) - F0) * u2 * u2 * u);
 	}
 }
+#endif

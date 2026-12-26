@@ -35,7 +35,7 @@ def level(err, err_in, see_through, drop=0):
         else: o.append((P, N, T, c if k != 20 else (.012, .016, .017), r, k if k != 20 else 11, ao))
     return o, gl
 def out(n, *surf): hm(f"{OUT}/{n}.hm", [(nm, *join(s)[:4], join(s)[4]) for nm, s in surf if s]); print(n, [sum(len(p[2]) for p in s) for _, s in surf])
-a, b = level(.0011, .0032, True); out("car_0", ("body", a), ("glass", b)); a, _ = level(.009, .02, False, 1); out("car_1", ("body", a)); a, _ = level(.035, .05, False, 4)
+a, b = level(.0007, .0030, True); out("car_0", ("body", a), ("glass", b)); a, _ = level(.009, .02, False, 1); out("car_1", ("body", a)); a, _ = level(.035, .05, False, 4)
 # the far car carries its own wheels
 wl = [p for p in wheels if abs((p["P"].min(0) + p["P"].max(0))[0] / 2 - cen[2][0]) < .25 and abs((p["P"].min(0) + p["P"].max(0))[2] / 2 - cen[2][2]) < .3]; c0 = np.array(cen[2]); print("wheel parts", [(p["name"], p["mat"], len(p["T"])) for p in wl])
 def wheel(err, drop):

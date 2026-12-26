@@ -31,7 +31,7 @@ void vertex() {
 }
 // a furnished box behind the pane; q from the lower left corner of the room, d.z into it
 vec3 room(vec2 q, vec3 d, vec3 r, float s, float lit) {
-	vec3 a = vec3(d.x > 0.0 ? r.x - q.x : -q.x, d.y > 0.0 ? r.y - q.y : -q.y, r.z) / (d + vec3(1e-5)); float t = min(a.x, min(a.y, a.z)); vec3 h = vec3(q, 0.0) + d * t; float dp = h.z / r.z; vec3 wall = mix(vec3(0.62, 0.56, 0.46), vec3(0.50, 0.53, 0.55), h11(s * 5.3)) * (0.75 + 0.4 * h11(s * 2.1)); vec3 c;
+	d.xy = mix(d.xy, vec2(d.x < 0.0 ? -1e-3 : 1e-3, d.y < 0.0 ? -1e-3 : 1e-3), lessThan(abs(d.xy), vec2(1e-3))); vec3 a = vec3(d.x > 0.0 ? r.x - q.x : -q.x, d.y > 0.0 ? r.y - q.y : -q.y, r.z) / d; float t = min(a.x, min(a.y, a.z)); vec3 h = vec3(q, 0.0) + d * t; float dp = h.z / r.z; vec3 wall = mix(vec3(0.62, 0.56, 0.46), vec3(0.50, 0.53, 0.55), h11(s * 5.3)) * (0.75 + 0.4 * h11(s * 2.1)); vec3 c;
 	if (t == a.z) { vec2 e = h.xy / r.xy; c = mix(textureLod(c_alb, vec3(vec2(h11(s) > 0.5 ? e.x : 1.0 - e.x, 1.0 - e.y) * vec2(0.98, 0.96) + 0.01, 16.0), 1.0).rgb * 3.2, wall, 0.25); }
 	else if (t == a.y) c = d.y > 0.0 ? wall * 1.15 : vec3(0.20, 0.13, 0.08) * (0.7 + 0.5 * step(0.5, fract(h.x * 1.6)));
 	else c = wall * (0.72 + 0.2 * step(0.35, fract(h.z * 0.9)));
@@ -61,7 +61,7 @@ void fragment() {
 		n = normalize(N0 * max(tn.z, 0.3) + (T0 * tn.x + U * tn.y) * 0.9);
 		if (cov > 0.002) {
 			vec3 td = vec3(dot(-V, T0), -V.y, max(dot(V, N0), 0.06)); vec2 q = c, o = td.xy / td.z * rec; float side = 0.0, dp = 1.0; vec3 sn = N0; bool near = fw.x < 0.22 && fw.y < 0.22 && dist < detail_end * 1.6;
-			if (near) { vec2 k = (hf * sign(td.xy) - c) / (o + sign(o) * 1e-5); dp = min(min(k.x, k.y), 1.0); if (dp < 1.0) { side = 1.0; sn = k.x < k.y ? -sign(td.x) * T0 : vec3(0.0, -sign(td.y), 0.0); } q = c + o * dp; }
+			if (near) { vec2 ss = vec2(td.x < 0.0 ? -1.0 : 1.0, td.y < 0.0 ? -1.0 : 1.0), k = (hf * ss - c) / (o + ss * 1e-4); dp = min(min(k.x, k.y), 1.0); if (dp < 1.0) { side = 1.0; sn = k.x < k.y ? -ss.x * T0 : vec3(0.0, -ss.y, 0.0); } q = c + o * dp; }
 			vec3 wc; vec3 wn = N0; float wr = 0.7, wo = 1.0;
 			if (side > 0.5) { wc = mix(wall * 0.9, vec3(0.34, 0.325, 0.29), 0.5); wn = sn; wo = mix(0.9, 0.42, dp); alb = mix(alb, wc, cov); n = normalize(mix(n, wn, cov)); occ *= mix(1.0, wo, cov); rough = 0.85; }
 			else {

@@ -16,7 +16,10 @@ uniform sampler2D low_h : filter_linear, repeat_disable;
 uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
 uniform int reflect_steps = 12;
 uniform bool lake = false;
-uniform vec4 wake[8];                         // xz of the stern path, age, strength
+uniform vec4 wake[16];                        // path of the stern: xz, age in seconds, strength
+uniform vec4 boat;                            // ship: xz and heading
+uniform vec4 boat_k = vec4(0.0, 18.6, 20.0, 4.0);   // speed 0..1, bow, stern, half beam
+uniform vec4 wake_box;
 varying vec3 wp; varying vec2 base; varying float amp; varying float crest; varying float lit;
 
 float hraw(ivec2 t) { vec2 v = texelFetch(w_height, clamp(t, ivec2(0), ivec2(4095)), 0).rg; return v.r * 255.0 + v.g * 65280.0; }
@@ -43,7 +46,18 @@ void fragment() {
 	vec2 s2 = (texture(slope2, vec3(base / 9.1, loop_time / 5.0)).rg * 2.0 - 1.0) * 0.70 * e;
 	float gust = textureLod(cloud_shadow, base / 2300.0 + loop_time * 0.0 + 0.2, 0.0).g * 0.6 + textureLod(cloud_shadow, base / 640.0, 0.0).r * 0.4;
 	float g2 = mix(0.55, 1.35, smoothstep(0.25, 0.75, gust)); s1 *= g2; s2 *= g2;
-	vec2 s = s0 + s1 + s2; float lost = smoothstep(20.0, 900.0, dist);             // slopes too small to see become roughness
+	float wk = 0.0; vec2 ws = vec2(0.0);
+	if (boat_k.x > 0.01 && all(greaterThan(wp.xz, wake_box.xy)) && all(lessThan(wp.xz, wake_box.zw))) {
+		for (int i = 0; i < 15; i++) {
+			vec4 a = wake[i], b = wake[i + 1]; vec2 ab = b.xy - a.xy; float L2 = dot(ab, ab); if (L2 < 0.04 || max(a.w, b.w) <= 0.0) continue; float t = dot(wp.xz - a.xy, ab) / L2; if (t < 0.0 || t > 1.0) continue;
+			float d = length(wp.xz - a.xy - ab * t), age = mix(a.z, b.z, t), w = boat_k.w * 0.55 + age * 0.42; wk = max(wk, smoothstep(w, w * 0.25, d) * exp(-age / 16.0) * mix(a.w, b.w, t));
+		}
+		vec2 q = wp.xz - boat.xy, f = boat.zw, sd = vec2(-f.y, f.x); float al = dot(q, f), la = dot(q, sd), x = boat_k.y - al, hb = boat_k.w * sqrt(clamp(1.0 - pow(max(al, 0.0) / boat_k.y, 2.2), 0.0, 1.0)), dl = abs(la) - hb;
+		if (x > -1.0 && al > -boat_k.z) wk = max(wk, boat_k.x * exp(-max(dl, 0.0) / (0.35 + boat_k.x * 1.1 + x * 0.035)) * (0.55 + 0.6 * exp(-x * 0.16)));
+		if (x > 0.0 && x < 170.0) { float arm = abs(la) - x * 0.33 - 0.6, g = exp(-arm * arm / (2.0 + x * 0.10)) * exp(-x / 70.0) * boat_k.x; vec2 dir = normalize(f * 0.82 + sd * sign(la) * 0.57); float ph = dot(q, dir) * TAU / (3.0 + 9.0 * boat_k.x); ws = dir * cos(ph) * g * 0.42; wk = max(wk, smoothstep(0.35, 1.0, sin(ph)) * g * 0.8 * exp(-x / 30.0)); }
+		s1 *= 1.0 - 0.6 * min(wk, 1.0);
+	}
+	vec2 s = s0 + s1 + s2 + ws; float lost = smoothstep(20.0, 900.0, dist);             // slopes too small to see become roughness
 	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float nv = max(dot(n, V), 0.02);
 	n = normalize(n + V * max(0.03 - dot(n, V), 0.0));
 	float gh = dist < 6000.0 ? ground(wp.xz) : texture(low_h, world_uv(wp.xz)).r; if (abs(wp.x) > 16350.0 || abs(wp.z) > 16350.0) gh = -180.0;
@@ -60,14 +74,14 @@ void fragment() {
 	}
 	float bank = depth; float swash = sin(bank * 3.2 + loop_time * TAU / 6.0 + gust * 7.0) * 0.5 + 0.5;
 	float wash = smoothstep(1.9, 0.05, bank) * (0.30 + 0.70 * swash) * (lake ? 0.25 : mix(0.45, 1.0, amp)); foam = max(foam, smoothstep(0.42, 0.95, wash + (0.55 - ft) * 0.75));
-	foam *= 1.0 - smoothstep(2500.0, 6000.0, dist);
+	foam = max(foam, smoothstep(0.30, 0.85, wk * 1.05 + (0.52 - ft) * 0.9 * step(0.02, wk)) * 0.92); foam *= 1.0 - smoothstep(2500.0, 6000.0, dist);
 	// reflection: the real sky map, then the relief marched on the height map
 	vec3 R = reflect(-V, normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.72))); R.y = abs(R.y) + 0.002; R = normalize(R);
 	vec4 refl = vec4(0.0); float shadow_r = 1.0;
 	if (reflect_steps > 0 && R.y < 0.75) {
 		float t = 40.0, st = 0.0, pd = 0.0, pt = 0.0; bool hit = false; vec3 q;
 		for (int i = 0; i < reflect_steps; i++) {
-			q = wp + R * t; if (q.y > 2330.0) break; float hh = textureLod(low_h, world_uv(q.xz), 0.0).r, dd = q.y - hh;
+			q = wp + R * t; if (q.y > 2330.0) break; float hh = textureLod(low_h, world_uv(q.xz), 0.0).r - 2.5, dd = q.y - hh;
 			if (dd < 0.0) { hit = true; t = mix(pt, t, clamp(pd / max(pd - dd, 1e-3), 0.0, 1.0)); break; }
 			pd = dd; pt = t; t += max(dd * 0.75, t * 0.34);
 		}

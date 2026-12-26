@@ -23,6 +23,7 @@ var shade := 0.0                               # 0 open ground .. 1 deep in a fo
 var dir := Vector3.UP                              # towards the sun
 var light_dir := Vector3.UP
 var day := 1.0                                     # 0 at night, 1 by day
+var dark := 0.0                                    # 1 when lamps are lit
 var _rd: RenderingDevice
 var _t := {}
 var _sv := {}
@@ -128,7 +129,7 @@ func update(cam: Vector3, dt: float) -> void:
 	var Td := transmittance(hk, dir.y); sky_mat.set_shader_parameter("sun_disc", Td * 90.0 * smoothstep(-0.02, 0.004, dir.y) * (1.0 - storm)); sky_mat.set_shader_parameter("moon_disc", transmittance(hk, moon.y) * lerpf(0.030, 0.30, day))
 	# exposure follows the light the way a camera would
 	var ev := smoothstep(-0.13, 0.22, dir.y); exposure = lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.42, sqrt(ev)) * lerpf(1.0, 1.5, storm) * lerpf(1.0, 2.1, shade); env.tonemap_exposure = exposure
-	RenderingServer.global_shader_parameter_set("night", 1.0 - smoothstep(-0.08, 0.06, dir.y))
+	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); RenderingServer.global_shader_parameter_set("night", dark)
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
 	sky_mat.set_shader_parameter("cloud_mix", clampf((now - _start) / maxf(_period, 0.05), 0.0, 1.0))

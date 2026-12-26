@@ -8,7 +8,7 @@ def weld(P, N, T, p=1e-4, n=40):
     k = np.concatenate([np.round(P / p), np.round(N * n)], 1).astype(np.int64); _, f, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); T = inv.reshape(-1)[T.reshape(-1, 3)]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); return P[f], N[f], T[ok]
 def compact(P, N, T):
     u, i = np.unique(T, return_inverse=True); return P[u], N[u], i.reshape(-1, 3)
-def cut(P, N, T, err, target=0, wn=.5):
+def cut(P, N, T, err, target=0, wn=1.):
     """err in metres; keeps separate shells but drops those smaller than the error"""
     P, N, T = weld(P, N, T); 
     if len(T) < 5: return P, N, T
