@@ -29,6 +29,9 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(cat "$PASS_FILE")"
 mkdir -p dist
 echo "> importa os recursos"
 "$GODOT" --headless --path . --import
+# o jogo lê os arquivos de data/ direto; com outro importador eles não entrariam no APK
+WRONG="$(grep -rL '^importer="keep"' data --include='*.import' || true)"
+[ -z "$WRONG" ] || { printf 'falta importer="keep" em:\n%s\n' "$WRONG"; exit 1; }
 echo "> exporta $APK"
 "$GODOT" --headless --path . --export-release Android "$APK"
 

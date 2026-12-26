@@ -90,7 +90,8 @@ de quadros (30, 60 ou 120).
 ## O que ainda não foi testado
 
 - O APK está assinado e foi conferido (arm64, assinaturas v2 e v3), mas **nunca rodou num celular**: aqui não havia aparelho nem
-  emulador. O jogo foi testado no computador, com testes automáticos que andam, nadam, dirigem, navegam, decolam e batem.
+  emulador. O conteúdo do APK pronto foi extraído e jogado num computador, com testes automáticos que andam, dirigem, navegam,
+  voam e trocam a qualidade.
 - Por isso **o desempenho em celulares é desconhecido**. Se travar ou esquentar, baixe a qualidade nos ajustes.
 - Os sons são sintetizados e só foram conferidos por análise, não de ouvido.
 
