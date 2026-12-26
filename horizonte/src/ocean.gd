@@ -25,7 +25,7 @@ func setup(quality: int, wind := 8.5) -> void:
 	_cpu.clear()
 	var big: Array = _waves[0].duplicate(); big.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
 	for w: Array in big.slice(0, 22): _cpu.append_array(PackedFloat32Array([w[0], w[1], w[2], w[3], w[4], w[5]]))
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/ocean.gdshader"); mat.set_shader_parameter("disp0", disp[0]); mat.set_shader_parameter("disp1", disp[1])
+	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/ocean_mirror.gdshader" if quality > 1 else "res://shaders/ocean.gdshader"); mat.set_shader_parameter("disp0", disp[0]); mat.set_shader_parameter("disp1", disp[1])
 	for c in 3: mat.set_shader_parameter("slope%d" % c, slope[c])
 	mat.set_shader_parameter("sea_tex", World.sea_tex()); mat.set_shader_parameter("low_h", World.low_height()); mat.set_shader_parameter("foam_tex", _foam()); mat.set_shader_parameter("reflect_steps", [0, 6, 12, 16][quality])
 	_sea = World.sea_img
@@ -34,7 +34,7 @@ func setup(quality: int, wind := 8.5) -> void:
 	for i in 12: _ring.add_child(_sector(i, 12, segs / 12, [70, 90, 120, 150][quality]))
 	for l: Dictionary in World.info.lakes:
 		var p := PlaneMesh.new(); p.size = Vector2(l.x1 - l.x0, l.z1 - l.z0); p.subdivide_width = 24; p.subdivide_depth = 24; p.material = lake_mat
-		var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3((l.x0 + l.x1) * 0.5, l.level, (l.z0 + l.z1) * 0.5); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 4.0; add_child(m)
+		var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3((l.x0 + l.x1) * 0.5, l.level, (l.z0 + l.z1) * 0.5); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 4.0; add_child(m); m.set_instance_shader_parameter("water", Color(0.150, 0.190, 0.140).lerp(Color(0.151, 0.293, 0.280), smoothstep(160.0, 420.0, l.level)))      # clear up in the mountains, brown-green below
 
 func _make(c: int, wind: float, rng: RandomNumberGenerator) -> void:
 	var g := 9.81; var L: float = LEN[c]; var lo: float = BAND[c][0]; var hi: float = BAND[c][1]; var cnt: int = [72, 72, 64][c]; var wp := 0.877 * g / wind; var out := []; var dl := log(hi / lo) / cnt

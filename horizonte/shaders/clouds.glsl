@@ -2,7 +2,7 @@
 #version 450
 // Volumetric clouds marched into a hemisphere map, a few tiles per frame.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-layout(rgba16f, set = 0, binding = 0) uniform restrict writeonly image2D out_img;
+layout(rgba8, set = 0, binding = 0) uniform restrict writeonly image2D out_img;
 layout(set = 0, binding = 1) uniform sampler3D shape_tex;
 layout(set = 0, binding = 2) uniform sampler3D detail_tex;
 layout(set = 0, binding = 3) uniform sampler2D weather_tex;
@@ -14,7 +14,7 @@ layout(push_constant, std430) uniform P {
 	vec4 par;      // coverage, density, storm (0..1), cirrus
 	vec4 off;      // drift xy, evolution, unused
 	ivec4 tile;    // origin, size, map size
-	vec4 az;       // sun direction for the sky table
+	vec4 az;       // sun direction for the sky table, brightest value the map can hold
 	vec4 amb;      // ambient from the sky above
 	vec4 gnd;      // light bounced from the ground
 } p;
@@ -27,22 +27,23 @@ float cover(vec2 xz) {
 	float c = textureLod(weather_tex, (xz + p.off.xy) / 26000.0, 0.0).r * 0.72 + textureLod(weather_tex, (xz + p.off.xy * 1.2) / 7300.0, 0.0).g * 0.28;
 	return smoothstep(1.0 - p.par.x - 0.10, 1.0 - p.par.x + 0.24, c);
 }
-float dens(vec3 q, float alt, bool fine) {
+float dens(vec3 q, float alt, int fine) {
 	float hh = (alt - BASE) / (TOP - BASE);
 	if (hh <= 0.0 || hh >= 1.0) return 0.0;
 	float cv = cover(q.xz); if (cv <= 0.01) return 0.0;
-	float ty = clamp(textureLod(weather_tex, (q.xz + p.off.xy) / 41000.0, 0.0).b * 1.1 - 0.15 + p.par.z * 0.5, 0.05, 1.0) * (0.35 + 0.65 * cv);
+	float ty = clamp(textureLod(weather_tex, (q.xz + p.off.xy) / 41000.0, 0.0).b * 1.1 - 0.15 + p.par.z * 0.5, 0.05, 1.0) * (0.16 + 0.84 * cv);
 	float g = smoothstep(0.0, 0.055, hh) * smoothstep(0.16 + 0.80 * ty, 0.05 + 0.42 * ty, hh);
-	vec3 s = vec3(q.x + p.off.x, alt * 1.15, q.z + p.off.y) / 9200.0;
+	vec3 s = vec3(q.x + p.off.x, alt * 1.45, q.z + p.off.y) / 9200.0;
 	float n = textureLod(shape_tex, s, 0.0).r;
 	float d = remap(n * g, 1.0 - cv * 0.94, 1.0, 0.0, 1.0);
 	if (d <= 0.0) return 0.0;
 	d *= cv;
-	if (fine) {
+	if (fine > 0) {
 		vec3 e = vec3(q.x + p.off.x * 1.3, alt - p.off.z * 6.0, q.z + p.off.y * 1.3);
-		float f = textureLod(detail_tex, e / 1350.0, 0.0).r * 0.68 + textureLod(detail_tex, e / 430.0, 0.0).r * 0.32;
+		float f = textureLod(detail_tex, e / 1350.0, 0.0).r * 0.60 + textureLod(detail_tex, e / 430.0, 0.0).r * 0.40;
+		if (fine > 1) f = f * 0.80 + textureLod(detail_tex, e.zxy / 152.0, 0.0).r * 0.20;
 		f = mix(f, 1.0 - f, clamp(hh * 6.0, 0.0, 1.0));
-		d = clamp(remap(d, f * 0.36 * (1.0 - d * 0.55), 1.0, 0.0, 1.0), 0.0, 1.0);
+		d = clamp(remap(d, f * 0.46 * (1.0 - d * 0.60), 1.0, 0.0, 1.0), 0.0, 1.0);
 	}
 	return d * mix(0.55, 1.35, hh) * p.par.y;
 }
@@ -66,19 +67,19 @@ void main() {
 	float ph1 = mix(hg(c, 0.80), hg(c, -0.25), 0.28), ph2 = mix(hg(c, 0.40), hg(c, -0.12), 0.3), ph3 = 1.0 / (4.0 * PI);
 	float span = min(t1 - t0, 30000.0), big = clamp(span / 34.0, 90.0, 620.0), jit = fract(52.9829189 * fract(dot(vec2(id), vec2(0.06711056, 0.00583715))));
 	float t = t0 + big * 0.35 * jit, te = t0 + span; int miss = 0; bool inside = false;
-	if (t0 < 150000.0) for (int i = 0; i < 120; i++) {
+	if (t0 < 150000.0) for (int i = 0; i < 140; i++) {
 		if (t > te) break;
 		vec3 q = org + d * t; float alt = length(vec3(q.x - org.x, RG + q.y, q.z - org.z)) - RG;
 		if (!inside) {                                   // stride through clear air, then step back and refine
-			if (dens(q, alt, false) > 0.0) { inside = true; miss = 0; t = max(t - big, t0); }
+			if (dens(q, alt, 0) > 0.0) { inside = true; miss = 0; t = max(t - big, t0); }
 			else t += big;
 			continue;
 		}
-		float dt = max(big * 0.2, t * 0.0035), s = dens(q, alt, true);
+		float dt = max(big * 0.2, t * 0.0035), s = dens(q, alt, t < 26000.0 ? 2 : 1);
 		if (s <= 0.001) { miss++; t += dt; if (miss > 7) inside = false; continue; }
 		miss = 0;
 		float od = 0.0, ls = 70.0; vec3 lp = q; float la = alt;
-		for (int j = 0; j < 5; j++) { lp += p.sun.xyz * ls; la += p.sun.y * ls; od += dens(lp, la, j < 2) * ls; ls *= 2.05; }
+		for (int j = 0; j < 5; j++) { lp += p.sun.xyz * ls; la += p.sun.y * ls; od += dens(lp, la, j < 2 ? 1 : 0) * ls; ls *= 2.05; }
 		const float K = 0.028;
 		float tau = od * K, hh = clamp((alt - BASE) / (TOP - BASE), 0.0, 1.0);
 		vec3 S = sunE * (exp(-tau) * ph1 + 0.52 * exp(-tau * 0.42) * ph2 + 0.30 * exp(-tau * 0.14) * ph3) * (1.0 - 0.55 * exp(-s * 9.0) * step(-0.2, c)) * 1.55;
@@ -106,5 +107,6 @@ void main() {
 		L = L * A + J * (1.0 - A) * dw;
 	}
 	float fade = smoothstep(0.0, 0.028, d.y);
-	imageStore(out_img, id, vec4(L * fade, mix(1.0, T, fade)));
+	float dith = fract(52.9829189 * fract(dot(vec2(id) + 5.7, vec2(0.06711056, 0.00583715)))) - 0.5;      // 8 bits with a square root scale and dither
+	imageStore(out_img, id, clamp(vec4(sqrt(L * fade / p.az.w), mix(1.0, T, fade)) + dith / 255.0, 0.0, 1.0));
 }

@@ -38,6 +38,7 @@ var _drift := Vector2.ZERO
 var _tile := 0
 var _cur := 0                                      # map being shown as "b"; the next one is being drawn
 var _cam_at := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _max_at := [4.0, 4.0, 4.0]                  # brightest value each cloud map can hold
 var _start := 0.0
 var _period := 1.0
 var _wrap := []
@@ -45,7 +46,7 @@ var _amb := Vector3.ZERO
 var _gnd := Vector3.ZERO
 
 func setup(quality: int) -> void:
-	cloud_res = [384, 512, 768, 1024][quality]; tiles_per_frame = [1, 1, 2, 2][quality]
+	cloud_res = [640, 1024, 1536, 2048][quality]; tiles_per_frame = [1, 1, 2, 2][quality]
 	_rd = RenderingServer.get_rendering_device(); _tr = World.bytes("res://data/sky/transmittance.bin")
 	RenderingServer.call_on_render_thread(_init_rd)
 	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 4096][quality], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
@@ -81,7 +82,7 @@ func _init_rd() -> void:
 	var smp := RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
 	_t.trans = _rdtex(256, 64, F16, smp, [_tr]); _t.ms = _rdtex(32, 32, F16, smp, [World.bytes("res://data/sky/multiscatter.bin")])
 	_t.rad = _rdtex(256, 144); _t.src = _rdtex(256, 144)
-	for i in 3: _t["c%d" % i] = _rdtex(cloud_res, cloud_res); _rd.texture_clear(_t["c%d" % i], Color(0, 0, 0, 1), 0, 1, 0, 1)
+	for i in 3: _t["c%d" % i] = _rdtex(cloud_res, cloud_res, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM); _rd.texture_clear(_t["c%d" % i], Color(0, 0, 0, 1), 0, 1, 0, 1)
 	_t.shape = _vol("res://data/sky/cloud_shape.webp", 128, 16); _t.detail = _vol("res://data/sky/cloud_detail.webp", 32, 8)
 	var c := RDSamplerState.new(); c.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; c.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; _sv.clamp = _rd.sampler_create(c)
 	var r := RDSamplerState.new(); r.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; r.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; r.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; r.repeat_v = r.repeat_u; r.repeat_w = r.repeat_u; _sv.rep = _rd.sampler_create(r)
@@ -97,7 +98,7 @@ func _init_rd() -> void:
 
 func _bind_maps() -> void:
 	sky_mat.set_shader_parameter("cloud_a", _wrap[2 + (_cur + 2) % 3]); sky_mat.set_shader_parameter("cloud_b", _wrap[2 + _cur])
-	sky_mat.set_shader_parameter("cam_a", _cam_at[(_cur + 2) % 3]); sky_mat.set_shader_parameter("cam_b", _cam_at[_cur])
+	sky_mat.set_shader_parameter("cam_a", _cam_at[(_cur + 2) % 3]); sky_mat.set_shader_parameter("cam_b", _cam_at[_cur]); sky_mat.set_shader_parameter("cloud_max", Vector2(_max_at[(_cur + 2) % 3], _max_at[_cur]))
 
 ## Colour of sunlight after crossing the air, from the same table the shaders use.
 func transmittance(hkm: float, mu: float) -> Vector3:
@@ -161,7 +162,7 @@ func update(cam: Vector3, dt: float) -> void:
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
 	sky_mat.set_shader_parameter("cloud_mix", clampf((now - _start) / maxf(_period, 0.05), 0.0, 1.0))
-	if _tile == 0: _cam_at[(_cur + 1) % 3] = cam
+	if _tile == 0: _cam_at[(_cur + 1) % 3] = cam; _max_at[(_cur + 1) % 3] = 4.0 * 1.7 / base
 	var a := [dir, light_dir, hk, E, cam, _tile]
 	RenderingServer.call_on_render_thread(_dispatch.bind(a, tn, tiles_per_frame)); _tile += tiles_per_frame
 	if _tile >= tot: _tile = 0; _cur = (_cur + 1) % 3; _period = now - _start; _start = now; _bind_maps()
@@ -181,16 +182,17 @@ func _dispatch(a: Array, tn: int, count: int) -> void:
 	var cl := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.skyview_p); _rd.compute_list_bind_uniform_set(cl, _sc.sky_set, 0); _rd.compute_list_set_push_constant(cl, b, b.size()); _rd.compute_list_dispatch(cl, 32, 18, 1); _rd.compute_list_end()
 	var E := PI * SUN_E if d.y > -0.055 else 0.0022
 	cl = _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(cl, _sc.clouds_p); _rd.compute_list_bind_uniform_set(cl, _sc["c%d" % ((_cur + 1) % 3)], 0)
+	var gm := (_gnd.x + _gnd.y + _gnd.z) / 3.0; var gr := _gnd.lerp(Vector3(gm, gm, gm), 0.65)      # clouds see the ground of a whole region
 	for i in count:
 		var t: int = a[5] + i
 		if t >= tn * tn: break
-		var p := Gpu.bytes([l.x, l.y, l.z, E, cam.x, cam.y, cam.z, haze, coverage, lerpf(1.0, 1.6, storm), storm, cirrus, _drift.x, _drift.y, time * 40.0, 0.0, (t % tn) * 128, (t / tn) * 128, 128, cloud_res, d.x, d.y, d.z, 0.0, _amb.x, _amb.y, _amb.z, 0.0, _gnd.x, _gnd.y, _gnd.z, 0.0])
+		var p := Gpu.bytes([l.x, l.y, l.z, E, cam.x, cam.y, cam.z, haze, coverage, lerpf(1.0, 1.6, storm), storm, cirrus, _drift.x, _drift.y, time * 40.0, 0.0, (t % tn) * 128, (t / tn) * 128, 128, cloud_res, d.x, d.y, d.z, _max_at[(_cur + 1) % 3], _amb.x, _amb.y, _amb.z, 0.0, gr.x, gr.y, gr.z, 0.0])
 		_rd.compute_list_set_push_constant(cl, p, p.size()); _rd.compute_list_dispatch(cl, 16, 16, 1)
 	_rd.compute_list_end()
 
 ## Draw a whole cloud map at once (start-up, fast travel, screenshots).
 func flush(cam: Vector3) -> void:
-	var keep := tiles_per_frame; tiles_per_frame = 100000; _tile = 0; update(cam, 0.0); update(cam, 0.0); tiles_per_frame = keep; _start = 0.0; _period = 0.05; sky_mat.set_shader_parameter("cloud_mix", 1.0)
+	var keep := tiles_per_frame; tiles_per_frame = 100000; _tile = 0; update(cam, 0.0); tiles_per_frame = keep; _start = 0.0; _period = 0.05; sky_mat.set_shader_parameter("cloud_mix", 1.0)
 	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # a new light map is filled in one frame
 
 ## Everything made on the rendering device by hand has to be given back by hand.

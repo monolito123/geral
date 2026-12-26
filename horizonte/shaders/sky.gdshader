@@ -3,7 +3,7 @@ shader_type sky;
 uniform sampler2D sky_rad : filter_linear, repeat_disable;
 uniform sampler2D cloud_a : filter_linear, repeat_disable;
 uniform sampler2D cloud_b : filter_linear, repeat_disable;
-uniform float cloud_mix = 1.0;
+uniform float cloud_mix = 1.0; uniform vec2 cloud_max = vec2(4.0);
 uniform vec3 cam_a; uniform vec3 cam_b; uniform vec3 cam;
 uniform vec3 sun_disc;                      // radiance of the disc after extinction
 uniform vec3 moon_disc; uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
@@ -12,10 +12,10 @@ uniform float cube_gain = 1.0; uniform float eye_gain = 1.0;      // the light m
 uniform float stars = 0.0; uniform float star_turn = 0.0;
 
 vec2 enc(vec3 d) { d.y = max(d.y, 0.0); vec2 p = d.xz / (abs(d.x) + d.y + abs(d.z)); return vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5; }
-vec4 cloud(sampler2D t, vec3 d, vec3 c0) {
+vec4 cloud(sampler2D t, vec3 d, vec3 c0, float mx) {
 	float k = (4300.0 - cam.y) / max(d.y, 0.045);
 	vec3 q = cam + d * k - c0;
-	return textureLod(t, enc(normalize(q)), 0.0);
+	vec4 r = textureLod(t, enc(normalize(q)), 0.0); return vec4(r.rgb * r.rgb * mx, r.a);
 }
 float h31(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
 vec3 starfield(vec3 d, float px) {
@@ -54,7 +54,7 @@ void sky() {
 		}
 	}
 	if (d.y > 0.0) {
-		vec4 cl = mix(cloud(cloud_a, d, cam_a), cloud(cloud_b, d, cam_b), cloud_mix);
+		vec4 cl = mix(cloud(cloud_a, d, cam_a, cloud_max.x), cloud(cloud_b, d, cam_b, cloud_max.y), cloud_mix);
 		L = L * cl.a + cl.rgb;
 	}
 	COLOR = L * (AT_CUBEMAP_PASS ? cube_gain : eye_gain);
