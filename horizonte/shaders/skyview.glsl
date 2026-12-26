@@ -1,6 +1,6 @@
 #[compute]
 #version 450
-// Sky-view tables after Hillaire (2020). rad = radiance of the whole path, src = mean source function rad/(1-T),
+// Sky-view tables after Hillaire (2020). rad = radiance of the whole path, src = mean source function of the air within some thirty kilometres,
 // used for aerial perspective: L(d) = src * (1 - T(d)).
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform restrict writeonly image2D rad_img;
@@ -34,7 +34,7 @@ void main() {
 	bool hit = y < 0.0;
 	float dist = hit ? max(-b - sqrt(max(disc, 0.0)), 0.01) : -b + sqrt(b * b - r0 * r0 + RT * RT);
 	float c = dot(d, sd), pr = ray_ph(c), pm = mie_ph(c), pr2 = ray_ph(-c), pm2 = mie_ph(-c);
-	vec3 L = vec3(0.0), T = vec3(1.0); float t = 0.0; const int N = 28;
+	vec3 L = vec3(0.0), T = vec3(1.0), Ln = vec3(0.0), Dn = vec3(1e-6); float t = 0.0; const int N = 28;
 	for (int i = 0; i < N; i++) {
 		float k = (float(i) + 1.0) / float(N), t1 = dist * k * k, dt = t1 - t, tm = t + dt * 0.5; t = t1;
 		vec3 q = vec3(d.x * tm, r0 + d.y * tm, d.z * tm); float r = length(q), h = max(r - RG, 0.0);
@@ -46,10 +46,10 @@ void main() {
 		vec3 S = p.a.x * (shadow * trans(h, mu) * (sr * pr + sm * pm) + multi(h, mu) * (sr + sm));
 		S += p.a.z * trans(h, -mu) * step(0.0, -mu) * (sr * pr2 + sm * pm2) ;       // moonlight from the opposite side
 		S += (sr + sm) * vec3(0.55, 0.75, 1.0) * 6.0e-5;                                   // airglow, so nights are never pure black
-		L += T * (S - S * st) / max(ext, vec3(1e-7)); T *= st;
+		vec3 g = T * (S - S * st) / max(ext, vec3(1e-7)); float near = exp(-tm / 30.0); L += g; Ln += g * near; Dn += (T - T * st) * near; T *= st;
 	}
 	// under closed clouds the air is lit by the grey deck: brighter towards the horizon and a little towards the sun
 	vec3 G = p.deck.rgb * (0.82 + 0.45 * exp(-abs(el) * 5.0) * (0.4 + 0.6 * p.deck.w)) * (1.0 + 0.22 * max(c, 0.0) * max(c, 0.0)) * (hit ? 0.88 : 1.0);
 	imageStore(rad_img, id, vec4(mix(L, G, p.a.w), dot(T, vec3(0.3333)) * (1.0 - p.a.w)));
-	imageStore(src_img, id, vec4(mix(L / max(1.0 - T, vec3(1e-4)), G, p.a.w), 1.0));
+	imageStore(src_img, id, vec4(mix(Ln / Dn, G, p.a.w), 1.0));
 }

@@ -14,26 +14,28 @@ As regiões reais foram recortadas, combinadas e remodeladas. · The real region
 
 
 MODELOS · MODELS
-Carro esportivo · Sports car: "Car Concept" © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, Khronos glTF Sample Assets — CC BY 4.0. Alterado · Modified: dirt, interior displays, simplified meshes.
+Carro esportivo · Sports car: "Car Concept" © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, Khronos glTF Sample Assets — CC BY 4.0. Alterado · Modified: interior displays, wiper, dirt, simplified meshes.
 Caça · Fighter jet: "experimental-fighter", PlayCanvas engine examples, © 2011-2026 PlayCanvas Ltd. — MIT. Alterado · Modified: moving surfaces, undercarriage, cockpit.
 Pessoas · People: Microsoft Rocketbox avatar library, © 2020 Microsoft — MIT. Alterado · Modified: reduced meshes and animations.
-Bairro antigo, mobiliário e madeira · Old quarter, street furniture and wood: "Amazon Lumberyard Bistro" by Amazon Lumberyard, via NVIDIA ORCA, "Lumberyard Bistro Reference Scene" by Logan Preshaw and "Bistro-Demo-Tweaked" by John James Gutib — CC BY 4.0. Alterado · Modified: rearranged, merged, reduced.
-Coníferas, samambaias, rochas · Conifers, ferns, rocks: "Pine Forest" by Poly Haven — CC0, via Babylon.js Assets.
-Árvores folhosas · Broadleaf trees: EZ-Tree, © 2024 Daniel Greenheck — MIT.
+Bairro antigo, mesas de café, lanternas, motonetas e parte dos materiais das paredes · Old quarter, café furniture, lanterns, scooters and some of the wall materials: "Amazon Lumberyard Bistro" by Amazon Lumberyard, via NVIDIA ORCA, "Lumberyard Bistro Reference Scene" by Logan Preshaw and "Bistro-Demo-Tweaked" by John James Gutib — CC BY 4.0. Alterado · Modified: rearranged, merged, reduced.
 Palmeira · Palm tree: from "Tropical Island" by Elin (sketchfab.com/ElinHohler) — CC BY 4.0. Alterado · Modified.
-Navio, avião utilitário, cabines, trânsito, prédios e casas · Ship, utility plane, cabins, traffic, buildings and houses: feitos para este projeto · made for this project.
+Navio, avião utilitário, cabines, trânsito, semáforos, postes, prédios e casas · Ship, utility plane, cabins, traffic, signals, lamps, buildings and houses: feitos para este projeto · made for this project.
 
 
-TEXTURAS · TEXTURES
-Poly Haven — CC0: Sparse Grass (Amal Kumar), Aerial Rocks 02, Rocky Trail, Rock Boulder Cracked, Asphalt 02 (Rob Tuytel and others), Rock Face 03 (Dario Barresi, Rico Cilliers), Bark Brown 02, Bark Willow 02.
-ambientCG — CC0: Ground037, Ground092C, Rock023.
-TextureCan — CC0: casca de bétula · birch bark.
+NATUREZA, MATERIAIS E INTERIORES · NATURE, MATERIALS AND INTERIORS
+Fotodigitalizações e modelos de Poly Haven (polyhaven.com) — CC0. Alterados: reduzidos e recompostos. · Photo scans and models by Poly Haven (polyhaven.com) — CC0. Modified: reduced and rearranged.
+Chão, rochas e penhascos · Ground, rocks and cliffs: Aerial Beach 01, Aerial Grass Rock, Aerial Ground Rock, Aerial Rocks 02, Boulder 01, Cliff Side, Coastal Cliff 01, Coastal Cliff 02, Coastal Cliff 04, Dense Sand, Dry Ground Rocks, Forest Floor, Forest Leaves 02, Gravel Ground 01, Leafy Grass, Mossy Rock, Namaqualand Boulder 02, Namaqualand Boulder 03, Namaqualand Boulder 05, Namaqualand Boulder 06, Namaqualand Cliff 02, Rock Boulder Dry, Rock Moss Set 01, Rock Moss Set 02, Rocks Ground 01, Snow 02, Snow Field Aerial.
+Árvores e plantas · Trees and plants: Bark Debris 01, Celandine 01, Dandelion 01, Dead Tree Trunk, Dead Tree Trunk 02, Dry Branches Medium 01, Fern 02, Fir Sapling Medium, Fir Tree 01, Flower Heliophila, Grass Bermuda 01, Grass Medium 01, Grass Medium 02, Island Tree 01, Jacaranda Tree, Moss 01, Nettle Plant, Pine Sapling Medium, Pine Tree 01, Root Cluster 01, Searsia Burchellii, Searsia Lucida, Shrub 02, Shrub 03, Shrub 04, Shrub Sorrel 01, Tree Small 02, Tree Stump 01, Tree Stump 02, Weed Plant 02, Wild Rooibos Bush.
+Cidade · City: Asphalt 02, Asphalt 04, Brick Wall 10, Clay Roof Tiles 02, Concrete Panels, Concrete Pavement, Covered Car, Exterior Aircon Unit, Fire Hydrant, Large Floor Tiles 02, Pavement 05, Sandstone Blocks 08, Trashbag, Utility Box 01, Utility Box 02, Water Manhole Cover, White Stucco 02, Yellow Brick.
+Interiores · Interiors: Antique Ceramic Vase 01, Arm Chair 01, Barber Shop Chair 01, Brass Vase 01, Brown Floor Tilles, Camera 01, Cardboard Box 01, Carrot Cake, Cash Register 01, Cassette Player, Ceramic Vase 01, Ceramic Vase 02, Ceramic Vase 04, Chandelier 01, Classic Console 01, Classic Laptop, Coffee Cart 01, Coffee Table 01, Coffee Table Round 01, Dining Chair 02, Dining Table, Dirty Carpet, Drawer Cabinet, Electric Stove, Fancy Picture Frame 01, Fancy Picture Frame 02, Floor Tiles 06, Food Apple 01, Food Lime 01, Food Pomegranate 01, Gaming Console, Gothic Bed 01, Green Chair 01, Hanging Industrial Lamp, Hanging Picture Frame 03, Herringbone Parquet, Industrial Pipe Lamp, Interior Tiles, Laminate Floor 02, Lantern Chandelier 01, Long Life Food, Mantel Clock 01, Marble 01, Marble Bust 01, Marble Tiles, Mid Century Lounge Chair, Modern Arm Chair 01, Modern Ceiling Lamp 01, Modern Coffee Table 01, Modern Wooden Cabinet, Ornate Mirror 01, Painted Wooden Cabinet, Planter Box 01, Planter Pot Clay, Plastic Crate 01, Plastic Crate 02, Potted Plant 01, Potted Plant 02, Potted Plant 04, Red Brick 03, Round Wooden Table 01, Russian Food Cans 01, Shelf 01, Side Table 01, Side Table Tall 01, Sofa 01, Sofa 02, Sofa 03, Spray Paint Bottles, Standing Chalkboard 01, Stationery Supplies, Steel Frame Shelves 02, Steel Frame Shelves 03, Strawberry Chocolate Cake, Tea Set 01, Terrazzo Tiles, Throw Pillows 01, Ukulele 01, Vintage Cabinet 01, Vintage Day Bed, Vintage Grandfather Clock 01, Vintage Microwave, Vintage Radio Transceiver, Vintage Suitcase, Wall Clock, Watering Can Metal 01, White Plaster 02, Wicker Basket 01, Wine Barrel 01, Wine Bottles 01, Wood Floor, Wood Floor Worn, Wooden Bookshelf Worn, Wooden Crate 01, Wooden Table 01.
+Autores · Authors: Adam Nekola, Amal Kumar, Amin, Aron Łyczek, Arrangemonk, Benny Weimer, Charles Nderitu, Charlotte Baglioni, Dario Barresi, Dimitrios Savva, Ethan Place, eye-candy.xyz, Fabi_G, Fernando Quinn, Fran Calvente, Gabriel Radić, Gonçalo Felício, Greg Zaal, James Ray Cock, Jan Burghardt, Jenelle van Heerden, Joe Seabuhr, Joseph Burgan, Jurita Burger, Kirill Sannikov, Kless Gyzen, Kosan Aziz, Kuutti Siitonen, Mateusz Sadek, Maximilian Schuster, Mia Pecina Zorko, Monsta3D, MP, Oday Abuzaeed, Oliver Harries, ParzivalCG, Patrik Pangerl, PierreB3D, Rahul Chaudhary, Rajil Jose Macatangay, Raunox, Rico Cilliers, Rob Tuytel, Rohit Seervi, Sean Buckley, Sergej Majboroda, Serhii Khromov, Ulan Cabanilla, Vibrant Nordic, Yann Kervran.
 
 
 LETRAS E ÍCONES · FONTS AND ICONS
 Barlow Semi Condensed, © 2017 The Barlow Project Authors (github.com/jpt/barlow) — SIL Open Font License 1.1.
+Letreiros · Shop signs: Abril Fatface, Alfa Slab One, Bebas Neue, Cormorant Garamond, Great Vibes, Josefin Sans, Limelight, Lobster, Montserrat, Oswald, Playfair Display, Poiret One, Righteous, Rozha One, Yeseva One — SIL Open Font License 1.1.
 Material Icons, Google — Apache License 2.0.
-DejaVu Sans (letreiros · signs), Bitstream Vera and DejaVu authors.
+DejaVu Sans (painéis · panels), Bitstream Vera and DejaVu authors.
 
 
 SONS · SOUNDS

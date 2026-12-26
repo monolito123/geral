@@ -4,6 +4,7 @@ global uniform sampler2D w_height : filter_nearest, repeat_disable;
 global uniform sampler2D w_normal : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_y : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform sampler2D w_macro_c : filter_linear_mipmap, repeat_disable;
+global uniform sampler2D w_veg : filter_linear_mipmap, repeat_disable;
 global uniform float loop_time;
 uniform sampler3D disp0 : filter_linear_mipmap, repeat_enable;
 uniform sampler3D disp1 : filter_linear_mipmap, repeat_enable;
@@ -48,9 +49,9 @@ vec4 mirror(vec3 o, vec3 R, mat4 vp, vec2 iz, float dist, vec2 px) {
 	for (int i = 0; i < 22; i++) {
 		vec4 c = c0 + c1 * t; vec2 u = c.xy / c.w * 0.5 + 0.5; if (c.w <= 0.0 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0);
 		float raw = textureLod(dep, u, 0.0).r, dz = c.w - 1.0 / (raw * iz.x + iz.y);
-		if (raw > 0.0 && dz > 0.0 && dz < 0.8 + (t - pt) * 1.1 + c.w * 0.004) {
+		float lim = 0.8 + (t - pt) * 1.1 + c.w * 0.004; if (raw > 0.0 && dz > 0.0 && dz < lim) {
 			float a = pt, b = t; for (int k = 0; k < 5; k++) { float m = (a + b) * 0.5; c = c0 + c1 * m; float r2 = textureLod(dep, c.xy / c.w * 0.5 + 0.5, 0.0).r; if (r2 > 0.0 && c.w > 1.0 / (r2 * iz.x + iz.y)) b = m; else a = m; }
-			c = c0 + c1 * b; u = c.xy / c.w * 0.5 + 0.5; vec2 e = min(u, 1.0 - u); return vec4(min(textureLod(scr, u, 0.0).rgb, vec3(40.0)), smoothstep(0.0, 0.07, min(e.x, e.y * 1.4)));
+			c = c0 + c1 * b; u = c.xy / c.w * 0.5 + 0.5; vec2 e = min(u, 1.0 - u); return vec4(min(textureLod(scr, u, 0.0).rgb, vec3(40.0)), smoothstep(0.0, 0.07, min(e.x, e.y * 1.4)) * (1.0 - smoothstep(0.55, 1.0, dz / lim)));
 		}
 		pt = t; t *= g;
 	}
@@ -113,7 +114,7 @@ void fragment() {
 		if (cov > 0.004) {
 			q = left >= 0 ? qh : qm; vec2 u = world_uv(q.xz + normalize(R.xz + 1e-5) * (lake ? 60.0 : 75.0));      // a little inland, past the water's own colour
 			 float my = textureLod(w_macro_y, u, 2.0).r; vec3 mc = textureLod(w_macro_c, u, 1.0).rgb; float co = mc.r - 0.502, cg = mc.g - 0.502;
-			vec3 al = to_lin(vec3(my + co - cg, my + cg, my - co - cg)); vec2 nn = textureLod(w_normal, u, 2.0).rg * 2.0 - 1.0; vec3 tn = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), 0.05)), nn.y);
+			vec3 al = to_lin(vec3(my + co - cg, my + cg, my - co - cg)) * (1.0 - 0.52 * textureLod(w_veg, u, 2.0).r); vec2 nn = textureLod(w_normal, u, 2.0).rg * 2.0 - 1.0; vec3 tn = vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), 0.05)), nn.y);
 			vec3 J = textureLod(sky_src, vec2(0.5, 0.80), 0.0).rgb; vec3 tint; vec4 ap = aerial(wp, q, tint);
 			vec3 c = al * (max(dot(tn, L), 0.0) * terrain_sun(u) * sun_rad + J * 1.15 * mc.b); refl = vec4(mix(c * tint, ap.rgb, ap.a), cov);
 		}
@@ -133,7 +134,8 @@ void fragment() {
 #else
 	if (dist < 400.0 && V.y > 0.0) thru = max(depth, wp.y - ground(wp.xz - V.xz / max(V.y, 0.06) * min(depth, 25.0)));
 #endif
-	float a = 1.0 - exp(-thru * 0.46); a = max(a, fr); a = max(a, foam); a *= smoothstep(0.0, 0.10, depth); if (wp.y < cam.y - 60000.0) a = 1.0;
+	float murk = mix(0.46, 1.30, smoothstep(3.0, 14.0, depth)) * inversesqrt(1.0 - (1.0 - V.y * V.y) * 0.5625);      // open water is less clear than the shallows; the ray below is bent downwards
+	float a = 1.0 - exp(-thru * murk); a = max(a, fr); a = max(a, foam); a *= smoothstep(0.0, 0.10, depth); if (wp.y < cam.y - 60000.0) a = 1.0;
 	ALPHA = dist > 5000.0 ? max(a, smoothstep(5000.0, 8000.0, dist)) : a;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(n, vec3(0.0, 1.0, 0.0), lost * 0.55)), 0.0)).xyz); FOG = ap;
 }

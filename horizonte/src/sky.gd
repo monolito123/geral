@@ -158,7 +158,7 @@ func update(cam: Vector3, dt: float) -> void:
 	var up := Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT; sun.global_transform = Transform3D(Basis.looking_at(-light_dir, up), Vector3.ZERO)
 	sun.light_color = Color(E.x / m, E.y / m, E.z / m).linear_to_srgb(); sun.light_energy = m / PI * 1.0; sun.visible = m > 2e-5
 	# ambient estimates for the clouds
-	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y); _amb = Vector3(0.105, 0.155, 0.26) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = _bounce * (E / PI * maxf(light_dir.y, 0.0) + _amb)
+	var s := clampf(dir.y, 0.0, 1.0); var tw := smoothstep(-0.16, 0.12, dir.y) * lerpf(1.0, 0.22, smoothstep(-0.02, -0.11, dir.y)); _amb = Vector3(0.105, 0.155, 0.26) * Vector3.ONE.lerp(Vector3(0.44, 0.31, 0.32), smoothstep(0.10, -0.03, dir.y)) * (0.18 + 0.82 * sqrt(s)) * tw * 0.72 + Vector3(0.00012, 0.00018, 0.0003); _gnd = _bounce * (E / PI * maxf(light_dir.y, 0.0) + _amb)
 	var qt := maxf(absf(cam.x + 1984.0) - 1720.0, absf(cam.z - 11136.0) - 1360.0); var lamps := Vector3(1.0, 0.66, 0.40) * 0.00016 * (1.0 - smoothstep(-0.10, 0.02, dir.y)) * (1.0 - smoothstep(-400.0, 5000.0, qt))      # the city lights its own clouds
 	var Tc := transmittance(4.8, light_dir.y) * (SUN_E * smoothstep(-0.06, 0.03, dir.y) if not use_moon else 0.0022 / PI); _top = (Tc.x + Tc.y + Tc.z) / 3.0 * maxf(light_dir.y, 0.0) + (_amb.x + _amb.y + _amb.z) / 3.0; _deck = Vector3(0.97, 1.0, 1.04) * _top * lerpf(0.38, 0.13, storm) + lamps * closed; _gnd += lamps * 1.5
 	_drift += Vector2(6.5, 2.4) * dt
@@ -175,7 +175,7 @@ func update(cam: Vector3, dt: float) -> void:
 	# exposure follows the light the way a camera would
 	var ev := smoothstep(-0.13, 0.40, dir.y); var base := lerpf(lerpf(260.0, 5.2, smoothstep(-0.20, 0.0, dir.y)), 1.70, sqrt(ev)); var ex := base * lerpf(lerpf(0.8, 1.5, day), 1.0, 1.0 - storm) * lerpf(1.0, 2.1, shade); ex *= lerpf(1.0, 0.45, (1.0 - smoothstep(-20.0, 600.0, qt)) * (1.0 - smoothstep(150.0, 1100.0, cam.y)) * (1.0 - smoothstep(-0.14, 0.03, dir.y))); exposure = ex if dt <= 0.0 or _adapt else exp(move_toward(log(exposure), log(ex), dt * (2.6 if ex > exposure else 7.0))); _adapt = false; flash = move_toward(flash, 0.0, dt * 3.2); if post.count != _seen: _seen = post.count; _meter()
 	_ev = _ev_t if dt <= 0.0 else lerpf(_ev, _ev_t, 1.0 - exp(-dt * (0.9 if _ev_t > _ev else 2.0))); env.tonemap_exposure = exposure * pow(2.0, _ev) * gain * (1.0 + flash * (0.5 + 0.5 * sin(flash * 40.0)) * lerpf(0.9, 3.0, 1.0 - day))
-	post.water = World.water_level(cam.x, cam.z, 80.0); post.expo = env.tonemap_exposure; post.sun = light_dir; post.light = E / PI * (0.10 if dir.y > -0.02 else 0.0)
+	post.water = World.water_level(cam.x, cam.z, 80.0); post.expo = env.tonemap_exposure; post.sun = light_dir; post.light = E / PI * (0.055 if dir.y > -0.02 else 0.0)
 	dark = 1.0 - smoothstep(-0.08, 0.06, dir.y); var cg := clampf(base / 3.4, 1.0, 80.0); var bm := lerpf(1.0, 2.1, smoothstep(0.0, -0.14, dir.y)) / cg; env.background_energy_multiplier = bm; sky_mat.set_shader_parameter("cube_gain", cg / bm); sky_mat.set_shader_parameter("eye_gain", 1.0 / bm); RenderingServer.global_shader_parameter_set("night", dark)
 	# clouds: a few tiles per frame, then cross-fade
 	var tn := (cloud_res + 127) / 128; var tot := tn * tn; var now := Time.get_ticks_msec() / 1000.0
