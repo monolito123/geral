@@ -11,6 +11,7 @@ global uniform sampler2D w_control : filter_linear_mipmap, repeat_disable;
 global uniform float wet;
 uniform sampler2DArray g_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray g_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
+#include "ground.gdshaderinc"
 uniform vec4 g_mean[9];                      // mean colour, w = tiles per metre
 uniform float lod_k = 2.5;                   // split distance in node sizes
 uniform float detail_end = 420.0;
@@ -43,7 +44,7 @@ void layer(int i, float w, vec2 uv, vec2 dx, vec2 dy, vec3 tint, float keep, ino
 	vec4 a = textureGrad(g_alb, l, dx * k, dy * k), n = textureGrad(g_nrm, l, dx * k, dy * k);
 	float hh = w + a.a * 0.42 * min(w * 3.0, 1.0), b = max(hh - max(top - 0.16, 0.0), 0.0) * w; top = max(top, hh);
 	vec3 c = a.rgb * mix(vec3(1.0), clamp(tint / g_mean[i].rgb, vec3(0.30), vec3(2.6)), keep);
-	A += c * b; N += vec3(n.xy * 2.0 - 1.0, 0.0) * b; M += n.zw * b; W += b;
+	A += c * b; N += vec3(n.xy * 2.0 - 1.0, 0.0) * b; M += cavity(a.a, i) * b; W += b;
 }
 void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD; float dist = distance(cam, wp); vec2 uv = world_uv(wp.xz);

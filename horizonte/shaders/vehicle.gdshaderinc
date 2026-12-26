@@ -16,6 +16,9 @@ uniform float inside = 0.0;                    // seen by the driver: lighter ca
 #ifdef DASH
 #include "dash.gdshaderinc"
 #endif
+#ifdef SHIP
+#include "bridge.gdshaderinc"
+#endif
 varying vec3 wp; varying vec3 wn; varying vec3 lp; varying vec3 ln; varying flat float kind; varying flat float rgh; varying vec4 col; varying float flake;
 #ifdef MULTI
 varying flat vec4 inst;
@@ -86,6 +89,9 @@ void fragment() {
 	if (kind == 21.0) { em = col.rgb * LAMP * 26.0 * night; alb = col.rgb * 0.8; }
 #endif
 #ifdef SHIP
+	// the wheelhouse: light that comes in through the panes and goes from wall to wall
+	float room = all(lessThan(abs(lp - vec3(0.0, 5.49, -6.3)), vec3(3.32, 1.14, 2.10))) && dot(ln, vec3(0.0, 5.5, -6.0) - lp) > 0.0 && kind != 20.0 ? 1.0 : 0.0; vec3 indoor = vec3(0.0);
+	if (room > 0.5) { indoor = (sky_at(vec3(0.0, 1.0, 0.0), wp.y) * 0.13 + sky_at(vec3(V.z, 0.08, -V.x), wp.y) * 0.21 + sky_at(vec3(-V.z, 0.08, V.x), wp.y) * 0.21 + sun_rad * max(sun_dir.y, 0.0) * 0.07) * (0.75 - 0.25 * N.y) + LAMP * 0.10 * night; if (kind == 21.0) em *= 0.12; if (kind >= 22.0) { alb = vec3(0.004); em = bridge_screen(lp, kind) * (LAMP.r * 9.0 * night + 0.42 * (1.0 - night)); rough = 0.10; } em += (metal > 0.5 ? alb * 0.8 : alb) * indoor * mix(0.40, 1.0, ao); }
 	if (kind == 20.0) {
 		float f = max(fwidth(lp.y), 1e-4), y = lp.y; alb = P1 * (0.92 + 0.12 * d1.r); rough = 0.10; f0_v = 0.05; alb = mix(alb, vec3(0.62), clamp((0.10 - abs(y - 0.20)) / f + 0.5, 0.0, 1.0)); alb = mix(alb, vec3(0.20, 0.022, 0.018) * (0.7 + 0.5 * d1.g), clamp((0.02 - y) / f + 0.5, 0.0, 1.0)); if (y < 0.0) rough = 0.6;
 		vec2 t = vec2(-1.0); float c = 0.0; if (lp.z < -12.0 && abs(ln.x) > 0.3) { t = vec2((lp.z + 17.2) / 4.6, (4.05 - y) / 0.62); if (lp.x < 0.0) t.x = 1.0 - t.x; t.x = 1.0 - t.x; } else if (lp.z > 19.15 && ln.z > 0.5) { t = vec2(lp.x / 3.6 + 0.5, (2.05 - y) / 0.5); if (y < 1.52) { t = vec2(lp.x / 1.7 + 0.5, (1.42 - y) / 0.27); c = 1.0; } }
@@ -99,5 +105,8 @@ void fragment() {
 	float open = city_open(wp + N * 1.2), sun = terrain_sun(world_uv(wp.xz)) * clouds_sun(wp); if (sun > 0.01 && dist > SHADOW_END * 0.6) sun *= mix(1.0, city_sun(wp + N * 1.5, 5.0, 5), smoothstep(SHADOW_END * 0.6, SHADOW_END * 0.85, dist));
 	// dark land and buildings around the horizon, which the sky map does not know
 	vec4 m = across(reflect(-V, N), wp, open); RADIANCE = vec4(m.rgb, (1.0 - m.a) * (1.0 - 0.5 * rough));
+#ifdef SHIP
+	if (room > 0.5) RADIANCE = vec4(indoor * 1.2, 0.82);
+#endif
 	vec3 tt; vec4 ap = aerial(CAMERA_POSITION_WORLD, wp, tt); ALBEDO = alb * tt; ROUGHNESS = max(rough, 0.03); METALLIC = metal; SPECULAR = 0.5; AO = ao * mix(open, 1.0, 0.25); AO_LIGHT_AFFECT = 0.0; EMISSION = (em + (metal > 0.5 ? alb * 0.5 : alb) * lamplight(wp, N) * ao) * tt; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); FOG = ap; sunv = sun * mix(smoothstep(0.0, 0.25, ao0), 1.0, inside); trans_k = 0.0;
 }

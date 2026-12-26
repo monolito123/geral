@@ -73,6 +73,9 @@ def lamp(l):
     if l == 0: K.lathe((0, 8.92, 1.86), (0, 1, 0), [(0, .05), (.055, .05), (.065, .03)], 8, 30.)
     K.look((1., .80, .52), .2, 21); K.box((0, 8.838, 2.05), (.105, .008, .27), rot((1, 0, 0), .06)); return K.parts
 def lantern(l):
+    if l == 1:
+        A = np.concatenate([p["P"] for p in lantern(0)]); ys = np.array([0, .10, .35, .55, .95, 1.2, 2.2, 3.2, 3.55, 3.8, 4.0, 4.35, 4.55, A[:, 1].max()]) * A[:, 1].max() / A[:, 1].max(); r = np.hypot(A[:, 0], A[:, 2]); K = Kit(); K.look((.021, .027, .026), .42, 0)
+        rr = [float(np.percentile(r[np.abs(A[:, 1] - y) < .09], 72)) if (np.abs(A[:, 1] - y) < .09).sum() > 4 else .05 for y in ys]; K.lathe((0, 0, 0), (0, 1, 0), [(float(y), max(q, .012)) for y, q in zip(ys, rr)], 6, 60.); K.look((1., .74, .42), .2, 21); K.lathe((0, 4.22, 0), (0, 1, 0), [(0, .07), (.12, .115), (.30, .10), (.36, .04)], 6, 60.); return K.parts
     P = tex("S1Lamps", ["Streetlight_Metal"], None, 0, .42, near=(3.23, -69.13), r=.12); P = [dict(p, k=((.021, .027, .026), .42, 0)) for p in P]; g = tex("S1Lamps", ["Emissive_StreeLight"], None, 0, .2, near=(3.2, -69.13), r=.25); g = [dict(p, k=((1., .74, .42), .2, 21)) for p in g]; P += g; return turn(P, 0., np.append(np.concatenate([p["P"] for p in P])[:, :1].mean(), [0, 0]) * 0 + [(P[0]["P"][:, 0].min() + P[0]["P"][:, 0].max()) / 2, 0, (P[0]["P"][:, 2].min() + P[0]["P"][:, 2].max()) / 2])
 def head(K, c, l, ax="z", big=1.):
     """three lights in a housing that looks towards +z"""

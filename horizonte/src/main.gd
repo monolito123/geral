@@ -20,7 +20,7 @@ func _progress(f: float, _what: String) -> void: ui.progress(f * 0.98)
 func _step(f: float) -> void: ui.progress(f); await get_tree().process_frame; await get_tree().process_frame
 
 func build() -> void:
-	sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
+	Tex.skip = 1 if q < 2 else 0; sky.setup(q); add_child(sky); terrain.setup(q); add_child(terrain); ocean.setup(q); add_child(ocean); flora.setup(q); add_child(flora); add_child(ground); grass.setup(q); add_child(grass); scatter.setup(q, flora); add_child(scatter); Surf.shadow_end = sky.sun.directional_shadow_max_distance; Surf.load_all(q == 0); add_child(city); city.setup(q, flora); add_child(roads); roads.setup(q); add_child(sites); sites.setup(q); add_child(crowd); crowd.setup(q, city); add_child(traffic); traffic.setup(q, city, roads, crowd); add_child(props); props.setup(q, city, crowd, traffic); props.populate([10, 20, 34, 50][q])
 
 ## everything around a point, at once
 func settle(p: Vector3) -> void:
@@ -115,6 +115,7 @@ func _shots() -> void:
 		for i in int(float(s.get("traf", 0)) * 15.0): crowd.clock += 1.0 / 15.0; traffic.update(p, -cam.global_basis.z, 1.0 / 15.0, p, Vector3(1e9, 0, 0), vehicles)
 		if s.get("traf", 0) > 0: print("traffic: ", traffic.report())
 		props._cam = Vector3(1e9, 0, 0); props.update(p, -cam.global_basis.z, sky.dark); if s.has("props"): print("props: ", props.report())
+		if s.has("gain"): sky.gain = s.gain
 		if s.has("ev"): print("exposure %.2f shade %.2f sunlit %.2f tone %.2f" % [sky.exposure, sky.shade, sky.sunlit(p), World.keep.y.get_pixel(clampi(int((p.x + 16384.0) / 64.0), 0, 511), clampi(int((p.z + 16384.0) / 64.0), 0, 511)).r])
 		if s.has("irr"):
 			for k in 10: sky.update(p, 0.0); await get_tree().process_frame

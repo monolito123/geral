@@ -72,7 +72,7 @@ func load_all(small := false) -> void:
 	var wt := webp("res://data/sky/weather.webp"); keep = {a = im.horizon_a, b = hb, w = wt.duplicate(), y = tone}; (keep.w as Image).resize(256, 256, Image.INTERPOLATE_TRILINEAR if wt.has_mipmaps() else Image.INTERPOLATE_LANCZOS); _set_global(&"cloud_shadow", _tex(wt))
 	progress.emit(0.75, "ground"); await get_tree().process_frame
 	await _load_ground(small)
-	ready_ = true; progress.emit(0.9, "")
+	Gpu.done(); ready_ = true; progress.emit(0.9, "")
 	print("world loaded in %d ms" % (Time.get_ticks_msec() - t0))
 
 func _make_detail() -> void:
@@ -92,15 +92,28 @@ func _make_detail() -> void:
 			b[i] = clampi(int((sx * 2.4 * 0.5 + 0.5) * 255.0 + 0.5), 0, 255); b[i + 1] = clampi(int((sy * 2.4 * 0.5 + 0.5) * 255.0 + 0.5), 0, 255); b[i + 2] = int((_det[y * n + x] * 0.5 + 0.5) * 255.0 + 0.5)
 	_set_global(&"w_detail", _tex(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, b)))
 
+## The ground materials are packed into ETC2 blocks on the GPU at the first start and kept in the user folder.
 func _load_ground(small: bool) -> void:
 	var L: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/ground/ground.json")); var A: Array[Image] = []; var M: Array[Image] = []; var mean := []
-	var tile := [3.1, 2.6, 9.0, 3.4, 7.0, 2.8, 3.6, 8.0, 11.0]
+	var tile := [3.1, 2.6, 9.0, 3.4, 7.0, 2.8, 3.6, 8.0, 11.0]; var n := 512 if small else 1024; var each := 0; var s := n
+	while s > 0: each += ((s + 3) / 4) * ((s + 3) / 4) * 16; s = s / 2
+	var path := "user://ground_%d.bin" % n; var key := ("2" + FileAccess.get_md5("res://data/ground/ground.json")).to_ascii_buffer(); var raw := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray(); var k := key.size()
+	var have := raw.size() == k + each * L.size() * 2 and raw.slice(0, k) == key; var out := key.duplicate()
 	for i in L.size():
-		var a := webp("res://data/ground/%d_a.webp" % i); a.convert(Image.FORMAT_RGBA8); var h := webp("res://data/ground/%d_h.webp" % i); h.convert(Image.FORMAT_L8)
-		if small: a.resize(512, 512, Image.INTERPOLATE_LANCZOS); h.resize(512, 512, Image.INTERPOLATE_LANCZOS)
-		var n := a.get_width(); var r := Gpu.run("res://shaders/ground_pack.glsl", [a.get_data(), h.get_data()], [n * n * 4, n * n * 4], Gpu.bytes([n, float(L[i].relief) * 2.4, L[i].rough, 0.0]), Vector3i(n / 16, n / 16, 1))
-		var o := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[0]); var m := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[1]); o.generate_mipmaps(); m.generate_mipmaps(); A.append(o); M.append(m)
-		mean.append(Vector4(L[i].mean[0], L[i].mean[1], L[i].mean[2], 1.0 / tile[i])); progress.emit(0.75 + 0.15 * i / L.size(), "ground"); await get_tree().process_frame
+		if have:
+			A.append(Image.create_from_data(n, n, true, Image.FORMAT_ETC2_RGBA8, raw.slice(k + i * 2 * each, k + (i * 2 + 1) * each))); M.append(Image.create_from_data(n, n, true, Image.FORMAT_ETC2_RG11, raw.slice(k + (i * 2 + 1) * each, k + (i * 2 + 2) * each)))
+		else:
+			var a := webp("res://data/ground/%d_a.webp" % i); a.convert(Image.FORMAT_RGBA8); var h := webp("res://data/ground/%d_h.webp" % i); h.convert(Image.FORMAT_L8)
+			if small: a.resize(n, n, Image.INTERPOLATE_LANCZOS); h.resize(n, n, Image.INTERPOLATE_LANCZOS)
+			var r := Gpu.run("res://shaders/ground_pack.glsl", [a.get_data(), h.get_data()], [n * n * 4, n * n * 4], Gpu.bytes([n, float(L[i].relief) * 2.4, L[i].rough, 0.0]), Vector3i(n / 16, n / 16, 1))
+			A.append(Gpu.etc2(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[0]))); M.append(Gpu.etc2(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, r[1]), true)); out.append_array(A[i].get_data()); out.append_array(M[i].get_data())
+			progress.emit(0.75 + 0.15 * i / L.size(), "ground"); await get_tree().process_frame
+		mean.append(Vector4(L[i].mean[0], L[i].mean[1], L[i].mean[2], 1.0 / tile[i]))
+	if not have and out.size() == k + each * L.size() * 2:
+		var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+		if f != null:
+			var done := f.store_buffer(out); f.close()
+			if done: DirAccess.rename_absolute(path + ".tmp", path)
 	var ta := Texture2DArray.new(); ta.create_from_images(A); var tn := Texture2DArray.new(); tn.create_from_images(M)
 	ground = {alb = ta, nrm = tn, mean = mean}
 

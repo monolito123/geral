@@ -64,12 +64,17 @@ func _streets() -> void:
 				elif j > 0 and _rng.randf() < 0.30 and zone != 4: p = at.call(j * st + 0.8, 0.55); put("cabinet", p.x, p.y, yaw)
 			if old or L < 40.0: continue
 			var q: Vector2 = at.call(L - 9.0, 0.45) if s == 1 or s == 2 else at.call(9.0, 0.45); var face: float = [0.0, PI, -PI / 2, PI / 2][s]              # faces the cars on this side
-			if _rng.randf() < 0.55: put(["park", "park", "stop", "limit"][_rng.randi() % 4], q.x, q.y, face)
+			if _rng.randf() < 0.55: put(["park", "park", "limit"][_rng.randi() % 3], q.x, q.y, face)
 func _shelter(p: Vector2, yaw: float) -> void: _solid(p.x, p.y, yaw, Vector3(1.95, 1.2, 0.04), Vector3(0, 0, -0.70)); _solid(p.x, p.y, yaw, Vector3(0.08, 1.2, 0.66), Vector3(1.9, 0, 0)); _solid(p.x, p.y, yaw, Vector3(0.05, 1.2, 0.66), Vector3(-1.9, 0, 0)); _solid(p.x, p.y, yaw, Vector3(2.1, 0.05, 0.92), Vector3(0, 2.4, 0)); seats.append([p + Vector2(sin(yaw), cos(yaw)) * 0.2, yaw, 2])
 
 func _signals(t: Traffic) -> void:
 	for n in t.N_pos.size():
-		if not t.lights(n): continue
+		if not t.lights(n):
+			for k in 4:
+				var e := t.N_adj[n * 4 + k]
+				if e < 0 or t.N_deg[n] < 3 or t.E_hw[e] < 4.0: continue
+				var d := (k + 2) & 3; var p := t.N_pos[n] - Traffic.DIR[d] * (t._half(n, d) + 5.0) + Traffic.DIR[(d + 1) & 3] * (t.E_hw[e] + 0.45); put("cross", p.x, p.y, -d * PI / 2)
+			continue
 		var o := fposmod(sin(roundf(t.N_pos[n].x) * 0.37 + roundf(t.N_pos[n].y) * 0.71) * 43.7, 1.0)
 		for k in 4:
 			var e := t.N_adj[n * 4 + k]

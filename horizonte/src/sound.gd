@@ -19,6 +19,25 @@ func setup(game: Game) -> void:
 	for k: String in ["hard", "soil", "sand", "snow"]:
 		for i in 4: shots["step_%s%d" % [k, i]] = stream("step_%s%d" % [k, i])
 	for i in 8: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
+	for i in 6:                                                                   # engine and tyres of the three nearest cars
+		var s := stream("car_mid" if i % 2 == 0 else "tyre"); s.loop = true; _others.append(_at(s))
+	_toot = _at(shots.horn_car); g.w.traffic.horn = func(p: Vector3) -> void: if not _toot.playing: _toot.global_position = p + Vector3.UP; _toot.pitch_scale = randf_range(0.84, 1.12); _toot.volume_db = -2.0; _toot.play()
+var _others: Array[AudioStreamPlayer3D] = []; var _toot: AudioStreamPlayer3D; var _who: Array = [null, null, null]; var _cam := Vector3.ZERO
+func _at(s: AudioStream) -> AudioStreamPlayer3D: var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.unit_size = 5.5; p.max_distance = 120.0; p.attenuation_filter_cutoff_hz = 20500.0; p.volume_db = -60.0; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; g.w.add_child(p); return p
+## passing cars, with the change of pitch as they go by
+func _traffic(p: Vector3, dt: float, live: bool) -> void:
+	var L: Array = g.w.traffic.loudest(p, 3) if live and g.mode in ["play", "photo"] else []; var cv := (p - _cam) / maxf(dt, 0.001); _cam = p; if cv.length() > 120.0: cv = Vector3.ZERO
+	for i in 3: if _who[i] != null and not L.has(_who[i]): _who[i] = null
+	for a: Traffic.Auto in L: if not _who.has(a) and _who.has(null): _who[_who.find(null)] = a
+	for i in 3:
+		var a: Traffic.Auto = _who[i]; var e := _others[i * 2]; var t := _others[i * 2 + 1]
+		if a == null:
+			for q: AudioStreamPlayer3D in [e, t]: q.volume_db = move_toward(q.volume_db, -60.0, dt * 90.0); if q.playing and q.volume_db < -55.0: q.stop()
+			continue
+		var d := a.f + Vector3.UP * 0.6 - p; var vr := (a.fwd * a.v - cv).dot(d.normalized()); var k := clampf(343.0 / (343.0 + vr), 0.82, 1.2); var big := 0.72 if a.kind > 4 else 1.0; e.global_position = p + d; t.global_position = p + d
+		_ease(e, 0.16 + 0.26 * clampf(a.v / 14.0, 0.0, 1.0), dt); _ease(t, 0.75 * clampf(a.v / 18.0, 0.0, 1.0), dt); e.pitch_scale = clampf((0.42 + fposmod(a.v, 9.0) / 22.0 + a.v / 60.0) * k * big, 0.3, 1.6); t.pitch_scale = clampf((0.7 + a.v / 60.0) * k, 0.4, 1.6)
+func _ease(q: AudioStreamPlayer3D, vol: float, dt: float) -> void:
+	q.volume_db = lerpf(q.volume_db, linear_to_db(maxf(vol, 0.0012)), 1.0 - exp(-dt * 5.0)); if not q.playing: q.play(randf() * q.stream.get_length())
 static func stream(n: String) -> AudioStreamOggVorbis: return AudioStreamOggVorbis.load_from_file("res://data/snd/%s.oga" % n)
 static func volume(x: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(x * x, 0.0001)))
 
@@ -55,6 +74,7 @@ func update(dt: float) -> void:
 	var s: SkySystem = g.w.sky; var live: bool = not get_tree().paused; var dry := 1.0 - 0.8 * s.wetness; var up := clampf(p.y / 2400.0, 0.0, 1.0); var closed := g.inside and g.veh != null
 	want.sea = 0.85 * near_sea; want.city = 0.75 * town * (1.0 - 0.55 * s.dark); want.birds = clampf(wood * 0.95 + green * 0.7, 0.0, 0.85) * smoothstep(0.0, 0.5, 1.0 - s.dark) * dry; want.crickets = 0.32 * clampf(wood + green * 1.4, 0.0, 1.0) * s.dark * dry
 	want.breeze = (0.22 + 0.5 * up + 0.35 * wood) * (1.0 + 1.2 * s.storm) * (1.0 - 0.6 * town); want.rain = 0.55 * smoothstep(0.35, 0.95, s.wetness) * s.storm; _mix("breeze", 0.0, 0.85 + 0.35 * up + 0.2 * s.storm)
+	_traffic(p, dt, live)
 	if s.storm > 0.55 and live:
 		_clap -= dt
 		if _clap < 0.0: _clap = randf_range(9.0, 26.0); _late = randf_range(0.4, 3.6); s.flash = randf_range(0.6, 1.0)

@@ -97,8 +97,19 @@ func _options() -> void:
 	v.add_child(row(Lang.t("sound"), slider(0.0, 1.0, S.sound, func(x: float) -> void: S.sound = x; AudioServer.set_bus_volume_db(0, linear_to_db(maxf(x * x, 0.0001)))), "volume_up")); v.add_child(row(Lang.t("sens"), slider(0.3, 2.5, S.sens, func(x: float) -> void: S.sens = x), "touch_app")); v.add_child(row(Lang.t("assist"), option(oo, func() -> int: return int(S.assist), func(i: int) -> void: S.assist = i == 1; if game.veh is Aircraft: (game.veh as Aircraft).assist = S.assist), "flight")); v.add_child(row(Lang.t("invert"), option(oo, func() -> int: return int(S.invert), func(i: int) -> void: S.invert = i == 1), "swap_vert"))
 	v.add_child(row(Lang.t("person"), option([Lang.t("male"), Lang.t("female")], func() -> int: return int(S.sex == "f"), func(i: int) -> void: S.sex = ["m", "f"][i]; if game.me: game.me.dress(S.sex)), "person")); v.add_child(row(Lang.t("show_fps"), option(oo, func() -> int: return int(S.show_fps), func(i: int) -> void: S.show_fps = i == 1), "info")); v.add_child(row(Lang.t("language"), option(["Português", "English"], func() -> int: return int(Lang.en), func(i: int) -> void: S.lang = ["pt", "en"][i]; Lang.setup(S.lang); game.save_cfg(); rebuild.call_deferred()), "public")); p.add_child(v); c.add_child(p)
 func rebuild() -> void: var m := mode; _build(); root.move_child(black, -1); mode = ""; show_mode(m)
+var _long: VBoxContainer
+func _para(to: Control, t: String, s: int) -> void: var l := label(t, s, Color(INK, 0.85)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.mouse_filter = Control.MOUSE_FILTER_PASS; to.add_child(l)
+## licences of the engine and its components: long, so only made when somebody opens the page
+func _engine_licences() -> void:
+	if _long == null or _long.get_child_count() > 1: return
+	_para(_long, "\n\nGODOT ENGINE\n" + Engine.get_license_text(), 20); var t := "\n"
+	for c: Dictionary in Engine.get_copyright_info():
+		for p: Dictionary in c.parts: t += "%s: © %s — %s\n" % [c.name, "; ".join(PackedStringArray(p.copyright)), p.license]
+	_para(_long, t, 20); var L := Engine.get_license_info()
+	for k: String in L: _para(_long, "\n%s\n%s" % [k, L[k]], 18)
+	for f: String in ["OFL", "APACHE-2.0"]: _para(_long, "\n" + FileAccess.get_file_as_string("res://assets/ui/%s.txt" % f), 18)
 func _credits() -> void:
-	var c := screen("credits", 0.55); var p := PanelContainer.new(); p.set_anchors_and_offsets_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; var v := VBoxContainer.new(); v.custom_minimum_size = Vector2(1400, 820); var hd := HBoxContainer.new(); var tl := label(Lang.t("credits"), 44, INK, f_bold); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl); hd.add_child(button("", back, "close")); v.add_child(hd); var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; var l := label(FileAccess.get_file_as_string("res://assets/ui/credits.txt"), 25, Color(INK, 0.85)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.mouse_filter = Control.MOUSE_FILTER_PASS; sc.add_child(l); v.add_child(sc); p.add_child(v); c.add_child(p)
+	var c := screen("credits", 0.55); var p := PanelContainer.new(); p.set_anchors_and_offsets_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; var v := VBoxContainer.new(); v.custom_minimum_size = Vector2(1400, 820); var hd := HBoxContainer.new(); var tl := label(Lang.t("credits"), 44, INK, f_bold); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl); hd.add_child(button("", back, "close")); v.add_child(hd); var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; var body := VBoxContainer.new(); body.name = "Body"; body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.mouse_filter = Control.MOUSE_FILTER_PASS; _para(body, FileAccess.get_file_as_string("res://assets/ui/credits.txt"), 25); sc.add_child(body); v.add_child(sc); _long = body; p.add_child(v); c.add_child(p)
 func _photo() -> void:
 	var c := screen("photo"); shade(c, false, 260, 0.6); var h := HBoxContainer.new(); h.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); h.offset_left = 520; h.offset_right = -60; h.offset_top = -120; h.offset_bottom = -24; h.alignment = BoxContainer.ALIGNMENT_END; h.add_theme_constant_override("separation", 26); h.name = "Bar"
 	h.add_child(row(Lang.t("time"), slider(0.0, 24.0, 12.0, func(x: float) -> void: game.set_time(x), 340), "schedule")); h.add_child(row(Lang.t("fov"), slider(-90.0, -14.0, -62.0, func(x: float) -> void: game._pf = -x, 260), "zoom_in")); h.add_child(button("", func() -> void: bare = true; c.get_node("Bar").visible = false; pad.queue_redraw(), "visibility_off")); h.add_child(button("", func() -> void: game.resume(), "close")); c.add_child(h)
@@ -111,8 +122,7 @@ func show_mode(m: String) -> void:
 	if m == "map": map.open()
 	if m == "pause": var s := (screens.pause as Control).find_child("Sky", true, false); (s.get_child(1) as HSlider).set_value_no_signal(game.w.sky.time)
 	if m == "photo": var b := (screens.photo as Control).get_node("Bar") as Control; b.visible = true; (b.get_child(0).get_child(2) as HSlider).set_value_no_signal(game.w.sky.time); (b.get_child(1).get_child(2) as HSlider).set_value_no_signal(-game._pf); hint(Lang.t("photo_note"))
-	if m == "menu": rebuild_menu()
-func rebuild_menu() -> void: pass
+	if m == "credits": _engine_licences()
 func back() -> void:
 	match mode:
 		"play": game.pause("pause")

@@ -2,12 +2,14 @@ class_name Fx
 extends Node3D
 ## Dust, powder snow, spray, tyre smoke, rain and the fire of a crash.
 const DUST := [Color(0.62, 0.62, 0.64), Color(0.42, 0.36, 0.29), Color(0.30, 0.24, 0.16), Color(0.70, 0.52, 0.34), Color(0.90, 0.93, 0.98)]
-var dust: Array[GPUParticles3D] = []; var spray: Array[GPUParticles3D] = []; var burst: GPUParticles3D; var fire: GPUParticles3D; var rain: MeshInstance3D; var rm: ShaderMaterial; var _moved := Vector3.ZERO; var _p := Vector3.ZERO; var _snow := 0.0; var _surf := 0; var _low := false
+var dust: Array[GPUParticles3D] = []; var spray: Array[GPUParticles3D] = []; var burst: GPUParticles3D; var fire: GPUParticles3D; var bits: GPUParticles3D; var rain: MeshInstance3D; var rm: ShaderMaterial; var _moved := Vector3.ZERO; var _p := Vector3.ZERO; var _snow := 0.0; var _surf := 0; var _low := false
 
 func setup(q: int) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _low = q == 0
 	for i in 2: dust.append(_puffs([18, 30, 48, 64][q], 1.7, 0.45, 2.6, 0.55)); spray.append(_puffs([24, 40, 70, 100][q], 1.15, 0.5, 2.4, 1.0))
 	burst = _puffs([30, 40, 60, 80][q], 3.4, 2.2, 9.0, 0.45, true); fire = _puffs([14, 18, 26, 34][q], 1.0, 1.6, 4.5, 0.7, true); (fire.draw_pass_1 as QuadMesh).material.set_shader_parameter("glow", 0.9)
+	bits = GPUParticles3D.new(); var bm := ParticleProcessMaterial.new(); bm.direction = Vector3.UP; bm.spread = 70.0; bm.initial_velocity_min = 9.0; bm.initial_velocity_max = 26.0; bm.gravity = Vector3(0, -9.8, 0); bm.angular_velocity_min = -420.0; bm.angular_velocity_max = 420.0; bm.angle_max = 360.0; bm.particle_flag_align_y = true; bm.scale_min = 0.25; bm.scale_max = 1.0; bm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; bm.emission_sphere_radius = 1.2
+	var box := BoxMesh.new(); box.size = Vector3(0.55, 0.05, 0.38); var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.09, 0.09, 0.10); dm.metallic = 0.4; dm.roughness = 0.5; box.material = dm; bits.process_material = bm; bits.draw_pass_1 = box; bits.amount = [16, 24, 36, 48][q]; bits.lifetime = 3.0; bits.one_shot = true; bits.explosiveness = 1.0; bits.emitting = false; bits.local_coords = false; bits.visibility_aabb = AABB(Vector3(-90, -40, -90), Vector3(180, 100, 180)); bits.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(bits)
 	rm = ShaderMaterial.new(); rm.shader = load("res://shaders/rain.gdshader"); rain = MeshInstance3D.new(); rain.mesh = _drops([500, 900, 1600, 2400][q]); rain.material_override = rm; rain.visible = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rain.custom_aabb = AABB(Vector3(-3e4, -3e4, -3e4), Vector3(6e4, 6e4, 6e4)); add_child(rain)
 
 func _puffs(n: int, life: float, s0: float, s1: float, dense: float, once := false) -> GPUParticles3D:
@@ -28,10 +30,11 @@ func _on(p: GPUParticles3D, k: float, at: Vector3, v: Vector3, col: Color, plane
 	if k <= 0.02: return
 	p.amount_ratio = clampf(k, 0.05, 1.0); p.global_position = at; var m: ParticleProcessMaterial = p.process_material; m.color = Color(col.r, col.g, col.b, col.a * clampf(0.35 + k, 0.0, 1.0)); m.direction = v.normalized() if v.length() > 0.1 else Vector3.UP; m.initial_velocity_min = v.length() * 0.6; m.initial_velocity_max = v.length() * 1.3; _mat(p).set_shader_parameter("floor_", plane)
 
-func boom(at: Vector3, sea: bool) -> void:
+func boom(at: Vector3, sea: bool, hard := true) -> void:
+	if hard: bits.global_position = at + Vector3.UP; bits.restart()
 	for p: GPUParticles3D in [burst, fire]:
 		if sea and p == fire: continue
-		var m: ParticleProcessMaterial = p.process_material; m.initial_velocity_min = 3.0; m.initial_velocity_max = 13.0; m.spread = 75.0; m.emission_sphere_radius = 1.5; m.gravity = Vector3(0, 1.2 if not sea else -6.0, 0); m.color = Color(0.9, 0.95, 1.0, 0.9) if sea else (Color(1.0, 0.36, 0.07, 1.0) if p == fire else Color(0.075, 0.07, 0.065, 1.0)); _mat(p).set_shader_parameter("floor_", Vector4(0, 1, 0, -10000)); p.global_position = at; p.restart()
+		var m: ParticleProcessMaterial = p.process_material; m.initial_velocity_min = 3.0; m.initial_velocity_max = 13.0; m.spread = 75.0; m.emission_sphere_radius = 1.5; m.gravity = Vector3(0, 1.2 if not sea else -6.0, 0); m.color = Color(0.9, 0.95, 1.0, 0.9) if sea else (Color(1.0, 0.36, 0.07, 1.0) if p == fire else Color(0.075, 0.07, 0.065, 1.0)); _mat(p).set_shader_parameter("floor_", Vector4(0, 1, 0, -10000)); p.global_position = at + Vector3.UP; p.restart()
 
 func update(g: Game, dt: float) -> void:
 	var s: SkySystem = g.w.sky; var c := g.cam.global_position; var play := g.mode == "play"; var k := [0.0, 0.0]; var w := [0.0, 0.0]

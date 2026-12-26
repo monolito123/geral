@@ -21,4 +21,6 @@ vec3 sway(vec3 base, float h, float k, float ph) {
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
 // leaves in the sun are a duller green than their scans
+// sunlight that has gone through and between the leaves lights the shaded side of a crown
+vec3 through(float s, float ao) { return sun_rad * vec3(0.92, 1.10, 0.55) * (s * max(sun_dir.y + 0.10, 0.0) * (0.022 + 0.026 * ao)); }
 vec3 leafy(vec3 c, float k) { return mix(vec3(dot(c, vec3(0.28, 0.65, 0.07))), c, k); }

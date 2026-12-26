@@ -105,7 +105,7 @@ func _process(dt: float) -> void:
 	if glass.visible: _glass_rect(); glass.queue_redraw()
 
 func _draw() -> void:
-	if ui.bare or ui.game == null: return
+	if ui.bare or ui.game == null or ui.game._boom != Vector3.INF: return
 	var g := ui.game; var wh := UI.INK; var on := stick_on; var c := stick_at; draw_circle(c, SR, Color(0.02, 0.03, 0.05, 0.26 if on else 0.16)); draw_arc(c, SR, 0, TAU, 72, Color(wh, 0.42 if on else 0.24), 2.5, true); var kn := c + ui.stick * Vector2(1, -1) * SR * 0.72; draw_circle(kn, 58.0, Color(wh, 0.34 if on else 0.18)); draw_arc(kn, 58.0, 0, TAU, 48, Color(wh, 0.6 if on else 0.35), 2.0, true)
 	if ui.mode == "photo": return
 	for k: String in btn:
@@ -123,10 +123,10 @@ func _draw() -> void:
 		"car":
 			_txt(self, "%d" % roundi(i.speed), Vector2(cx, by - 26.0), 92, wh, 1, ui.f_bold); _txt(self, "km/h", Vector2(cx, by + 6.0), 24, UI.DIM, 1); _txt(self, i.gear, Vector2(cx + 128.0, by - 30.0), 48, UI.ACC, 1, ui.f_bold)
 			for j in 26: var f := j / 25.0; draw_rect(Rect2(cx - 150.0 + j * 11.6, by - 122.0, 8.0, 10.0), Color((Color(1.0, 0.25, 0.15) if f > 0.86 else wh), 0.9 if f <= i.rpm else 0.18))
-		"ship":
+		"ship" when not g.inside:
 			_txt(self, "%.1f" % i.speed, Vector2(cx, by - 26.0), 88, wh, 1, ui.f_bold); _txt(self, "nós" if not Lang.en else "knots", Vector2(cx, by + 6.0), 24, UI.DIM, 1); draw_line(Vector2(cx - 150, by - 122), Vector2(cx + 150, by - 122), Color(wh, 0.3), 4.0, true); draw_circle(Vector2(cx + i.rudder * 150.0, by - 122), 10.0, UI.ACC); _txt(self, "%03d°" % int(fposmod(rad_to_deg(g._heading(-g.veh.global_basis.z)), 360.0)), Vector2(cx + 190.0, by - 34.0), 40, wh, 1)
 		"bush", "jet":
-			_txt(self, "%d" % roundi(i.speed), Vector2(cx - 150.0, by - 26.0), 78, wh, 1, ui.f_bold); _txt(self, "km/h", Vector2(cx - 150.0, by + 6.0), 24, UI.DIM, 1); _txt(self, "%d" % roundi(i.alt), Vector2(cx + 150.0, by - 26.0), 78, wh, 1, ui.f_bold); _txt(self, "m  " + Lang.t("altitude"), Vector2(cx + 150.0, by + 6.0), 24, UI.DIM, 1); _txt(self, "%03d°" % int(fposmod(rad_to_deg(g._heading(-g.veh.global_basis.z)), 360.0)), Vector2(cx, by - 58.0), 34, UI.DIM, 1); var cl: float = clampf(i.climb / (8.0 if k == "bush" else 60.0), -1.0, 1.0); draw_line(Vector2(cx, by - 20.0), Vector2(cx, by - 20.0 - cl * 34.0), UI.ACC, 5.0, true); draw_line(Vector2(cx - 12, by - 20), Vector2(cx + 12, by - 20), Color(wh, 0.5), 2.0, true)
+			var off := W * 0.243 if g.inside else 150.0; var fs := 54 if g.inside else 78; _txt(self, "%d" % roundi(i.speed), Vector2(cx - off, by - 26.0), fs, wh, 1, ui.f_bold); _txt(self, "km/h", Vector2(cx - off, by + 6.0), 24, UI.DIM, 1); _txt(self, "%d" % roundi(i.alt), Vector2(cx + off, by - 26.0), fs, wh, 1, ui.f_bold); _txt(self, "m  " + Lang.t("altitude"), Vector2(cx + off, by + 6.0), 24, UI.DIM, 1); if not g.inside: _txt(self, "%03d°" % int(fposmod(rad_to_deg(g._heading(-g.veh.global_basis.z)), 360.0)), Vector2(cx, by - 58.0), 34, UI.DIM, 1); var cl: float = clampf(i.climb / (8.0 if k == "bush" else 60.0), -1.0, 1.0); draw_line(Vector2(cx, by - 20.0), Vector2(cx, by - 20.0 - cl * 34.0), UI.ACC, 5.0, true); draw_line(Vector2(cx - 12, by - 20), Vector2(cx + 12, by - 20), Color(wh, 0.5), 2.0, true)
 			var sink: bool = i.climb < -9.0 and i.agl < -i.climb * 6.0 and i.agl > 3.0
 			if (i.stall or sink) and fmod(_t, 0.5) < 0.32: _txt(self, Lang.t("ground" if sink else "stall"), Vector2(cx, H * 0.30), 62, Color(1.0, 0.28, 0.16), 1, ui.f_bold)
 	if ui.warn != "": _txt(self, Lang.t(ui.warn), Vector2(cx, H * 0.22), 44, UI.ACC, 1, ui.f_bold)

@@ -7,6 +7,7 @@ const FLOW := [0.0, 1.0 / 150.0, 1.0 / 20.0]
 var w: Node3D; var ui: UI; var snd: Sound; var fx: Fx; var me: Walker; var veh: Vehicle; var cam: Camera3D
 var mode := "load"; var inside := false; var yaw := 0.0; var pitch := -0.1; var since := 9.0; var cq := Quaternion.IDENTITY; var zoom := 1.0; var near_v: Vehicle; var busy := false; var hint_t := 0.0
 var stations: Array[Dictionary] = []; var mark := Vector3.INF; var clock := 0.0; var weather := "w_fair"; var _w := [0.42, 0.55, 0.0, 0.0, 0.0]; var _dist := 3.2; var _pedal := Vector2.ZERO; var _safe: Array[Transform3D] = []; var _st := 0.0; var _wet := 0.0; var _flip := 0.0; var _slow := 0.0; var _pose_t := 0.0; var _tour := 0.0; var _photo := Transform3D.IDENTITY; var _pf := 62.0; var _shake := 0.0; var _seen := {}; var _keys := {}
+var _boom := Vector3.INF; var _boom_t := 0.0; var _boom_b := Vector3.BACK; var _boom_c := Transform3D.IDENTITY
 var _shapes := {}; var _bodies := {}; var _free: Array[RID] = []; var _bt := 0.0
 var cfg := {quality = -1, res = 1.0, dyn = true, fps = 60, sound = 0.8, sens = 1.0, invert = false, assist = true, show_fps = false, sex = "m", lang = "", flow = 1}
 
@@ -30,7 +31,7 @@ static func _heading(f: Vector3) -> float: return atan2(f.x, -f.z)
 static func at(x: float, z: float, h := 0.0, y := INF) -> Transform3D: return Transform3D(Basis(Vector3.UP, -h), Vector3(x, y, z))
 
 func setup(world: Node3D) -> void:
-	w = world; cam = w.cam; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; me = Walker.new(cfg.sex); w.add_child(me); me.visible = false; me.set_physics_process(false)
+	w = world; process_mode = Node.PROCESS_MODE_ALWAYS; cam = w.cam; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; me = Walker.new(cfg.sex); w.add_child(me); me.visible = false; me.set_physics_process(false)
 	for s: Array in Places.stations(w.crowd, w.sites.spawn): stations.append({kind = s[0], arg = s[1], at = s[2], v = null})
 	for s in stations: if s.kind == "car": w.traffic.keep_clear(s.at.origin)
 	fx = Fx.new(); w.add_child(fx); fx.setup(w.q); snd = Sound.new(); add_child(snd); snd.setup(self)
@@ -40,10 +41,10 @@ func start(id: String) -> void:
 	match id:
 		"city": set_time(16.3); set_weather("w_fair", true); travel("walk", at(-1973.4, 11062.0, 0.0))
 		"desert": set_time(17.0); set_weather("w_clear", true); var r := Places.road(Vector3(8700, 0, 4780)); travel("car", r[0])
-		"forest": set_time(9.2); set_weather("w_fair", true); var r := Places.road(Vector3(-9350, 0, 9300)); travel("car", r[0])
-		"ice": set_time(15.2); set_weather("w_fair", true); travel("bush_air", at(-7900, -1500, deg_to_rad(325), 1750.0))
-		"sea": set_time(16.8); set_weather("w_fair", true); travel("ship", at(-2622.0, 12980.0, deg_to_rad(150), 0.0))
-		"jet": set_time(16.0); set_weather("w_fair", true); travel("jet_air", at(-5700, 6300, deg_to_rad(12), 420.0))
+		"forest": set_time(9.2); set_weather("w_fair", true); var T: Transform3D = Places.road(Vector3(-9350, 0, 9300), -2.3)[0]; travel("car", Transform3D(T.basis * Basis(Vector3.UP, PI), T.origin))
+		"ice": set_time(14.2); set_weather("w_fair", true); travel("bush_air", at(-8300, -300, deg_to_rad(330), 2150.0))
+		"sea": set_time(10.0); set_weather("w_fair", true); travel("ship", at(-3550.0, 900.0, deg_to_rad(185), 0.0))
+		"jet": set_time(16.0); set_weather("w_fair", true); travel("jet_air", at(-5700, 6300, deg_to_rad(12), 520.0))
 		"saved":
 			var s := saved()
 			if s.is_empty(): start("city"); return
@@ -74,7 +75,7 @@ func go(id: String, kind: String) -> void:
 ## moves the player anywhere and waits until the ground there exists
 func travel(kind: String, T: Transform3D) -> void:
 	if busy: return
-	busy = true; ui.show_mode("play"); await ui.fade(true); mode = "play"; get_tree().paused = false; var air := kind.ends_with("_air"); kind = kind.trim_suffix("_air")
+	busy = true; _boom = Vector3.INF; ui.show_mode("play"); await ui.fade(true); mode = "play"; get_tree().paused = false; var air := kind.ends_with("_air"); kind = kind.trim_suffix("_air")
 	if veh: _get_out()
 	me.visible = false; me.set_physics_process(false); var p := T.origin; if p.y == INF: p.y = maxf(World.height(p.x, p.z), World.water_level(p.x, p.z))
 	for s in stations:
@@ -180,12 +181,17 @@ func scene() -> void: set_time(16.5); set_weather("w_fair", true); _tour = 0.0; 
 
 func crashed(v: Vehicle) -> void:
 	if v != veh or busy: return
-	var q := v.global_position; var sea := q.y < World.water_level(q.x, q.z) + 1.5 and World.height(q.x, q.z) < World.water_level(q.x, q.z); fx.boom(q, sea); snd.crash(1.0); ui.toast(Lang.t("crash"), Lang.t("again")); await get_tree().create_timer(1.7).timeout
+	var q := v.global_position; var wl := World.water_level(q.x, q.z); var sea := q.y < wl + 2.0 and World.height(q.x, q.z) < wl; q.y = wl if sea else maxf(q.y, w.ground_y(q.x, q.z)); var hard := v.linear_velocity.length() > 32.0
+	if inside: inside = false; _view()
+	var b := cam.global_basis.z; _boom_b = Vector3(b.x, 0, b.z).normalized(); _boom_c = cam.global_transform; _boom_t = 0.0; _boom = q; v.linear_velocity *= 0.10 if hard else 0.5; v.vis.visible = not hard
+	fx.boom(q, sea, hard); snd.crash(1.0); if sea: snd.shot("splash", 1.0, 0.7)
+	ui.toast(Lang.t("crash"), Lang.t("again")); await get_tree().create_timer(3.2, false).timeout
+	if veh != v or busy: _boom = Vector3.INF; if is_instance_valid(v): v.vis.visible = true
 	if veh != v or busy: return
 	var a := v as Aircraft; var h := _heading(-v.global_basis.z); var p := v.global_position; busy = true; await ui.fade(true); p.y = maxf(World.base_height(p.x, p.z), 0.0) + 700.0
 	for i in 8: p.y = maxf(p.y, World.base_height(p.x + sin(h) * i * 400.0, p.z - cos(h) * i * 400.0) + 500.0)
 	a.launch(at(p.x, p.z, h, p.y), 62.0 if not a.jet else 210.0); a.enter(); ui.lever = a.power; cq = _aim(); for i in 3: await get_tree().physics_frame
-	_camera(1.0); ui.fade(false); busy = false
+	_boom = Vector3.INF; v.vis.visible = true; _camera(1.0); ui.fade(false); busy = false
 
 # ---- every step ------------------------------------------------------------------------------------------------------
 func _key(a: Key, b: Key) -> float: return float(Input.is_physical_key_pressed(b)) - float(Input.is_physical_key_pressed(a))
@@ -271,6 +277,8 @@ func _camera(dt: float) -> void:
 	elif mode == "photo":
 		var s := ui.stick; var B := Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, pitch); if _photo.basis.determinant() != 0.0 and since > 8.9: B = _photo.basis
 		_photo.origin += (B * Vector3(s.x, 0, -s.y)) * dt * (8.0 + maxf(_photo.origin.y - World.height(_photo.origin.x, _photo.origin.z), 0.0) * 0.4); _photo.origin.y = maxf(_photo.origin.y, maxf(World.height(_photo.origin.x, _photo.origin.z), World.water_level(_photo.origin.x, _photo.origin.z) + 0.3) + 0.35); _photo.basis = B; X = _photo; fov = _pf
+	elif _boom != Vector3.INF:                                                      # the place of a crash, from a safe distance
+		_boom_t += dt; var o := _boom + _boom_b * (30.0 + 5.0 * _boom_t) + Vector3.UP * (9.0 + 2.2 * _boom_t); o.y = maxf(o.y, maxf(World.height(o.x, o.z), World.water_level(o.x, o.z)) + 4.0); X = _boom_c.interpolate_with(Transform3D(Basis.IDENTITY, o).looking_at(_boom + Vector3.UP * 5.0), smoothstep(0.0, 0.7, _boom_t))
 	elif veh == null: X = _cam_walk(dt); near = 0.06 if inside else 0.12
 	elif inside:
 		var B := veh.get_global_transform_interpolated(); if since > 3.0 and not veh is Ship: yaw = lerpf(yaw, 0.0, 1.0 - exp(-dt * 3.0)); pitch = lerpf(pitch, 0.0, 1.0 - exp(-dt * 3.0))
