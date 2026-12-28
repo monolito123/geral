@@ -262,10 +262,11 @@ sequenceDiagram
 
 - **Setup.** The owner creates a bot and scans its token. The token is stored encrypted by the hardware key and never leaves the circle.
 - **One poller.** A 60-second lease names the single phone that polls. An open SOS takes the lease first, then a charging Android phone, then any Android phone. iPhones poll only while the app is open.
+- **Live pin.** It starts with a `live_period` of one hour, which [each edit can extend](https://core.telegram.org/bots/api#editmessagelivelocation), so a dead phone’s pin ends within the hour. Its message id is stored, and a restarted app can still move or end it. It moves every 10 seconds, which stays under Telegram’s [20 messages a minute per group](https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this) even if edits count.
 - **Who may command.** Only numeric Telegram user ids on the owner’s allowlist. Usernames are ignored because they can be reassigned.
 - **What it may do.** `/where`, `/ring` and SOS replies. Never camera, microphone, screen, files, SMS or wipe.
 - **Disclosure.** Before linking, the app states that Telegram can read every bridged message. The medical card is never sent; the alert says it is in the app.
-- **Webhooks.** People with their own server may point a webhook at it and republish to Nostr. The app does not need one.
+- **Webhooks.** People with their own server may point a webhook at it and republish to Nostr. Telegram then [refuses polling](https://core.telegram.org/bots/api#getting-updates), so the phones stop asking. The app does not need a webhook.
 
 ### 1.8 Push gateway: the one server component
 
@@ -278,8 +279,9 @@ The gateway turns a sealed handle into an APNs or FCM push and forgets it. It is
 | `GET /v1/keys` | none | Current and next HPKE public keys |
 
 - **Sealed handle.** The phone encrypts its push token, app id, allowed classes and a 7-day expiry to the gateway’s HPKE key, padded to 512 bytes. It gives a different handle to each peer. Peers cannot read the token; the gateway keeps no copy.
-- **Payload size.** APNs accepts [4,096 bytes](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification). A sealed SOS frame is 251 bytes, so the alert itself travels inside the push and works even if every relay is down.
+- **Payload size.** [APNs](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification) and [FCM](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type) both accept 4,096 bytes. A sealed SOS frame is 251 bytes, so the alert itself travels inside the push and works even if every relay is down.
 - **Abuse limits.** Counters per handle live in memory for one hour. Classes outside the handle’s list are refused.
+- **Google’s limits.** A phone takes [20 collapsible pushes in a burst](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas), then one every 3 minutes. Only location and silent wakes carry a collapse key. Alerts, SOS and calls never do.
 - **Expelled members.** Their old handle can still wake the phone until it expires, at most 7 days. The payload fails authentication and is dropped.
 - **Visible text.** Apple and Google see only “New family alert”. The phone replaces it after decrypting.
 - **Android without Google.** The direct build can use UnifiedPush and skip the gateway.
@@ -308,7 +310,7 @@ stateDiagram-v2
 | Job | Component and API | Why it may start | Limit to design around |
 | --- | --- | --- | --- |
 | Tracking while still | `FusedLocationProviderClient`, `GeofencingClient` and activity transitions, each with a `PendingIntent` | No service needed; the system wakes the app | [Fence alerts take 2 to 3 minutes](https://developer.android.com/develop/sensors-and-location/location/geofencing) in the background; 100 fences per app |
-| Trip, live view, SOS | `ForegroundService`, type `location` | [Listed exemptions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start): fence or activity event, high-priority FCM, notification tap | Needs `ACCESS_BACKGROUND_LOCATION`. FCM is downgraded if wakes show the user nothing |
+| Trip, live view, SOS | `ForegroundService`, type `location` | [Listed exemptions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start): fence or activity event, high-priority FCM, notification tap | Needs `ACCESS_BACKGROUND_LOCATION`. FCM [demotes urgent pushes](https://firebase.google.com/docs/cloud-messaging/android-message-priority) when a week of them showed the user nothing |
 | LAN, data links, BLE | Service type [`connectedDevice`](https://developer.android.com/develop/background-work/services/fgs/service-types) with `CHANGE_WIFI_MULTICAST_STATE`, `MulticastLock` | A session or live map is open | Stopped 60 s after the last peer leaves |
 | Screen sharing | Type `mediaProjection`, started right after the consent result | The user just approved it | One display per consent; ends at screen lock |
 | Camera, microphone | Types `camera`, `microphone` | App visible, or the user tapped its notification or widget | Any other start throws `SecurityException` |
@@ -531,7 +533,7 @@ All sensor work stays on the phone. A crash opens an SOS; it never dials an emer
 
 The watchers’ phones hold the deadline, so an escort still raises the alarm if the traveller’s phone is dead.
 
-- **Check-in.** `CheckIn` with the best fix obtained in 8 seconds and an optional note. A member can also ask for one; answering is voluntary.
+- **Check-in.** `CheckIn` with the best fix obtained in 8 seconds and an optional note. Without location permission, Android shows its [one-time location button](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button) instead. A member can also ask for a check-in; answering is voluntary.
 - **Bubble.** `SharingState(CITY, until)` for 1 to 6 hours. The position snaps to a fixed 5 km grid, because random noise could be averaged out. The screen says beforehand that SOS and crash alerts still send the exact position.
 - **Escort.** `Escort(RUNNING, due, grace, destination)`. Every watcher schedules a local alarm for the deadline plus 5 minutes. Android uses `setAlarmClock()`; on iOS the notification extension schedules a local notification.
 - **Arrival.** The place engine ends the escort by itself. Extending takes one tap. Without either, both sides escalate and the traveller’s phone opens an SOS with cause `ESCORT`.
@@ -648,6 +650,7 @@ Without the control service only the first row applies. Android 15 adds [its own
 - **Wire.** Direct link, or an ephemeral 21059 event. Never stored on a relay or in the database.
 - **SMS, Play build.** The SMS app’s notifications are read and answered the same way, with no SMS permission. Old threads and new conversations are not available.
 - **SMS, direct build.** `READ_SMS`, `RECEIVE_SMS` and `SEND_SMS`, with `SmsPage` and `SmsSend`. At most 20 messages an hour, none to short codes or premium numbers.
+- **SMS, other ways on Google Play.** Google can grant a [temporary exception](https://support.google.com/googleplay/android-developer/answer/10208820) for syncing SMS across a person’s own devices, if nothing else does the job. Becoming the default SMS app also opens the permissions, but the app must then replace the phone’s whole SMS and MMS app.
 - **iPhone.** Can read and answer an Android phone’s notifications. It cannot share its own: Apple forwards them [only to accessories, and only in the EU](https://developer.apple.com/documentation/accessorynotifications).
 - **Safeguards.** Notifications carry other people’s words. By default only the owner’s own second device may receive them; sharing with anyone else adds a warning and a daily reminder.
 
@@ -997,7 +1000,7 @@ PRAGMA trusted_schema = OFF;
 
 - **Key.** The hardware key wraps it. It becomes usable after the first unlock following a restart, so background work continues while the phone is locked.
 - **Backups.** The file is excluded from Android Auto Backup and iCloud. A restored copy would repeat ratchet keys. A new phone joins as a new device and fetches history from the circle.
-- **iOS extensions.** Each has its own small file in the App Group, opened with `cipher_plaintext_header_size = 32` and the salt kept in the Keychain. Without a readable header, iOS does not recognise a SQLite file and may kill the app for holding its lock while suspended.
+- **iOS extensions.** Each has its own small file in the App Group, opened with `cipher_plaintext_header_size = 32` and the salt kept in the Keychain. Without a readable header, iOS does not recognise a SQLite file and [kills the app](https://www.zetetic.net/sqlcipher/sqlcipher-api/#cipher_plaintext_header_size) for holding its lock in the background.
 
 ### 4.2 Schema, version 1
 
@@ -1393,6 +1396,7 @@ CREATE TABLE sos_delivery (
   state         TEXT    NOT NULL CHECK (state IN ('trying','sent','seen','answered','failed')),
   at            INTEGER NOT NULL,
   error         TEXT,
+  remote_ref    TEXT,                                            -- Telegram message id, to move or end the live pin
   PRIMARY KEY (sos_id, channel, target)
 ) STRICT, WITHOUT ROWID;
 
@@ -1810,7 +1814,7 @@ All Rust libraries below were resolved, built and run together in one binary on 
 | Ratchets | `vodozemac` 0.12.0 | Apache-2.0 | Needs the feature `experimental-session-config` for config version 2 |
 | Nostr | `nostr` 0.45.12, `nostr-sdk` 0.45.8 | MIT | Own wrapper for kind 21059 (section 3.8) |
 | QUIC | `quinn` 0.11.12 | MIT or Apache-2.0 | 0-RTT stays off |
-| Database | `rusqlite` 0.44.0 with SQLCipher 4.21 | MIT and BSD-style | On Apple systems SQLCipher uses the system’s own crypto |
+| Database | `rusqlite` 0.44.0 with SQLCipher 4.21 | MIT and BSD-style | On Apple systems SQLCipher uses the system’s own crypto. Its licence text must be [visible to users](https://www.zetetic.net/sqlcipher/license/) |
 | Messages | `prost` 0.14.6 | Apache-2.0 |  |
 | Tokens | `coset` 0.4.2, `ciborium` 0.2.2 | Apache-2.0 |  |
 | Signatures, key derivation | `ed25519-dalek` 3.0.0, `hkdf` 0.13.0 | MIT, BSD or Apache-2.0 |  |
@@ -1980,8 +1984,8 @@ No database does not mean no bill. These volumes follow from the measured messag
 
 | Before | Needed |
 | --- | --- |
-| Phase 0 | A registered company as publisher. Apple [asks for a legal entity](https://developer.apple.com/app-store/review/guidelines/) for apps that need sensitive data (5.1.1 ix). Name and trademark search. |
-| Phase 1 release | Privacy policy, Google’s data safety form, Apple’s privacy details and encryption papers, reporting and blocking inside the app, EU trader status, a data-protection impact assessment, support and abuse contacts |
+| Phase 0 | A registered company as publisher. Apple [asks for a legal entity](https://developer.apple.com/app-store/review/guidelines/) for apps that need sensitive data (5.1.1 ix). Google asks health apps for [an organisation account](https://support.google.com/googleplay/android-developer/answer/10788890), and its D-U-N-S number [can take 30 days](https://support.google.com/googleplay/android-developer/answer/13628312). Name and trademark search. |
+| Phase 1 release | Privacy policy, Google’s data safety form, its declarations for background location, precise location, service types and health, Apple’s privacy details and encryption papers, reporting and blocking inside the app, trader status in both stores, a data-protection impact assessment, support and abuse contacts |
 | Phase 2 release | Google’s declarations for photo access, app installs and local network access; help pages for every permission |
 | Phase 3 release | Published audit summary, a safety page for people who fear being watched, and a contact at a domestic-violence organisation who has reviewed it |
 
@@ -1991,29 +1995,45 @@ No database does not mean no bill. These volumes follow from the measured messag
 
 Six things carry most of the review risk: background location, remote control, screen viewing, camera and microphone, messages, and critical alerts. Each has a design change below, the proof to send, and a version that ships if the answer is still no. Nobody can promise approval, because reviewers decide case by case.
 
-Apple’s rules were read in full, in the [guidelines of October 16, 2026](https://developer.apple.com/app-store/review/guidelines/). Google’s developer site was read as well, but its help centre could not be opened from here. Links to `support.google.com`, news and vendor sites therefore rest on search summaries: read those pages before submitting.
+Both rulebooks were read at the source in December 2026: Apple’s [guidelines of October 16, 2026](https://developer.apple.com/app-store/review/guidelines/), and each Google Play policy and help page linked below. Seven links were not opened: TeamViewer, AnyDesk, RustDesk, The Hacker News, Google’s security blog, Justia and Brazil’s data-protection authority. What this section says about them rests on search summaries.
 
 ### 7.1 Google Play: what gets refused, and the design that passes
 
 | What gets refused | Google’s reason | Design that passes | Proof to send |
 | --- | --- | --- | --- |
-| **Background location**, `ACCESS_BACKGROUND_LOCATION` | Asked at first launch, not explained in the app, or not needed for the main function. It takes a [declaration, a video and a prominent disclosure](https://support.google.com/googleplay/android-developer/answer/9799150). | Location “while using” first. The background request comes when the owner turns on a place or constant sharing, after the text in 7.3. Refusing keeps check-ins and sharing with the app open. | One purpose only: family members share their position. Google’s own guide [gives this example](https://developer.android.com/develop/sensors-and-location/location/permissions). Video: disclosure, permission, app closed, alert on the second phone. |
-| **Permanent precise location**, `ACCESS_FINE_LOCATION` when targeting Android 17 | From January 27, 2027 a [second declaration](https://support.google.com/googleplay/android-developer/answer/16926792) must show why the one-time location button is not enough. | Constant sharing cannot work through that button, which is [required only](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button) where every use is a single session. With approximate location, the map shows a wide circle and places pause. | What fails without precision: arrivals, the SOS position, trip start. |
-| **Background services**: `location`, `camera`, `microphone`, `mediaProjection`, `connectedDevice`, `phoneCall`, `mediaPlayback` | A service type [declared in Play Console](https://developer.android.com/develop/background-work/services/fgs/service-types) without a visible task that the user started. Geofencing [no longer counts](https://support.google.com/googleplay/android-developer/answer/18100766) as a reason. | Fences use `GeofencingClient`, transfers use a user-initiated job (a data-sync service before Android 14), and every service ends with its task. Each release lists only the types it uses. Ringing is the weak point, because someone else starts it. Its fallback is an insistent notification with an alarm sound, which needs no service. | One sentence and one video per type, showing the tap that starts it. |
-| **Remote control**, `AccessibilityService` | Posing as an accessibility tool, no disclosure, or a service that [acts on its own](https://support.google.com/googleplay/android-developer/answer/10964491), changes settings unasked or blocks removal. | `isAccessibilityTool` stays false. The service lives in a separate add-on app, as at [TeamViewer](https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/android/universal-add-on-for-android/) and [AnyDesk](https://support.anydesk.com/docs/anydesk-for-android.md), so a refusal does not touch the main app. It repeats a named person’s live gestures and nothing else. | Accessibility declaration. Video with both phones in the picture: disclosure, consent, a gesture, the owner’s finger taking over, STOP ALL. |
-| **Screen viewing**, `MediaProjection` | Capture that starts without the system dialog, runs unseen or outlives its purpose. | The system dialog at every session, a notification with the viewer’s name, an end at screen lock. Android 15 and later also [hides passwords and one-time codes](https://developer.android.com/about/versions/15/behavior-changes-all) from viewers. | Video from the first tap to STOP. |
+| **Background location**, `ACCESS_BACKGROUND_LOCATION` | Asked at first launch, not explained in the app, or not needed for the main function. It takes a [declaration, a video and a prominent disclosure](https://support.google.com/googleplay/android-developer/answer/9799150). Declaring more than one feature is a refusal by itself. | Location “while using” first. The background request comes when the owner turns on a place or constant sharing, after the text in 7.3. Refusing keeps check-ins, escorts and sharing with the app open. | Declare one feature: family members share their position, which is [Google’s own example](https://developer.android.com/develop/sensors-and-location/location/permissions). A video of 30 seconds or less: disclosure, permission, app closed, alert on the second phone. Repeat the disclosure in the store description and on the website. |
+| **Permanent precise location**, `ACCESS_FINE_LOCATION` | From January 27, 2027 [every app that asks for it](https://support.google.com/googleplay/android-developer/answer/17033915) must declare why approximate location or the one-time location button is not enough. | Constant sharing cannot work through that button, which is [required only](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button) where every use is a single session. With approximate location, the map shows a wide circle and places pause. | In the form, choose “Live tracking” and “Area specific actions”. State what fails without precision: arrivals, the SOS position, trip start. |
+| **Background services**: `location`, `camera`, `microphone`, `mediaProjection`, `connectedDevice`, `phoneCall`, `mediaPlayback` | A service type [declared in Play Console](https://developer.android.com/develop/background-work/services/fgs/service-types) without a visible task that the user started. From January 27, 2027 geofencing [no longer counts](https://support.google.com/googleplay/android-developer/answer/16926792) as a reason. | Fences use `GeofencingClient`, transfers use a user-initiated job (a data-sync service before Android 14), and every service ends with its task. Each release lists only the types it uses. Ringing is the weak point, because someone else starts it. Its fallback is an insistent notification with an alarm sound, which needs no service. | For each type: its purpose, what the user loses if the system delays or stops it, and a video of the tap that starts it. The table below names the use to choose. |
+| **Remote control**, `AccessibilityService` | Posing as an accessibility tool, no disclosure, or a service that [acts on its own](https://support.google.com/googleplay/android-developer/answer/10964491), changes settings unasked or blocks removal. | `isAccessibilityTool` stays false. The service lives in a separate add-on app, as at [TeamViewer](https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/android/universal-add-on-for-android/) and [AnyDesk](https://support.anydesk.com/docs/anydesk-for-android.md), so a refusal does not touch the main app. It repeats a named person’s live gestures and nothing else. | Accessibility declaration, and a sentence in the store description. Video with both phones in the picture: the whole disclosure, refusing it, opening it again, consent, a gesture, the owner’s finger taking over, STOP ALL. |
+| **Screen viewing**, `MediaProjection` | Capture that starts without the system dialog, runs unseen or outlives its purpose. Getting around another app’s [`FLAG_SECURE`](https://support.google.com/googleplay/android-developer/answer/9888379) is forbidden. | The system dialog at every session, a notification with the viewer’s name, an end at screen lock. Windows marked `FLAG_SECURE` stay black, and nothing read from them is sent. Android 15 and later also [hides passwords and one-time codes](https://developer.android.com/about/versions/15/behavior-changes-all) from viewers. | Video from the first tap to STOP. |
 | **Camera and microphone from afar** | A stream that the person holding the phone did not start is what spyware does. | The tap happens on the phone being viewed. Android [refuses other starts](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) anyway. Monitor mode is armed in person, shows a banner and ends after 12 hours. | Video of both phones, and a sentence in the store description. |
 | **Notification mirroring**, `NotificationListenerService` | Sending other people’s messages off the phone without saying so breaks the user data policy. No separate declaration form was found. | A disclosure before the system page. The app list starts empty, banking and password apps are locked out, codes are hidden, nothing is stored. | Data safety form, video, a sentence in the store description. |
-| **SMS and call log**, `READ_SMS`, `SEND_SMS`, `READ_CALL_LOG` | Reserved for the [default SMS, phone or assistant app](https://developer.android.com/guide/topics/permissions/default-handlers), with a few named exceptions. | None of these permissions is in the Play package. Replies go through the message’s own notification. SOS opens the SMS app with the text ready. Later, apply for the exception for [emergency alerts by SMS](https://support.google.com/googleplay/android-developer/answer/17225965), with `SEND_SMS` only. | Nothing, while the permissions are absent. A build check enforces that. |
-| **Photos and videos**, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` | [Reserved for apps](https://support.google.com/googleplay/android-developer/answer/14115180) whose main purpose needs broad access. Others must use the photo picker. | Declare the media browser as a core function. If refused, viewers see only [items the owner selected](https://developer.android.com/about/versions/14/changes/partial-photo-video-access) and chosen folders. | Why the picker fails here: the person browsing holds a different phone. |
-| **Installing received apps**, `REQUEST_INSTALL_PACKAGES` | Allowed where sending or receiving app packages is a [core function](https://support.google.com/googleplay/android-developer/answer/12085295) and the user starts every install. | The system installer asks each time. If refused, the file is saved to Downloads. | Declaration as file transfer; video of one transfer and install. |
-| **Direct Wi-Fi links**, `ACCESS_LOCAL_NETWORK` when targeting Android 17 | From August 25, 2027 a [declaration](https://support.google.com/googleplay/android-developer/answer/18100766) must show why the system’s device picker is not enough. | Links between phones that are already paired are the core of the file hub. If refused, the [picker](https://developer.android.com/privacy-and-security/local-network-permission) lets the owner choose one phone without the permission. | Why a picker is not enough: several known phones that reconnect without a tap. |
-| **Alarms and full-screen alerts**, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT` | The first is [for clock and calendar apps](https://developer.android.com/develop/background-work/services/alarms/schedule), the second for [calls and alarms](https://support.google.com/googleplay/android-developer/answer/13392821). | `SCHEDULE_EXACT_ALARM` instead, which the user grants. Full screen only for incoming voice calls; an SOS falls back to a loud notification. | Full-screen declaration that names the call function. |
+| **SMS and call log**, `READ_SMS`, `SEND_SMS`, `READ_CALL_LOG` | Reserved for the [default SMS, phone or assistant app](https://developer.android.com/guide/topics/permissions/default-handlers), with a few named exceptions. Each is temporary, and only for a core function that has no other way. | None of these permissions is in the first Play package. Replies go through the message’s own notification. SOS opens the SMS app with the text ready. Two of [Google’s exceptions](https://support.google.com/googleplay/android-developer/answer/10208820) fit later: syncing SMS across devices for feature 15, and emergency alerts with `SEND_SMS` only. | Nothing, while the permissions are absent. A build check enforces that. |
+| **Photos and videos**, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` | [Reserved for apps](https://support.google.com/googleplay/android-developer/answer/14115180) whose main purpose needs broad access, or where the photo picker technically cannot do the job. | Declare the media browser as a core function. If refused, viewers see only [items the owner selected](https://developer.android.com/about/versions/14/changes/partial-photo-video-access) and chosen folders. | Why the picker fails here: the person browsing holds a different phone. |
+| **Installing received apps**, `REQUEST_INSTALL_PACKAGES` | Allowed where sending, receiving and installing app packages is a [core function](https://support.google.com/googleplay/android-developer/answer/12085295). Sharing between phones counts only as the app’s core purpose. Every install is the user’s choice. | The store description names file and app transfer as a main function. The system installer asks each time. A refusal is possible: received files are then saved to Downloads. | Declaration as file transfer; video of one transfer and install. |
+| **List of installed apps**, `<queries>` for apps that can be opened | Google treats the list as personal data. Any method that [comes close to a full list](https://support.google.com/googleplay/android-developer/answer/16558241) is restricted to core functions that users see. | Two uses only: choosing whose notifications to mirror, and sending an app. The list leaves the phone only after the text in 7.3 and an `app.list` permission. If refused, an app joins the mirror list when it first notifies. | Video of both uses, and a sentence in the store description. |
+| **Direct Wi-Fi links**, `ACCESS_LOCAL_NETWORK` when targeting Android 17 | From [August 25, 2027](https://support.google.com/googleplay/android-developer/table/12921780) a [declaration](https://support.google.com/googleplay/android-developer/answer/18100766) must show why the system’s device picker is not enough. | Links between phones that are already paired are the core of the file hub. If refused, the [picker](https://developer.android.com/privacy-and-security/local-network-permission) lets the owner choose one phone without the permission. | Why a picker is not enough: several known phones that reconnect without a tap. |
+| **Alarms and full-screen alerts**, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT` | The first is [for clock and calendar apps](https://developer.android.com/develop/background-work/services/alarms/schedule). The second is on by default only for [calls and alarms](https://support.google.com/googleplay/android-developer/answer/13392821); other apps must ask the user. | `SCHEDULE_EXACT_ALARM` instead, which the user grants. Full screen only for incoming voice calls; an SOS falls back to a loud notification. | Full-screen declaration that names the call function. |
 | **Battery exemption** | Not accepted without a core need. | Google’s table [accepts safety apps](https://developer.android.com/training/monitoring-device-state/doze-standby) that protect users and families. The app asks only after a phone has missed wake-ups. | That table row. |
 | **Remote lock**, device admin | An active device admin cannot be uninstalled, which looks like stalkerware. | Only the `force-lock` policy, off by default. “Remove this app” in the settings gives the role back first. | The removal steps in the review notes. |
-| **Tracking an adult** | Monitoring apps are allowed for children and employees only. A partner may not be tracked [even with consent](https://support.google.com/googleplay/android-developer/answer/9888380). | This is sharing, not monitoring. Each adult installs the app, turns on their own sharing, sees who can see them, and can pause or leave. No `isMonitoringTool` flag, because nobody is monitored. | Listing and screenshots of two people sharing with each other. |
+| **Medical card** | Every app fills in the [health declaration](https://support.google.com/googleplay/android-developer/answer/14738291), and a card with health details counts as a health feature. | Declare “Emergency and First Aid” and “Healthcare Services and Management”. The card holds the owner’s own words, gives no advice, and reminds people to ask a doctor. | Google’s [required words](https://support.google.com/googleplay/android-developer/answer/16679511) in the store description: “not a medical device and does not diagnose, treat, cure, or prevent any medical condition.” |
+| **Content between people** | The app needs [accepted terms, reporting and blocking](https://support.google.com/googleplay/android-developer/answer/9876937). | The terms are accepted before someone joins a circle, so before anything can be sent. Block and report sit on every person, as in 7.2. | Screenshots of the three functions. |
+| **Tracking an adult** | Monitoring apps are allowed for children and employees only. A partner may not be tracked [even with consent](https://support.google.com/googleplay/android-developer/answer/9888380). | This is sharing, not monitoring. Each adult installs the app, turns on their own sharing, sees who can see them, and can pause or leave. No `isMonitoringTool` flag, because nobody is monitored. If Google disagrees, the flag’s value `other` [asks for an assessment](https://support.google.com/googleplay/android-developer/answer/12955211); Play Protect then warns users. | Listing and screenshots of two people sharing with each other. |
 | **Children** | A child mode makes this a monitoring app: the [`child_monitoring` flag](https://support.google.com/googleplay/android-developer/answer/12955211), a permanent notification, store disclosure and the Families rules. | Not in these releases. Target ages start at 13, and [Play Age Signals](https://developer.android.com/google/play/age-signals/overview) supplies the age range where a law asks for it. | A target-audience form that matches the listing. |
 | **The direct build** | An app from Play [may not update or replace itself](https://support.google.com/googleplay/android-developer/answer/9888379) from another source. | The Play build never mentions, links to or downloads the direct build. The website explains both. | None. |
+
+**What to choose in the service form.** Google [lists the accepted uses](https://support.google.com/googleplay/android-developer/answer/13392821) for each service type. These fit the app.
+
+| Service type | Use to choose | What the video shows |
+| --- | --- | --- |
+| `location` | User-initiated location sharing | The owner turns on sharing, or starts an escort |
+| `connectedDevice` | Continuous data transfer to an external device | Two phones pair inside the app, then send a file |
+| `mediaProjection` | Media or content projection | The owner starts sharing the screen |
+| `camera` | Background camera streaming | The owner starts the video |
+| `microphone` | Background audio access | The owner starts the sound |
+| `phoneCall` | Calling | A voice call begins |
+| `dataSync`, before Android 14 | Network transfer, upload or download | The owner starts a transfer |
+| `mediaPlayback` | No listed use covers an alarm: enter “find my phone” by hand | The owner tests the ring |
 
 **Never requested in the Play package:** `READ_CONTACTS` (invites use the share sheet), `QUERY_ALL_PACKAGES`, `MANAGE_EXTERNAL_STORAGE`, `READ_CALL_LOG` and `USE_EXACT_ALARM`. Google’s [list for all-files access](https://developer.android.com/training/data-storage/manage-all-files) does include file managers and device-to-device transfer, so a later request is possible.
 
@@ -2026,13 +2046,14 @@ Apple’s rules were read in full, in the [guidelines of October 16, 2026](https
 
 | Date | What changes on Google Play | Effect here |
 | --- | --- | --- |
-| January 27, 2027 | Declaration for permanent precise location, when targeting Android 17 | Send it with the first release |
+| January 27, 2027 | Declaration for every app that asks for [precise location](https://support.google.com/googleplay/android-developer/answer/17033915). Geofencing no longer justifies a service | Send it with the first release |
 | February 1, 2027 | No updates without [16 KB pages](https://developer.android.com/guide/practices/page-sizes) | Build setting from day one |
-| February 2027 | [Memory limits, and 25 % of the code optimised](https://developer.android.com/blog/posts/elevating-app-quality-reducing-memory-usage-and-improving-device-migration) by a tool such as R8 | Watch the location service’s memory in Phase 0 |
+| February 1, 2027 | Every developer account must have declared its [trader status](https://support.google.com/googleplay/android-developer/answer/17594752), or updates stop | Declare it when the account is opened |
+| February 15, 2027 | [Memory limits](https://developer.android.com/blog/posts/elevating-app-quality-reducing-memory-usage-and-improving-device-migration). Apps with more than 10 MB of DEX code need [25 % of it optimised](https://support.google.com/googleplay/android-developer/table/12921780) by a tool such as R8 | Watch the location service’s memory in Phase 0 |
 | April 2027 | [Zero-tap sign-in](https://developer.android.com/blog/posts/elevating-app-quality-reducing-memory-usage-and-improving-device-migration) after changing phones, for apps with sign-in | None expected: there is no sign-in. A new phone is added from the old one. |
 | August 2027 | Expected, not announced: Android 17 as the minimum target, as [Android 16 was in 2026](https://developer.android.com/google/play/requirements/target-sdk) | Target Android 17 from the start |
 | August 25, 2027 | Declaration for local network access, when targeting Android 17 | Send it with the file hub |
-| During 2027 | [Verified developer](https://developer.android.com/developer-verification) needed worldwide for apps outside Play | Register before the direct build |
+| During 2027 | [Verified developer](https://developer.android.com/developer-verification) needed worldwide for apps outside Play | Register before the direct build. [Play Console](https://support.google.com/googleplay/android-developer/table/12921780) also accepts apps from outside Play |
 
 ### 7.2 App Store: what gets refused, and the design that passes
 
@@ -2057,7 +2078,7 @@ Numbers refer to Apple’s [guidelines](https://developer.apple.com/app-store/re
 | **Look-alikes** | 4.1 and 5.2.1: no copies, no other brand’s name. | Own name, icon, colours and words. “Life360” and “AirDroid” appear in neither the app nor the listing, keywords included. The same holds on Google Play. | Trademark search from Phase 0. |
 | **Telegram** | 5.2.2: only as the other service’s terms allow. | The owner’s own bot, the public Bot API, no Telegram logo as your own. | Link to the terms in the notes. |
 | **Accounts and publisher** | 5.1.1 (v): no forced login, deletion inside the app. 5.1.1 (ix): a legal entity for sensitive data. | There is no account. “Delete my identity” erases the keys, tells the circle and asks the relays to delete. A company publishes the app. | The path to that screen. |
-| **Selling extra relay or TURN capacity** | 3.1.1: in-app purchase for functions inside the app. 4.10: no charge for built-in abilities such as push or camera. | Sell capacity through in-app purchase on the iPhone. Keep camera, push and SOS free. | None at launch. |
+| **Selling extra relay or TURN capacity** | 3.1.1: in-app purchase for functions inside the app. 4.10: no charge for built-in abilities such as push or camera. | Sell capacity through in-app purchase on the iPhone, and through [Google Play’s billing](https://support.google.com/googleplay/android-developer/answer/9858738) on Android. Keep camera, push and SOS free. | None at launch. |
 | **Networks without IPv4** | 2.5.5: must work on IPv6-only networks. | Gateway, relays and TURN answer on IPv6, tested behind NAT64. | Test report. |
 | **Encryption papers** | [Export rules](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) apply, because the app brings its own encryption. | `ITSAppUsesNonExemptEncryption` is `YES`. The documents are uploaded once, and Apple’s code goes into `Info.plist`. | That code. |
 
@@ -2072,16 +2093,17 @@ Numbers refer to Apple’s [guidelines](https://developer.apple.com/app-store/re
 
 ### 7.3 Texts that can be used as written
 
-Each Android text gets its own screen, right before the system asks, with two equal buttons: “Not now” and “Continue”. “Circle” stands for the final app name and “Ana” for the other person.
+Each Android text gets its own screen, right before the system asks, with two equal buttons: “Not now” and “Continue”. “Circle” stands for the final app name and “Ana” for the other person. The location text follows [Google’s recommended wording](https://support.google.com/googleplay/android-developer/answer/9799150): it names every function that works in the background, and none that the release lacks.
 
 | Shown before | Text |
 | --- | --- |
-| Background location | “Circle collects your location to show it to the people you chose and to tell them when you arrive or leave, even when the app is closed or not in use. Only they can read it. You can pause at any time.” |
+| Background location | “Circle collects location data to enable live sharing with the people you choose, arrival alerts, trip history, escorts, SOS and crash alerts, even when the app is closed or not in use. Only those people can read it. You can pause at any time.” |
 | Accessibility, in the add-on | “Circle Control uses the accessibility service so that a person you approve can tap, swipe and type on this phone during a session you start. During a session it can see what is on the screen. Outside a session it does nothing. One tap stops it.” |
 | Notification access | “Circle reads the notifications of the apps you choose and sends them, encrypted, to your other phone. They can contain other people’s messages. Banking, password and login-code apps are always left out.” |
 | Screen sharing | “Ana will see everything on this screen, including messages that appear. Close anything private first. If a stranger called and asked you to do this, stop now.” |
 | Camera or microphone | “Ana will see and hear what is around this phone until you tap Stop. Tell anyone who is with you.” |
 | Photo access | “People you approve can look through the photos and videos you allow here, until you switch it off.” |
+| List of apps | “People you approve can see which apps are installed on this phone, until you switch it off.” |
 
 ```
 /* InfoPlist.strings, iPhone */
@@ -2139,8 +2161,11 @@ CONTACT            <name, phone, time zone>
 | --- | --- | --- |
 | Positions, files, messages, medical card | Not collected, because they are [end-to-end encrypted](https://support.google.com/googleplay/android-developer/answer/10787469) | Not collected: the company [cannot access them](https://developer.apple.com/app-store/app-privacy-details/) |
 | Inbox keys and times on a relay you run | Collected: device or other IDs, for app functions | Collected: Device ID, for app functions, not linked to identity |
-| Push handle at the gateway | Collected, processed in memory only | Not collected, if dropped once the push is sent |
+| Push handle at the gateway | Collected: device or other IDs, for app functions. Not “ephemeral”, because the abuse counter remembers the handle for an hour | Collected: Device ID, for the same reason, not linked to identity |
 | Crash reports the owner sends | Collected, optional | Collected: crash data |
+| Alerts sent through Telegram | Collected, optional: precise location and messages. Not “shared”, because the owner links the bot [after a disclosure](https://support.google.com/googleplay/android-developer/answer/10787469) | Collected, to be safe: precise location, other user content |
+
+Both forms also ask about accounts and deletion. The app has no accounts, and “Delete my identity” inside it is the deletion path.
 
 ### 7.5 Law that a store approval does not cover
 
@@ -2170,6 +2195,7 @@ Every sensitive feature can be left out without breaking the rest. Only backgrou
 | Notification access, Play | Share sheet; mirroring in the direct build | Mirrored notifications |
 | Broad photo access, Play | Items and folders the owner selects | The whole library |
 | App installs, Play | The file lands in Downloads | Installing with one tap |
+| List of apps, Play | An app joins the mirror list when it first notifies | Sending an installed app |
 | Full-screen alerts, Play | A loud notification; the owner can allow full screen in settings | Calls over the lock screen |
 | Monitor mode, either store | Camera and sound only while someone holds each phone | A spare phone as a monitor |
 

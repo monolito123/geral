@@ -378,6 +378,7 @@ CREATE TABLE sos_delivery (
   state         TEXT    NOT NULL CHECK (state IN ('trying','sent','seen','answered','failed')),
   at            INTEGER NOT NULL,
   error         TEXT,
+  remote_ref    TEXT,                                            -- Telegram message id, to move or end the live pin
   PRIMARY KEY (sos_id, channel, target)
 ) STRICT, WITHOUT ROWID;
 
