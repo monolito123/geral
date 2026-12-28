@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  participant H as Helper phone
+  participant R as Nostr relays
+  participant G as Push gateway
+  participant T as Target phone
+  H->>R: 21059: SessionRequest(screen.view, annotate)
+  R-->>H: OK false, "mute: no one was listening"
+  H->>G: POST /v1/wake, sealed handle + ciphertext
+  G->>T: APNs or FCM push
+  T->>R: Connect, AUTH with inbox key, subscribe
+  T->>T: Consent screen: who, what, how long
+  Note over T: Owner taps Allow and confirms<br/>with a code or biometrics
+  T->>R: 21059: SessionGrant(token) + SDP offer
+  R-->>H: forwarded
+  H->>R: 21059: SessionOpen(proof) + SDP answer
+  R-->>T: forwarded
+  par trickle ICE
+    H->>R: candidates
+  and
+    T->>R: candidates
+  end
+  H->>T: ICE checks: direct path first, TURN last
+  T->>H: DTLS, fingerprint must match the signed SDP
+  T->>T: System capture dialog, then the track starts
+  T-->>H: Video + DataChannels
+  Note over T: Helper's name and STOP ALL<br/>stay on screen

@@ -1,0 +1,15 @@
+flowchart TD
+  M["Something to send"] --> L{"Peer linked<br/>on this LAN?"}
+  L -->|yes| T1["Tier 1: QUIC"]
+  L -->|no| W{"WebRTC link<br/>already open?"}
+  W -->|yes| T2["Tier 2: DataChannel or media track"]
+  W -->|no| K{"Live or bulk?"}
+  K -->|"stream, file, control"| O["Offer over Nostr 21059"]
+  O --> Y{"Peer answers<br/>within 3 s?"}
+  Y -->|yes| T2
+  Y -->|no| PW["Wake push, then offer again"]
+  PW --> Y
+  K -->|"small message"| N{"Internet?"}
+  N -->|yes| T3["Tier 3: Nostr 1059 or slot"]
+  N -->|no| Q["Outbox, plus BLE hop<br/>to nearby members"]
+  T3 -->|"SOS and crash only"| F["Also Telegram<br/>and SMS composer"]

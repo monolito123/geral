@@ -1,0 +1,40 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 402' width='760' height='402' role='img' aria-label='Roadmap: four phases, each closed by a gate'>
+<style>text{font:11.5px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}.b{font-size:13px;font-weight:600}.i{fill:#1f2328}.q{fill:#59636e}.e{stroke:#818b98;stroke-width:1.25;fill:none}.r{stroke:#d1d9e0}.g{fill:#0969da;fill-opacity:.12;stroke:#0969da;stroke-width:2}.t{fill:#eef1f4;stroke:#818b98;stroke-width:1.25}.bg{fill:#fff}@media (prefers-color-scheme:dark){.i{fill:#f0f6fc}.q{fill:#9198a1}.e{stroke:#656c76}.r{stroke:#3d444d}.g{fill:#4493f8;stroke:#4493f8}.t{fill:#1c2128;stroke:#656c76}.bg{fill:#0d1117}}</style>
+<rect class='bg' width='760' height='402' rx='8'/><text class='i' x='24' y='34' style='font-size:15px;font-weight:600'>Each phase must pass its gate before the next one starts</text>
+<line class='e' x1='24' y1='248' x2='189' y2='248'/>
+<line class='e' x1='207' y1='248' x2='371' y2='248'/>
+<line class='e' x1='389' y1='248' x2='553' y2='248'/>
+<line class='e' x1='571' y1='248' x2='735' y2='248'/>
+<rect class='e' x='24' y='56' width='166' height='164' rx='8'/><line class='r' x1='36' y1='108' x2='178' y2='108'/>
+<text class='i b' x='36' y='79'>0 · Prove</text><text class='q' x='36' y='97'>4 to 6 weeks</text>
+<text class='i' x='36' y='129'>Nine tests on phones</text>
+<text class='i' x='36' y='147'>Rust core on devices</text>
+<text class='i' x='36' y='165'>Relay and push trials</text>
+<text class='i' x='36' y='183'>Apple entitlements</text>
+<text class='i' x='36' y='201'>Google pre-check</text>
+<rect class='e' x='206' y='56' width='166' height='164' rx='8'/><line class='r' x1='218' y1='108' x2='360' y2='108'/>
+<text class='i b' x='218' y='79'>1 · Family safety</text><text class='q' x='218' y='97'>14 to 18 weeks</text>
+<text class='i' x='218' y='129'>Location, history</text>
+<text class='i' x='218' y='147'>Places, trips, health</text>
+<text class='i' x='218' y='165'>SOS, escorts, card</text>
+<text class='i' x='218' y='183'>Identity, relays, push</text>
+<text class='i' x='218' y='201'>Ring, Telegram bridge</text>
+<rect class='e' x='388' y='56' width='166' height='164' rx='8'/><line class='r' x1='400' y1='108' x2='542' y2='108'/>
+<text class='i b' x='400' y='79'>2 · File hub</text><text class='q' x='400' y='97'>10 to 14 weeks</text>
+<text class='i' x='400' y='129'>File and video browser</text>
+<text class='i' x='400' y='147'>Transfers, app sharing</text>
+<text class='i' x='400' y='165'>Clipboard and links</text>
+<text class='i' x='400' y='183'>Notifications, reply</text>
+<text class='i' x='400' y='201'>Crash alerts, BLE hop</text>
+<rect class='e' x='570' y='56' width='166' height='164' rx='8'/><line class='r' x1='582' y1='108' x2='724' y2='108'/>
+<text class='i b' x='582' y='79'>3 · Remote help</text><text class='q' x='582' y='97'>14 to 18 weeks</text>
+<text class='i' x='582' y='129'>Screen view, control</text>
+<text class='i' x='582' y='147'>Camera and microphone</text>
+<text class='i' x='582' y='165'>Voice, outside helpers</text>
+<text class='i' x='582' y='183'>Lock and wipe</text>
+<text class='i' x='582' y='201'>Direct Android build</text>
+<path class='g' d='M198 239l9 9l-9 9l-9 -9z'/><text class='i b' text-anchor='end' x='198' y='276'>Gate 0: plan holds</text><text class='q' text-anchor='end' x='198' y='294'>every test passed, or</text><text class='q' text-anchor='end' x='198' y='310'>its fallback chosen</text>
+<path class='g' d='M380 239l9 9l-9 9l-9 -9z'/><text class='i b' text-anchor='end' x='380' y='276'>Gate 1: alerts true</text><text class='q' text-anchor='end' x='380' y='294'>one false alert a month</text><text class='q' text-anchor='end' x='380' y='310'>per family, at most</text>
+<path class='g' d='M562 239l9 9l-9 9l-9 -9z'/><text class='i b' text-anchor='end' x='562' y='276'>Gate 2: no byte lost</text><text class='q' text-anchor='end' x='562' y='294'>10 GB across 20</text><text class='q' text-anchor='end' x='562' y='310'>forced network switches</text>
+<path class='g' d='M744 239l9 9l-9 9l-9 -9z'/><text class='i b' text-anchor='end' x='744' y='276'>Gate 3: no way in</text><text class='q' text-anchor='end' x='744' y='294'>audit closed, nothing</text><text class='q' text-anchor='end' x='744' y='310'>starts without a tap</text>
+<rect class='t' x='206' y='330' width='538' height='40' rx='8'/><text class='i' text-anchor='middle' style='font-size:13px' x='475' y='354'>Gates 1 to 3 also need approval in both stores</text></svg>

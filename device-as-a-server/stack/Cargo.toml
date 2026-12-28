@@ -1,0 +1,34 @@
+[package]
+name = "circle-stack-check"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+uniffi = { version = "0.33.0", features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
+vodozemac = { version = "0.12.0", features = ["experimental-session-config"] }
+nostr = { version = "0.45.12", features = ["os-rng", "nip44", "nip59"] }
+nostr-sdk = { version = "0.45.8", default-features = false, features = ["aws_lc_rs", "rustls-tls-webpki-roots"] }
+quinn = { version = "0.11.12", default-features = false, features = ["log", "runtime-tokio", "rustls-aws-lc-rs"] }
+rusqlite = { version = "0.44.0", features = ["bundled-sqlcipher-vendored-openssl"] }
+prost = "0.14.6"
+ciborium = "0.2.2"
+coset = "0.4.2"
+ed25519-dalek = "3.0.0"
+hkdf = "0.13.0"
+hpke = "0.15.3"
+blake3 = "1.8.9"
+zeroize = "1.9.2"
+mdns-sd = "0.23.1"
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }   # same copy as nostr-sdk
+str0m = { version = "0.26.0", default-features = false, features = ["aws-lc-rs"] }
+spake2 = "0.5.0-pre.0"
+ml-kem = "0.3.8"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

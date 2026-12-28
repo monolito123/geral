@@ -1,0 +1,6 @@
+{
+  "name": "circle-diagrams",
+  "private": true,
+  "scripts": { "test": "node render.js" },
+  "dependencies": { "mermaid": "13.0.0", "playwright": "1.63.0" }
+}

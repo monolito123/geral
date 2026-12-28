@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  participant H as Helper phone
+  participant T as Target phone (issuer and judge)
+  H->>T: SessionRequest(id, scopes, reason, nonce)
+  T->>T: Scope switched on? Device in the circle? Not revoked?
+  alt one-time approval
+    T->>T: Owner taps Allow, phone shows a 6-digit code
+    Note over H,T: Owner reads the code aloud<br/>or the helper scans the QR
+  else trusted family
+    T->>T: Existing grant found, still live
+  end
+  T->>H: SessionGrant(token, challenge)
+  H->>T: SessionOpen(token, proof, code_mac)
+  Note over T: proof = Ed25519(helper key, token hash +<br/>challenge + session id + channel binding)
+  T->>T: Verify signature, holder, expiry, epoch, unused nonce, code
+  T->>T: Audit entry, banner, then the system's own dialog
+  T-->>H: SessionReady(scopes, seconds left)
+  loop every command
+    H->>T: InputEvent, BlockRequest …
+    T->>T: Scope still granted? Else drop and log
+  end

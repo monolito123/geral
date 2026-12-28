@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> Still
+  Still --> Moving: fence exit, activity change or significant motion
+  Moving --> Still: 5 min without movement
+  Moving --> Driving: in vehicle, or above 5 m/s for 20 s
+  Driving --> Moving: on foot, or below 2 m/s for 3 min
+  Moving --> Live: a member opens the map
+  Driving --> Live: a member opens the map
+  Live --> Moving: no viewer for 60 s
+  Moving --> SOS: hold, button or crash
+  Driving --> SOS: hold, button or crash
+  SOS --> Moving: closed by the owner

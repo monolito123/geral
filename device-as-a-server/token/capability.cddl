@@ -1,0 +1,30 @@
+; COSE_Sign1 (RFC 9052) around CWT-style claims (RFC 8392), deterministic CBOR
+capability = #6.18([
+  protected:   bytes .size 3,                   ; always h'a10132' = { alg: Ed25519 } = { 1: -19 }
+  unprotected: { ? -65537 => bytes .size 64 },  ; hardware co-signature, ES256 over the same bytes
+  payload:     bytes,                           ; the claims below
+  signature:   bytes .size 64
+])
+
+claims = {
+  1 => id,                    ; iss: device that grants
+  2 => id,                    ; sub: device that receives the right
+  3 => id,                    ; aud: device that will check it, equal to iss
+  4 => uint,                  ; exp, seconds
+  5 => uint,                  ; nbf, seconds
+  7 => id,                    ; cti: grant id
+  8 => { 1 => okp-key },      ; cnf: the holder must prove it owns this key
+  -65537 => { + scope => limits },
+  -65538 => uint,             ; revoke_epoch of the granting device
+  -65539 => 0 / 1,            ; 0 = once, 1 = trusted
+}
+
+okp-key = { 1 => 1, -1 => 6, -2 => bytes .size 32 }   ; Ed25519 public key
+scope   = tstr                ; a scope name such as "file.read"
+limits  = {
+  ? 1 => [ + bytes ],         ; folder handles
+  ? 2 => bool,                ; LAN only
+  ? 3 => uint,                ; bytes per day
+  ? 4 => uint,                ; minutes per session
+}
+id = bytes .size 16

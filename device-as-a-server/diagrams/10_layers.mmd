@@ -1,0 +1,20 @@
+flowchart TB
+  A["<b>Android app, Kotlin</b><br/>Compose screens<br/>foreground services<br/>accessibility service<br/>notification listener<br/>Keystore, sensors"]
+  I["<b>iPhone app, Swift</b><br/>SwiftUI screens<br/>push extensions<br/>ScreenCaptureKit<br/>CallKit, Live Activity<br/>Secure Enclave, sensors"]
+  RTC["<b>libwebrtc</b><br/>video, audio, DataChannels"]
+  FFI["<b>UniFFI boundary</b><br/>one interface, generated<br/>Kotlin and Swift"]
+  subgraph CORE["Shared Rust core"]
+    C1["<b>Engine</b><br/>location, places,<br/>trips, SOS"]
+    C2["<b>Permissions</b><br/>tokens, sessions,<br/>audit"]
+    C3["<b>Store</b><br/>SQLCipher,<br/>sync, outbox"]
+    C4["<b>Crypto</b><br/>ratchets, seals"]
+    C5["<b>Network</b><br/>QUIC, Nostr, BLE"]
+    C1 ~~~ C4
+    C2 ~~~ C5
+  end
+  A --> FFI
+  I --> FFI
+  A --- RTC
+  I --- RTC
+  RTC -->|"messages in"| FFI
+  FFI --> CORE

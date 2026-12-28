@@ -1,0 +1,18 @@
+sequenceDiagram
+  autonumber
+  participant S as Phone in trouble
+  participant T as Telegram Bot API
+  participant C as Contact in Telegram
+  participant B as Bridge phone
+  participant R as Nostr relays
+  S->>R: Sos(OPEN) to every circle device
+  S->>T: sendMessage + sendLocation(live_period)
+  T-->>C: Alert and a moving map pin
+  loop while SOS is open
+    S->>T: editMessageLiveLocation
+  end
+  C->>T: Taps "I'm on it"
+  B->>T: getUpdates, long poll
+  T-->>B: callback_query from an allowed user id
+  B->>R: SosReply(ON_MY_WAY) to the circle
+  R-->>S: "Ana is on it"

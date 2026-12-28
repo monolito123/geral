@@ -1,0 +1,7 @@
+sqlcipher3-wheels==0.5.7
+cbor2==6.3.0
+cryptography==51.0.1
+pycddl==0.6.4
+numpy==2.6.0
+protobuf==7.37.1
+grpcio-tools==1.86.1

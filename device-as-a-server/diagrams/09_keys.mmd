@@ -1,0 +1,13 @@
+flowchart TB
+  HW["Hardware key<br/>Secure Enclave, StrongBox or TEE"] -->|unwraps| DBK["Database key<br/>32 random bytes"]
+  HW -->|unwraps| UK["User key<br/>Ed25519, one per person"]
+  BIO["Hardware signing key<br/>P-256, released by biometrics"] -->|co-signs| CAP["Trusted grants, wipe"]
+  UK -->|certifies| DK["Device key<br/>Ed25519, one per phone"]
+  DK -->|signs| CAP
+  DK -->|certifies| RK["Ratchet identity<br/>X25519"]
+  RK -->|sets up| PS["Pair sessions<br/>Double Ratchet"]
+  PS -->|deliver| GS["Group sessions<br/>Megolm, up to 24 h"]
+  PS -->|deliver| ES["Circle epoch secret<br/>32 bytes, new at every membership change"]
+  ES -->|HKDF| LAN["LAN tag key"]
+  ES -->|HKDF| BLE["BLE tag key"]
+  ES -->|HKDF| SLOT["Slot key<br/>one per phone and day"]

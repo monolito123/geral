@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  participant D as Travelling phone
+  participant Q as Its outbox
+  participant R as Nostr relays
+  participant M as Member phones
+  loop no signal
+    D->>Q: New fix, stored encrypted
+  end
+  Note over D: Signal returns
+  Q->>R: 30078 slot: last position, replaces the old one
+  Q->>R: 1059 to each history viewer: batches of 128 fixes
+  R-->>Q: OK from 2 of 3 relays: mark as sent
+  M->>R: On wake: AUTH, read slots, read inbox since last visit minus 48 h
+  R-->>M: Slots + waiting gift wraps
+  M->>M: Unwrap, decrypt, drop duplicates, store, redraw
+  M->>R: Kind 5: delete the wraps addressed to me

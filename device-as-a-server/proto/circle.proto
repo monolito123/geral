@@ -1,0 +1,277 @@
+// circle/1 wire messages. Every transport carries a Frame; every Frame decrypts to one Envelope.
+syntax = "proto3";
+package circle.v1;
+
+// ------------------------------------------------------------------ outer frame
+enum Cipher {
+  CIPHER_UNSPECIFIED = 0; OLM_PREKEY = 1; OLM = 2; MEGOLM = 3;
+  DIRECT = 4;                   // plain Envelope: valid only inside an authenticated QUIC or DTLS link
+}
+
+message Frame {
+  uint32 version  = 1;          // 1
+  bytes  from_dev = 2;          // 16-byte device id, visible only to the receiver
+  uint32 endpoint = 3;          // 0 app, 1 location extension, 2 notification extension
+  bytes  session  = 4;          // first 8 bytes of the ratchet session id
+  Cipher cipher   = 5;
+  bytes  ct       = 6;          // ratchet ciphertext of an Envelope
+}
+
+message Envelope {
+  bytes  msg_id    = 1;         // UUIDv7, dedupe key on every transport
+  bytes  circle_id = 2;         // empty for an ad-hoc support session
+  uint64 sent_ms   = 3;
+  uint32 ttl_s     = 4;         // receiver drops it afterwards
+  bytes  reply_to  = 5;
+  oneof body {
+    CircleEntry    circle_entry    = 10;
+    GroupKey       group_key       = 11;
+    EndpointInfo   endpoints       = 12;
+    Receipt        receipt         = 13;
+    AuditHead      audit_head      = 14;
+    TelegramLink   telegram        = 15;
+
+    LocationBatch  location        = 20;
+    LiveControl    live            = 21;
+    HistoryWant    history_want    = 22;
+    HistoryHave    history_have    = 23;
+    PlaceDef       place           = 24;
+    PlaceEvent     place_event     = 25;
+    TripSummary    trip            = 26;
+    HistoryPurge   history_purge   = 27;
+    PlaceWatch     place_watch     = 28;
+    SharingState   sharing         = 29;
+
+    DeviceHealth   health          = 30;
+    Sos            sos             = 31;
+    SosReply       sos_reply       = 32;
+    CheckIn        check_in        = 33;
+    Escort         escort          = 34;
+    IceCard        ice_card        = 35;
+    SosClip        sos_clip        = 36;
+
+    SessionRequest session_request = 40;
+    SessionGrant   session_grant   = 41;
+    SessionOpen    session_open    = 42;
+    SessionReady   session_ready   = 43;
+    SessionEnd     session_end     = 44;
+    Signal         signal          = 45;
+
+    CatalogQuery   catalog_query   = 50;
+    CatalogPage    catalog_page    = 51;
+    FileOp         file_op         = 52;
+    FileOpResult   file_op_result  = 53;
+    BlockRequest   block_request   = 54;
+    TransferOffer  transfer_offer  = 55;
+    TransferReply  transfer_reply  = 56;
+    PreviewRequest preview_request = 57;
+    AppList        app_list        = 58;
+
+    ClipPush       clip            = 60;
+    UrlPush        url             = 61;
+    NotifMirror    notif           = 62;
+    NotifAction    notif_action    = 63;
+    SmsPage        sms_page        = 64;
+    SmsSend        sms_send        = 65;
+
+    Ring           ring            = 70;
+    LockNow        lock            = 71;
+    VaultWipe      vault_wipe      = 72;
+    DiagReport     diag            = 73;
+    SettingRequest setting         = 74;
+    SettingResult  setting_result  = 75;
+
+    InputEvent     input           = 80;   // DataChannel only
+    Stroke         stroke          = 81;   // DataChannel only
+    MediaControl   media_control   = 82;   // DataChannel only
+  }
+}
+
+// ------------------------------------------------------------------ circle and keys
+message CircleEntry { bytes signed = 1; bytes sig = 2; }          // exact bytes, Ed25519
+message GroupKey    { bytes session_id = 1; bytes session_key = 2; uint32 epoch = 3; }
+message Receipt     { repeated bytes msg_ids = 1; }
+message TelegramLink {                  // inside the circle only
+  string bot_token = 1; sint64 chat_id = 2; repeated sint64 allowed_users = 3;
+  bytes  poller = 4; uint64 lease_until_ms = 5; bool unlinked = 6;
+}
+message AuditHead   { bytes device_id = 1; uint64 seq = 2; bytes hash = 3; uint64 at_ms = 4; bytes sig = 5; }
+
+message EndpointInfo {
+  bytes  inbox_pk             = 1;      // current secp256k1 inbox key, x-only
+  uint64 inbox_until_ms       = 2;
+  repeated string relays      = 3;
+  repeated PushHandle handles = 4;
+  repeated bytes one_time_keys = 5;     // X25519, for new ratchet sessions
+  repeated string lan         = 6;      // "192.168.1.20:47321", for routers that filter multicast
+  bytes  fallback_key         = 7;      // X25519, renewed weekly, used when no one-time key is left
+}
+message PushHandle {
+  enum Class { CLASS_UNSPECIFIED = 0; LOCATION = 1; SILENT = 2; ALERT = 3; CRITICAL = 4; CALL = 5; }
+  Class  class    = 1;
+  string gateway  = 2;
+  bytes  sealed   = 3;                  // HPKE box only the gateway can open
+  uint64 until_ms = 4;
+}
+
+// ------------------------------------------------------------------ location
+message LocationBatch {                 // columns, delta-coded: 32 fixes take about 400 bytes
+  bytes  device_id  = 1;
+  uint64 first_seq  = 2;
+  uint64 t0_ms      = 3;
+  repeated uint32 dt_s      = 4;        // seconds since the previous fix
+  repeated sint32 dlat_e7   = 5;        // first value is absolute
+  repeated sint32 dlon_e7   = 6;
+  repeated uint32 acc_dm    = 7;
+  repeated uint32 speed_cms = 8;
+  repeated uint32 activity  = 9;
+  uint32 battery    = 10;
+  uint32 source     = 11;
+  uint32 keep_days  = 12;               // author's retention, honoured by every replica
+  bool   coarse     = 13;               // city-level sharing: rounded to about 5 km
+}
+message LiveControl { bool on = 1; uint32 interval_s = 2; uint32 for_s = 3; }
+message SeqRange    { uint64 from = 1; uint64 to = 2; }
+message HistoryWant { bytes author = 1; repeated SeqRange ranges = 2; uint64 from_ms = 3; uint64 to_ms = 4; }
+message HistoryHave { bytes author = 1; repeated SeqRange ranges = 2; }
+message HistoryPurge { uint64 up_to_seq = 1; }                    // author deletes; every copy must follow
+message SharingState { enum Mode { PRECISE = 0; CITY = 1; PAUSED = 2; } Mode mode = 1; uint64 until_ms = 2; }
+
+message PlaceDef {
+  bytes  place_id = 1; string name = 2; string icon = 3;
+  sint32 lat_e7 = 4;   sint32 lon_e7 = 5;
+  uint32 radius_m = 6; uint32 exit_pad_m = 7; uint32 enter_dwell_s = 8; uint32 exit_dwell_s = 9;
+  bytes  wifi_salt = 10; repeated bytes bssid_hashes = 11;
+  uint64 version = 12; bool deleted = 13;
+}
+message PlaceWatch  {                    // sent to the subject too, so no alert rule is hidden
+  bytes place_id = 1; bytes subject = 2; bytes watcher = 3; bool on_arrive = 4; bool on_leave = 5; bool off = 6;
+}
+message PlaceEvent  { bytes place_id = 1; bool arrived = 2; uint64 at_ms = 3; Source source = 4;
+                      enum Source { GPS = 0; WIFI = 1; LAN = 2; } }
+message TripSummary {
+  bytes  trip_id = 1; uint64 start_ms = 2; uint64 end_ms = 3; uint32 mode = 4;
+  uint32 distance_m = 5; uint32 moving_s = 6; bytes polyline = 7;
+  DriveStats drive = 8;                 // present only with the member's opt-in
+}
+message DriveStats { uint32 top_speed_cms = 1; uint32 hard_brakes = 2; uint32 rapid_accels = 3; uint32 phone_use_s = 4; }
+
+// ------------------------------------------------------------------ health and safety
+message DeviceHealth {
+  uint32 battery = 1; bool charging = 2; uint32 empty_in_min = 3;
+  enum Net { NET_UNSPECIFIED = 0; OFFLINE = 1; WIFI = 2; G2 = 3; G3 = 4; G4 = 5; G5 = 6; WIRED = 7; }
+  Net    net = 4;
+  bytes  wifi_place = 5;                // matched place id, never the network name
+  bool   gps_on = 6;
+  enum LocPerm { DENIED = 0; WHILE_USING = 1; ALWAYS = 2; }
+  LocPerm loc_perm = 7; bool loc_precise = 8; bool notif_ok = 9; bool battery_exempt = 10; bool power_saver = 11;
+  string app_version = 12; string os_version = 13;
+  bool   monitor_armed = 14;            // spare phone set up in person as a monitor
+}
+message Sos {
+  bytes  sos_id = 1;
+  enum Phase { OPEN = 0; UPDATE = 1; CLOSED = 2; }
+  Phase  phase = 2;
+  enum Cause { HOLD = 0; BUTTON = 1; WIDGET = 2; CRASH = 3; ESCORT = 4; TEST = 5; }
+  Cause  cause = 3;
+  uint32 step = 4;                      // rises with every update; receivers keep the highest
+  LocationBatch where = 5; uint32 battery = 6; uint32 ice_version = 7;
+  bool   audio_offered = 8;             // a clip or live audio is waiting, if the owner allowed it
+  string close_reason = 9;
+}
+message SosReply { bytes sos_id = 1; enum Kind { SEEN = 0; ON_MY_WAY = 1; CALLED_HELP = 2; } Kind kind = 2; }
+message SosClip  { bytes sos_id = 1; uint32 index = 2; uint32 count = 3; bytes opus = 4; }  // 4 KB pieces, relay route
+message CheckIn  { LocationBatch where = 1; string note = 2; bool ask = 3; }                // ask = "please check in"
+message Escort {
+  bytes escort_id = 1; enum State { RUNNING = 0; EXTENDED = 1; ARRIVED = 2; OVERDUE = 3; CANCELLED = 4; }
+  State state = 2; uint64 due_ms = 3; uint32 grace_s = 4; bytes dest_place = 5; sint32 lat_e7 = 6; sint32 lon_e7 = 7;
+}
+message IceCard {
+  string full_name = 1; string birth_date = 2; string blood_type = 3;
+  repeated string allergies = 4; repeated string conditions = 5; repeated string medicines = 6;
+  message Contact { string name = 1; string relation = 2; string phone = 3; }
+  repeated Contact contacts = 7; string instructions = 8; string language = 9;
+  uint32 version = 10; bytes sig = 11;
+}
+
+// ------------------------------------------------------------------ remote sessions
+message SessionRequest { bytes session_id = 1; repeated string scopes = 2; string reason = 3; bytes nonce = 4; }
+message SessionGrant   { bytes session_id = 1; bytes token = 2; bytes challenge = 3; string denied = 4; }
+message SessionOpen    { bytes session_id = 1; bytes token = 2; bytes proof = 3; bytes code_mac = 4; }
+message SessionReady   { bytes session_id = 1; repeated string scopes = 2; uint32 seconds_left = 3; }
+message SessionEnd     { bytes session_id = 1; string reason = 2; bool all = 3; }
+
+message Signal {
+  bytes  session_id = 1;
+  uint32 generation = 2;                // +1 on every ICE restart
+  oneof kind {
+    bytes  offer = 3;                   // SDP, raw-deflated
+    bytes  answer = 4;
+    string candidate = 5;
+    bool   no_more_candidates = 6;
+  }
+}
+
+// ------------------------------------------------------------------ files
+message CatalogQuery {
+  bytes  root = 1; string text = 2; repeated string mime_prefix = 3;
+  uint64 from_ms = 4; uint64 to_ms = 5; bytes page_token = 6; uint32 limit = 7;
+}
+message FileEntry {
+  bytes  handle = 1;                    // opaque, valid for this peer only
+  string name = 2; string folder = 3; string mime = 4; uint64 bytes = 5; uint64 modified_ms = 6;
+  uint32 width = 7; uint32 height = 8; uint32 length_ms = 9; bytes thumb = 10;
+}
+message CatalogPage    { repeated FileEntry entries = 1; bytes next_page = 2; string change_token = 3; }
+message FileOp         { enum Op { STAT = 0; RENAME = 1; DELETE = 2; MKDIR = 3; } Op op = 1; bytes handle = 2; string name = 3; }
+message FileOpResult   { bool ok = 1; string error = 2; FileEntry entry = 3; }
+message TransferOffer  {
+  bytes  transfer_id = 1; bytes handle = 2; string name = 3; string mime = 4; uint64 bytes = 5;
+  uint32 block_size = 6; bytes sha256 = 7; repeated bytes block_sha256 = 8;
+}
+message TransferReply  { bytes transfer_id = 1; bool accept = 2; bytes have = 3; }
+message BlockRequest   { bytes transfer_id = 1; uint32 index = 2; uint32 offset = 3; uint32 length = 4; }
+message PreviewRequest { bytes handle = 1; uint32 edge_px = 2; uint32 from_ms = 3; uint32 max_kbps = 4; }
+message AppList        { message App { string package = 1; string label = 2; string version = 3; uint64 bytes = 4; }
+                         repeated App apps = 1; }
+
+// ------------------------------------------------------------------ small pushes
+message ClipPush    { enum Kind { TEXT = 0; URL = 1; SECRET = 2; } Kind kind = 1; string text = 2; uint32 expires_s = 3; }
+message UrlPush     { string url = 1; string note = 2; }
+message NotifMirror {
+  bytes key = 1; string app = 2; string title = 3; string text = 4; uint64 at_ms = 5;
+  repeated string actions = 6; bool can_reply = 7; bool removed = 8; bytes icon = 9;
+}
+message NotifAction { bytes key = 1; uint32 action = 2; string reply = 3; bool dismiss = 4; }
+message SmsPage     { message Sms { uint64 id = 1; string address = 2; string body = 3; uint64 at_ms = 4; bool sent = 5; }
+                      repeated Sms items = 1; bytes next_page = 2; }
+message SmsSend     { string address = 1; string body = 2; uint32 sim_slot = 3; }
+
+// ------------------------------------------------------------------ device commands
+message Ring           { bool on = 1; uint32 for_s = 2; bool flash = 3; }
+message LockNow        { string message = 1; }
+message VaultWipe      { bytes hw_sig = 1; uint64 at_ms = 2; }    // P-256, biometric-gated on the sender
+message DiagReport {                    // an iPhone leaves out 1, 2 and 9: Apple lets neither storage nor uptime leave it
+  uint64 disk_free = 1; uint64 disk_total = 2; uint64 ram_free = 3; uint64 ram_total = 4;
+  string os = 5; string model = 6; uint32 rtt_ms = 7; string net = 8; uint32 uptime_h = 9; DeviceHealth health = 10;
+}
+message SettingRequest { enum What { WIFI = 0; BLUETOOTH = 1; BRIGHTNESS = 2; VOLUME = 3; BATTERY_SAVER = 4; LOCATION = 5; APP_PERMISSIONS = 6; }
+                         What what = 1; sint32 value = 2; }
+message SettingResult  { enum Outcome { DONE = 0; PANEL_SHOWN = 1; NOT_POSSIBLE = 2; REFUSED = 3; } Outcome outcome = 1; }
+
+// ------------------------------------------------------------------ live control, DataChannel only
+message InputEvent {
+  uint32 seq = 1; uint32 t_ms = 2;      // session clock
+  oneof what {
+    Touch  touch = 3;
+    uint32 nav   = 4;                   // 1 back, 2 home, 3 recents, 4 notifications
+    string text  = 5;
+    uint32 key   = 6;                   // Android key code: enter, delete, arrows
+  }
+}
+message Touch    { enum Phase { DOWN = 0; MOVE = 1; UP = 2; CANCEL = 3; } Phase phase = 1;
+                   repeated Finger fingers = 2; uint32 frame_id = 3; }
+message Finger   { uint32 id = 1; uint32 x = 2; uint32 y = 3; }   // 0 to 65535 across the shared picture
+message Stroke   { enum Shape { FREEHAND = 0; ARROW = 1; BOX = 2; TAP_HERE = 3; } Shape shape = 1;
+                   repeated uint32 xy = 2; uint32 color = 3; uint32 lives_ms = 4; uint32 frame_id = 5; bool clear = 6; }
+message MediaControl { enum What { FLIP_CAMERA = 0; TORCH = 1; MUTE = 2; PAUSE = 3; MAX_KBPS = 4; MAX_FPS = 5; } What what = 1; uint32 value = 2; }

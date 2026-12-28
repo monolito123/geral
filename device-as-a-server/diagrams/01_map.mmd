@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph PA["Phone A"]
+    A1["App screens<br/>Compose or SwiftUI"] --- A2["Rust core<br/>keys, sync, transports"]
+    A2 --- A3[("SQLCipher<br/>own data and peer copies")]
+  end
+  subgraph PB["Phone B"]
+    B1["App screens"] --- B2["Rust core"]
+    B2 --- B3[("SQLCipher")]
+  end
+  A2 <-->|"Tier 1: mDNS + QUIC, same Wi-Fi"| B2
+  A2 <-->|"Tier 2: WebRTC, direct or TURN"| B2
+  A2 <-->|"Tier 3: gift-wrapped events"| R["Three Nostr relays<br/>hold ciphertext until read"]
+  R <--> B2
+  A2 -.->|"what is my address?"| S["Public STUN"]
+  A2 -.->|"sealed wake request"| G["Push gateway<br/>no accounts, no database"]
+  G -.-> P["APNs / FCM"]
+  P -.->|"wakes the app"| B2
+  A2 -.->|"optional, owner's own bot"| T["Telegram Bot API"]
