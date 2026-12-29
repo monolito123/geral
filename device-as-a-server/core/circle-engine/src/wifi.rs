@@ -23,7 +23,7 @@ impl Learner {
         if self.seen.len() >= MAX_SEEN { self.seen.sort_by_key(|s| s.last); self.seen.drain(..MAX_SEEN / 4); }
         let i = self.seen.iter().position(|s| s.place == place && s.hash == hash).unwrap_or_else(|| { self.seen.push(Seen { place, hash: hash.into(), since: now, last: now, days: vec![] }); self.seen.len() - 1 });
         let s = &mut self.seen[i];
-        if now.saturating_sub(s.last) > 20 * 60_000 { s.since = now; }                // the stay was interrupted
+        if now.saturating_sub(s.last) > 20 * 60_000 || s.last > now { s.since = now; } // the stay was interrupted
         s.last = now;
         let day = now / 86_400_000;
         if now - s.since >= STAY_MS && !s.days.contains(&day) { s.days.push(day); }

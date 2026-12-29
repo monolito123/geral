@@ -27,6 +27,8 @@ pub struct State {
     pub devices: BTreeMap<Id, Device>,
     pub gone_members: BTreeSet<Id>,
     pub gone_devices: BTreeSet<Id>,
+    /// Lost or stolen phones. Unlike the phones of someone who left, they stay out.
+    pub revoked: BTreeSet<Id>,
     /// Counts membership changes. Every one of them needs a new circle secret.
     pub epoch: u64,
     /// The entry that opened the current epoch; its author draws the secret.
@@ -111,14 +113,14 @@ fn apply(s: &mut State, e: &Entry) -> bool {
             if !admin || role == pb::Role::Unspecified || s.members.contains_key(&c.user_id) || s.devices.contains_key(&c.device_id)
                 || s.members.len() >= MAX_MEMBERS || s.devices.len() >= MAX_DEVICES { return false }
             s.gone_members.remove(&c.user_id);                                 // an admin may invite someone back
-            s.gone_devices.remove(&c.device_id);
+            (s.gone_devices.remove(&c.device_id), s.revoked.remove(&c.device_id));
             s.members.insert(c.user_id, Member { user_pk: c.user_pk, name: a.display_name.clone(), role, since: e.order() });
             s.devices.insert(c.device_id, Device { cert: c, fallback_key: a.fallback_key.clone(), inbox_pk: a.inbox_pk.clone() });
         }
         Op::DeviceAdd(a) => {
             let Some(c) = a.cert.as_ref().and_then(sign::check_cert) else { return false };
             if !(admin || c.user_id == user) || s.members.get(&c.user_id).is_none_or(|m| m.user_pk != c.user_pk)
-                || s.devices.contains_key(&c.device_id) || s.devices.len() >= MAX_DEVICES { return false }
+                || s.devices.contains_key(&c.device_id) || s.revoked.contains(&c.device_id) || s.devices.len() >= MAX_DEVICES { return false }
             s.gone_devices.remove(&c.device_id);
             s.devices.insert(c.device_id, Device { cert: c, fallback_key: a.fallback_key.clone(), inbox_pk: a.inbox_pk.clone() });
         }
@@ -142,7 +144,7 @@ fn apply(s: &mut State, e: &Entry) -> bool {
             let phones = s.devices.values().filter(|x| x.cert.user_id == owner).count();
             if !(admin || owner == user) || phones < 2 { return false }        // the last phone goes with MemberRemove
             s.devices.remove(&d);
-            s.gone_devices.insert(d);
+            (s.gone_devices.insert(d), s.revoked.insert(d));
         }
         Op::Role(r) => {
             let (Some(u), Ok(role)) = (ids::id(&r.user_id), pb::Role::try_from(r.role)) else { return false };

@@ -1,8 +1,8 @@
 //! The object the app holds: it opens the store, keeps the clocks, and runs what a committed change asks for.
 //!
-//! Order of locks: database first, then `mem`. The database is never touched while `mem` is held, and the phone is
-//! never called while either is held, because its answer may come from another thread that waits for them.
-use crate::{api::*, links::Conn, recv::Late};
+//! Order of locks: database first, then `follow`, then `mem`. The database is never touched while one of the others
+//! is held, and the phone is never called while any is held, because its answer may come from another thread that waits for them.
+use crate::{api::*, links::Conn, position::{Follow, Watcher}, recv::Late, safety::OwnSos};
 use circle_crypto::nostr::prelude::{EventId, Keys};
 use circle_net::{dial::Web, relay::{Incoming, Pool}};
 use circle_proto::Id;
@@ -32,10 +32,14 @@ pub enum Mode {
 
 /// Everything that has to happen later. A timer that is set again moves.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Timer { Pump, Sort, Shred, Daily, Join, Relays, Forget, Advert, Gateway }
+pub(crate) enum Timer {
+    Pump, Sort, Shred, Daily, Join, Relays, Forget, Advert, Gateway,
+    Heartbeat, History, Blind, SharingEnd, Watching, LiveEnd,
+    SosCount, SosUpdate, /** nobody has answered */ SosQuiet, Escort(Id),
+}
 impl Timer {
     /// For these the phone must be woken at the exact time.
-    fn wakes(&self) -> bool { false }
+    fn wakes(&self) -> bool { matches!(self, Self::SosCount | Self::SosUpdate | Self::SosQuiet | Self::Escort(_) | Self::Blind) }
 }
 
 /// What the phone knows only while it runs.
@@ -49,6 +53,7 @@ pub(crate) struct Mem {
     pub acks: HashMap<Id, oneshot::Sender<()>>, pub asks: HashMap<Id, (Id, oneshot::Sender<circle_proto::Body>)>, pub asked: HashMap<(Id, &'static str), u64>,
     pub conns: HashMap<Id, Vec<Arc<Conn>>>, pub lan: Option<Arc<circle_net::link::Lan>>, pub near: HashMap<String, (Id, Vec<std::net::SocketAddr>)>, pub dialling: HashSet<Id>, pub trusted_net: bool, pub gateway: Option<String>,
     pub parts: HashMap<[u8; 8], BTreeMap<u32, circle_proto::pb::JoinReply>>,
+    pub watchers: HashMap<Id, Watcher>, pub watching: HashSet<Id>, pub slot_soon: bool, pub slot_at: HashMap<Id, u64>, pub own_sos: Option<OwnSos>, pub sos_relayed: u64,
 }
 impl Mem {
     /// Runs something at most once per `every` and phone.
@@ -76,7 +81,7 @@ impl Fx {
 
 #[derive(uniffi::Object)]
 pub struct Node {
-    pub(crate) cfg: Config, pub(crate) host: Arc<dyn Host>, pub(crate) store: Store, pub(crate) web: Web, pub(crate) pool: Pool, pub(crate) mem: Mutex<Mem>,
+    pub(crate) cfg: Config, pub(crate) host: Arc<dyn Host>, pub(crate) store: Store, pub(crate) web: Web, pub(crate) pool: Pool, pub(crate) mem: Mutex<Mem>, /** taken after the database and before `mem` */ pub(crate) follow: Mutex<Follow>,
     me: RwLock<Option<Arc<Me>>>, shift: AtomicI64, numbers: AtomicU64, pump: Arc<Notify>, clock: Arc<Notify>, over: watch::Sender<bool>, rt: Handle, this: Weak<Node>,
 }
 
@@ -107,7 +112,7 @@ impl Node {
         self.mem.lock().mode = mode;
         self.refresh_wants();
         self.refresh_lan();
-        if mode == Mode::Open { let _ = self.write(|t, _| Ok(queue::try_all_now(t, self.now())?)); self.kick(); }
+        if mode == Mode::Open { self.keep_watching(); let _ = self.write(|t, _| Ok(queue::try_all_now(t, self.now())?)); self.kick(); }
     }
 
     /// An alarm of the operating system went off. Runs whatever is due.
@@ -147,7 +152,7 @@ impl Node {
         let web = Web::new(cfg.plain);
         let (tx, rx) = mpsc::channel(256);
         let node = Arc::new_cyclic(|this| Self {
-            pool: Pool::new(web.clone(), tx), web, cfg, host, store, mem: Mutex::default(), me: RwLock::default(), shift: AtomicI64::new(0), numbers: AtomicU64::new(1),
+            pool: Pool::new(web.clone(), tx), web, cfg, host, store, mem: Mutex::default(), follow: Mutex::default(), me: RwLock::default(), shift: AtomicI64::new(0), numbers: AtomicU64::new(1),
             pump: Arc::default(), clock: Arc::default(), over: watch::channel(false).0, rt, this: this.clone(),
         });
         node.go(Self::run_clock(node.this.clone(), node.clock.clone()));
@@ -172,11 +177,15 @@ impl Node {
     /// Picks up where the last run stopped.
     pub(crate) fn start(&self) -> Res<()> {
         self.load_me()?;
+        self.load_follow()?;
         self.daily()?;
+        self.resume_safety()?;
         self.resume_joins()?;
         self.refresh_gateway(false);
         self.refresh_wants();
         self.refresh_lan();
+        self.replan();
+        self.set_timer(Timer::History, self.now() + MINUTE);
         self.kick();
         Ok(())
     }
@@ -205,6 +214,16 @@ impl Node {
             Timer::Forget => self.write(|t, _| self.forget_left_circles(t)),
             Timer::Advert => { self.advertise(); Ok(()) }
             Timer::Gateway => { self.refresh_gateway(false); Ok(()) }
+            Timer::Heartbeat => self.heartbeat(),
+            Timer::History => self.write(|t, fx| self.send_history(t, fx)),
+            Timer::Blind => self.still_blind(),
+            Timer::SharingEnd => self.write(|t, fx| self.sharing_changed(t, fx)),
+            Timer::Watching => { self.keep_watching(); Ok(()) }
+            Timer::LiveEnd => { self.live_over(); Ok(()) }
+            Timer::SosCount => self.open_own_sos(),
+            Timer::SosUpdate => self.sos_update(),
+            Timer::SosQuiet => self.sos_unanswered(),
+            Timer::Escort(k) => self.escort_due(&k),
         };
         if let Err(e) = r { log::warn!("{t:?}: {e}"); }
     }
@@ -218,6 +237,8 @@ impl Node {
     /// Moves this phone's clock, for tests.
     #[doc(hidden)]
     pub fn skip(&self, ms: i64) { self.shift.fetch_add(ms, Ordering::Relaxed); self.clock.notify_one(); }
+    #[doc(hidden)]
+    pub fn clock_ms(&self) -> i64 { self.now() as i64 }
 
     /// Runs in the background until the node is closed.
     pub(crate) fn go(&self, f: impl Future<Output = ()> + Send + 'static) {
@@ -248,10 +269,16 @@ impl Node {
     pub(crate) fn sooner(&self, t: Timer, at: u64) { let mut m = self.mem.lock(); let e = m.timers.entry(t).or_insert(at); *e = at.min(*e); drop(m); self.clock.notify_one(); }
 
     async fn run_clock(this: Weak<Node>, bell: Arc<Notify>) {
+        let mut last: Option<(u64, tokio::time::Instant)> = None;
         loop {
             let wait = {
                 let Some(n) = this.upgrade() else { return };
                 let now = n.now();
+                // The clock was set back: everything planned moves with it.
+                if let Some((then, at)) = last.replace((now, tokio::time::Instant::now())) {
+                    let back = (then + at.elapsed().as_millis() as u64).saturating_sub(now);
+                    if back > 5_000 { for t in n.mem.lock().timers.values_mut() { *t = t.saturating_sub(back); } }
+                }
                 let (due, next, tell) = {
                     let mut m = n.mem.lock();
                     let due: Vec<Timer> = m.timers.iter().filter(|x| *x.1 <= now).map(|x| x.0.clone()).collect();

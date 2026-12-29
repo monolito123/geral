@@ -138,6 +138,7 @@ impl Node {
         let Some(dev) = dev else { return };
         let addrs: Vec<SocketAddr> = found.addresses.iter().filter_map(|a| a.parse().ok()).filter(|a: &SocketAddr| link::is_local(a.ip())).collect();
         self.mem.lock().near.insert(found.name, (dev, addrs));
+        self.met_at_place(&dev);
         self.met(&dev);
     }
     pub fn lan_lost(&self, name: String) { self.mem.lock().near.remove(&name); }

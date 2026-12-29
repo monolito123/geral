@@ -3,7 +3,7 @@ use crate::{api::*, links::Conn, node::*};
 use circle_crypto::{nostr::prelude::{Event as Mail, EventId, Keys}, relaybox};
 use circle_net::{link::Link, relay::Incoming};
 use circle_proto::{frame, ids, pb, pb::Cipher, Body, Id, Message};
-use circle_store::{circle, circle::Peer, queue, ratchets, Db};
+use circle_store::{circle, circle::Peer, queue, ratchets, track, Db};
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -177,6 +177,23 @@ impl Node {
             Body::SessionGrant(g) => self.on_grant(t, fx, &m, g),
             _ if !family => Err(denied("not in a circle")),
             Body::GroupKey(k) => { ratchets::add_group_key(t, &m.circle()?, m.dev(), k, now)?; fx.then(|n| n.retry_waiting()); Ok(()) }
+            // Everything below is about the sender itself, or a place of the circle.
+            Body::Location(b) => self.on_location(t, fx, &m, b),
+            Body::Live(l) => self.on_live(t, fx, &m, l),
+            Body::HistoryWant(w) => self.on_history_want(t, fx, &m, w),
+            Body::HistoryPurge(p) => { track::purge_author(t, m.dev(), p.up_to_seq)?; fx.changed(What::Trips); Ok(()) }
+            Body::Trip(x) => self.on_trip(t, fx, &m, x),
+            Body::Sharing(s) => self.on_sharing(t, fx, &m, s),
+            Body::Health(h) => self.on_health(t, fx, &m, h),
+            Body::Place(d) => self.on_place(t, fx, &m, d),
+            Body::PlaceWatch(w) => self.on_place_watch(t, fx, &m, w),
+            Body::PlaceEvent(e) => self.on_place_event(t, fx, &m, e),
+            Body::Sos(s) => self.on_sos(t, fx, &m, s),
+            Body::SosReply(r) => self.on_sos_reply(t, fx, &m, r),
+            Body::SosClip(c) => self.on_sos_clip(t, fx, &m, c),
+            Body::CheckIn(c) => self.on_check_in(t, fx, &m, c),
+            Body::Escort(e) => self.on_escort(t, fx, &m, e),
+            Body::IceCard(c) => self.on_ice(t, fx, &m, c),
             b => { log::debug!("nothing to do for message {}", circle_proto::kind(b)); Ok(()) }
         }
     }

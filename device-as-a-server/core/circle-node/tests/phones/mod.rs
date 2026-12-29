@@ -72,8 +72,10 @@ impl TestPhone {
     }
     /// The app is killed and started again.
     pub fn restart(&mut self) {
+        let ahead = self.node.clock_ms() - std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
         self.node.close();
         self.node = Node::open(self.cfg.clone(), self.os.clone()).unwrap();
+        self.node.skip(ahead);
         *self.os.node.lock() = Arc::downgrade(&self.node);
         self.node.network(Net::Mobile4g, false, None);
         self.node.set_mode(Mode::Open);
@@ -94,6 +96,24 @@ impl TestPhone {
         self.node.join(i.link).unwrap();
         until("joined", || self.node.circles().unwrap().into_iter().find(|k| k.id == c.id && k.ready)).await;
     }
+}
+/// Time passes for all of them.
+pub fn pass(phones: &[&TestPhone], ms: i64) { for p in phones { p.node.skip(ms); } }
+/// Metres north and east of a fixed point, as degrees.
+pub fn at(north: f64, east: f64) -> (f64, f64) { (52.52 + north / 111_195.0, 13.405 + east / (111_195.0 * 52.52f64.to_radians().cos())) }
+impl TestPhone {
+    pub fn fix(&self, (lat, lon): (f64, f64), speed: f64) { self.node.fixes(vec![GpsFix { at_ms: self.node.clock_ms(), lat, lon, accuracy_m: 6.0, speed_mps: Some(speed), motion: None, mock: false }]).unwrap(); }
+    /// Moves in a straight line, one reading every five seconds, while time passes for everybody.
+    pub fn go(&self, all: &[&TestPhone], from: (f64, f64), to: (f64, f64), speed: f64) {
+        let d = (from.0 - to.0).hypot(from.1 - to.1);
+        let n = (d / speed / 5.0).ceil().max(1.0) as i32;
+        for i in 1..=n { pass(all, 5_000); let k = i as f64 / n as f64; self.fix(at(from.0 + k * (to.0 - from.0), from.1 + k * (to.1 - from.1)), speed); }
+    }
+    /// Stays where it is, with a reading every twenty seconds.
+    pub fn rest(&self, all: &[&TestPhone], here: (f64, f64), minutes: i32) { for _ in 0..minutes * 3 { pass(all, 20_000); self.fix(at(here.0, here.1), 0.0); } }
+    pub fn healthy(&self, battery: i32) -> HealthReport { HealthReport { battery, charging: false, gps_on: true, location: LocationAccess::Always, precise: true, notifications: true, battery_exempt: true, power_saver: false, monitor_armed: false } }
+    /// How this phone sees another one.
+    pub fn spot(&self, of: &TestPhone) -> Option<Spot> { let d = of.device(); self.node.map(self.circle().id).unwrap().into_iter().find(|s| s.device == d) }
 }
 struct Print;
 impl log::Log for Print {

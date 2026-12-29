@@ -8,10 +8,16 @@ mod later;
 mod links;
 mod node;
 mod people;
+mod places;
+mod position;
 mod recv;
+mod safety;
 mod send;
 
 pub use api::*;
 pub use links::Found;
 pub use node::{Mode, Node};
 pub use people::*;
+pub use places::*;
+pub use position::*;
+pub use safety::*;

@@ -459,7 +459,7 @@ CREATE TABLE escort (                                            -- timed walk o
   grace_s       INTEGER NOT NULL DEFAULT 300,
   state         TEXT    NOT NULL CHECK (state IN ('running','arrived','extended','overdue','escalated','cancelled')),
   CHECK (due_at > started_at),
-  CHECK (dest_place IS NOT NULL OR (dest_lat_e7 IS NOT NULL AND dest_lon_e7 IS NOT NULL))
+  CHECK ((dest_lat_e7 IS NULL) = (dest_lon_e7 IS NULL))          -- no destination: only a tap ends it
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX escort_due ON escort(due_at) WHERE state IN ('running','extended','overdue');
 

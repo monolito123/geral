@@ -1,7 +1,7 @@
 //! Permissions: what each phone may ask of this one, and what this phone may ask of others.
 use crate::{api::*, node::*, recv::Msg, send::Post};
-use circle_proto::{ids, pb, token::{self, Claims, Judge, Limits}, Body};
-use circle_store::{circle, grants, me, Db};
+use circle_proto::{ids, pb, sign, token::{self, Claims, Judge, Limits}, Body, Id, Message};
+use circle_store::{circle, grants, me, safety, track, Db};
 use std::collections::BTreeMap;
 
 /// Every member gives these when joining: see me on the map, see my battery, make my phone ring.
@@ -22,6 +22,23 @@ impl Node {
             grants::add(t, &c, &token, None, now)?;
             self.post(t, fx, &p.device_id, self.shared(t, &p.device_id)?, Body::SessionGrant(pb::SessionGrant { token, ..Default::default() }), Post::control())?;
         }
+        Ok(())
+    }
+    /// How often something has happened lately, for limits.
+    pub(crate) fn count_recent(&self, t: &Db, action: &str, within: u64) -> Res<u32> {
+        Ok(t.query_row("SELECT count(*) FROM audit_log WHERE action = ? AND actor_dev IS NULL AND at > ?", (action, self.now().saturating_sub(within) as i64), |r| r.get(0)).map_err(circle_store::StoreError::from)?)
+    }
+    /// What a new phone of a circle must know beyond the log: places, rules, how much this person shares, the medical card.
+    pub(crate) fn greet(&self, t: &Db, fx: &mut Fx, circle: &Id, dev: &Id) -> Res<()> {
+        let me = self.me()?;
+        for d in track::place_defs(t, circle)? { let key = format!("place:{}", hex(&d.place_id)); self.post(t, fx, dev, Some(*circle), Body::Place(d), Post::control().merge(key))?; }
+        for w in track::watches(t)?.into_iter().filter(|w| w.watcher == me.user) {
+            if track::place(t, &w.place)?.is_some_and(|p| p.circle == *circle) { self.post(t, fx, dev, Some(*circle), Body::PlaceWatch(pb::PlaceWatch { place_id: w.place.to_vec(), subject: w.subject.to_vec(), watcher: w.watcher.to_vec(), on_arrive: w.on_arrive, on_leave: w.on_leave, off: false }), Post::control())?; }
+        }
+        if let Some(c) = safety::ice(t, &me.user)?.filter(|c| c.version > 0 && sign::verify(&me.sign.verifying_key().to_bytes(), sign::ICE, &pb::IceCard { sig: vec![], ..c.clone() }.encode_to_vec(), &c.sig)) { self.post(t, fx, dev, Some(*circle), Body::IceCard(c), Post::control().merge("ice"))?; }
+        let u = circle::peer(t, dev)?.map_or([0; 16], |p| p.user_id);
+        self.announce_sharing(t, fx, Some(&u), false)?;
+        fx.then(|n| n.publish_slots(false));
         Ok(())
     }
     /// A standing permission arrived, or was taken back.

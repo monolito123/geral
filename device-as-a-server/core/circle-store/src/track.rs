@@ -110,6 +110,7 @@ pub fn save_visit(c: &Db, v: &Visit, keep_days: i64) -> Result<()> {
         params![v.id, v.device, v.place, v.lat_e7, v.lon_e7, v.arrived as i64, v.left.map(|l| l as i64), v.arrived as i64 + keep_days * DAY_MS])?;
     Ok(())
 }
+pub fn leave_visit(c: &Db, id: &Id, at: u64) -> Result<()> { c.execute("UPDATE visit SET left_at = max(arrived_at, ?) WHERE visit_id = ?", params![at as i64, id])?; Ok(()) }
 pub fn visits(c: &Db, device: &Id, from: u64, to: u64) -> Result<Vec<Visit>> {
     rows(c, "SELECT visit_id, device_id, place_id, lat_e7, lon_e7, arrived_at, left_at FROM visit WHERE device_id = ? AND arrived_at < ? AND coalesce(left_at, 9223372036854775807) >= ? ORDER BY arrived_at", params![device, to as i64, from as i64], |r| Ok(Visit {
         id: r.get(0)?, device: r.get(1)?, place: r.get(2)?, lat_e7: r.get(3)?, lon_e7: r.get(4)?, arrived: r.get::<_, i64>(5)? as u64, left: r.get::<_, Option<i64>>(6)?.map(|l| l as u64) }))

@@ -29,6 +29,7 @@ pub fn set_keep_days(c: &Db, class: &str, days: i64, me: &Id) -> Result<()> {
 pub fn purge(c: &Db, now: u64) -> Result<()> {
     let n = now as i64;
     for t in ["location_point", "trip", "visit", "place_event", "check_in"] { c.execute(&format!("DELETE FROM {t} WHERE purge_at <= ?"), [n])?; }
+    c.execute("DELETE FROM location_point WHERE t > ? + 600000", [n])?;                 // from a time when the clock was wrong
     c.execute("DELETE FROM clip_item WHERE expires_at <= ?", [n])?;
     c.execute("DELETE FROM battery_sample WHERE t < ? - 172800000", [n])?;
     c.execute("DELETE FROM quiet_time WHERE to_at < ? - 90 * 86400000", [n])?;

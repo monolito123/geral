@@ -26,7 +26,8 @@ impl Fence {
                                   else { (d + 0.5 * acc < rule.radius_m || on_wifi, if on_wifi { 0 } else { rule.enter_ms }, on_wifi || still_for < CAME_MS) };
         if !want { (self.since, self.good) = (None, 0); return None }
         self.good += 1;
-        let since = *self.since.get_or_insert(now);
+        let since = self.since.filter(|s| *s <= now).unwrap_or(now);
+        self.since = Some(since);
         if now - since < need || self.good < if need == 0 { 1 } else { FIXES } || !moved { return None }
         *self = Self { inside: !self.inside, since: None, good: 0 };
         Some(self.inside)

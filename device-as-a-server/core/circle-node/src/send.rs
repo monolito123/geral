@@ -1,5 +1,5 @@
 //! Getting messages out: the outbox for everything that must arrive, and a direct way for what only counts now.
-use crate::{api::*, links::Conn, node::*};
+use crate::{api::*, links::Conn, node::*, recv::Msg};
 use circle_crypto::{handle::Class, nostr::prelude::PublicKey, relaybox};
 use circle_net::{gateway::{self, Woken}, relay::Sent};
 use circle_proto::{frame, pb, Body, Id, Message};
@@ -146,12 +146,32 @@ impl Node {
         }
     }
     /// Notes for an open SOS which phone was reached how.
-    fn landed(&self, _p: &Parcel, _to: &Id, _channel: &str) {}
+    fn landed(&self, p: &Parcel, to: &Id, channel: &str) {
+        if p.out.prio != queue::SOS { return }
+        let Some(k) = self.mem.lock().own_sos.as_ref().map(|s| s.id) else { return };
+        let _ = self.write(|t, fx| { fx.changed(What::Safety); Ok(circle_store::safety::delivery(t, &k, channel, to, "sent", self.now(), None, None)?) });
+    }
 
     // -------------------------------------------------------------- only worth something now
+    pub(crate) async fn live(&self, to: &Id, circle: Option<Id>, body: Body, wake: Option<Class>) -> bool { self.live_env(to, pb::Envelope::new(circle, self.now(), 90, body), wake).await }
+    /// Asks another phone something and waits for the answer.
+    pub(crate) async fn ask(&self, to: &Id, body: Body, wake: Option<Class>, wait: Duration) -> Res<Body> {
+        let circle = self.store.read(|c| Ok(circle::shared_circles(c, to)?.first().copied()))?;
+        let env = pb::Envelope::new(circle, self.now(), (wait.as_secs() as u32).max(30), body);
+        let (id, (tx, rx)) = (env.id().unwrap_or_default(), oneshot::channel());
+        self.mem.lock().asks.insert(id, (*to, tx));
+        let r = if self.live_env(to, env, wake).await { timeout(wait, rx).await.map_err(|_| Fail::Timeout).and_then(|r| r.map_err(|_| Fail::Offline)) } else { Err(Fail::Offline) };
+        self.mem.lock().asks.remove(&id);
+        r
+    }
+    /// Answers a question on the way it came, or through the relays.
+    pub(crate) fn answer(&self, m: &Msg, body: Body) {
+        let env = pb::Envelope { reply_to: m.env.msg_id.clone(), ..pb::Envelope::new(m.circle, m.now, 90, body) };
+        let (n, to, conn) = (self.arc(), *m.dev(), m.conn.clone());
+        self.go(async move { if let Some(c) = conn && c.envelope(&env).await.is_ok() { return } n.live_env(&to, env, None).await; });
+    }
     /// Passed on at once or not at all. With `wake`, a sleeping phone is woken and the message repeated.
-    pub(crate) async fn live(&self, to: &Id, circle: Option<Id>, body: Body, wake: Option<Class>) -> bool {
-        let env = pb::Envelope::new(circle, self.now(), 90, body);
+    pub(crate) async fn live_env(&self, to: &Id, env: pb::Envelope, wake: Option<Class>) -> bool {
         if let Some(c) = self.conn(to) && c.envelope(&env).await.is_ok() { return true }
         if self.mem.lock().net == Net::Offline { return false }
         let now = self.now();

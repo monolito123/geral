@@ -53,7 +53,16 @@ impl Engine {
     pub fn is_inside(&self, place: &Id) -> bool { self.fences.iter().any(|f| f.0 == *place && f.1.inside) }
     pub fn trip(&self) -> Option<Id> { self.journey.trip().map(|t| t.id) }
 
+    /// The phone's clock was wrong and has been set back: what was remembered with the wrong times is useless.
+    fn check_clock(&mut self, now: u64) {
+        let ahead = |t: Option<u64>| t.is_some_and(|t| t > now + 60_000);
+        if ahead(self.last_good) || ahead(self.published.map(|p| p.0)) || ahead(self.recorded.map(|p| p.0)) {
+            *self = Self { fences: self.fences.iter().map(|(id, f)| (*id, Fence { inside: f.inside, ..Default::default() })).collect(), ..Default::default() };
+        }
+    }
+
     pub fn fix(&mut self, now: u64, f: &Fix, c: &Context, new_id: &mut dyn FnMut() -> Id) -> Vec<Event> {
+        self.check_clock(now);
         let mut out = vec![];
         if f.mock || !f.lat.is_finite() || !f.lon.is_finite() || f.lat.abs() > 90.0 || f.lon.abs() > 180.0 || f.acc_m <= 0.0 { return out }
         let plan = self.plan(now, c);
@@ -136,6 +145,7 @@ impl Engine {
 
     /// The timer: ends a trip after five minutes of rest, and sends the regular sign of life.
     pub fn tick(&mut self, now: u64, c: &Context, new_id: &mut dyn FnMut() -> Id) -> Vec<Event> {
+        self.check_clock(now);
         let mut out = vec![];
         let steps = self.journey.rest(now, new_id);
         self.finish_trip(steps, c, &mut out);
