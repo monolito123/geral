@@ -135,16 +135,18 @@ message Invite {                        // the content of the QR code or link
   repeated string relays = 6; repeated string lan = 7;
   bytes  secret = 8;                    // 32 bytes, single use
   uint64 until_ms = 9; bool in_person = 10;
+  bool   own_phone = 11;                // a further phone of the inviter: the new phone signs a certificate for user_pk
 }
 message JoinRequest {
-  SignedCert cert = 1; string display_name = 2;
+  SignedCert cert = 1;                  // own_phone: without user_sig, which the inviter adds
+  string display_name = 2;
   bytes  one_time_key = 3; bytes fallback_key = 4; bytes inbox_pk = 5;
-  bytes  member_sig = 6;                // set when a phone joins as a further device of a member
 }
 message JoinReply {
   repeated CircleEntry log = 1;         // the whole history, checked from the first entry
   repeated bytes frames = 2;            // first sealed messages: epoch secret, addresses, places
   string denied = 3;
+  uint32 part = 4; uint32 parts = 5;    // cut to fit a relay event
 }
 message SupportHello {                  // after SPAKE2, both sides
   SignedCert cert = 1; string display_name = 2; bytes one_time_key = 3; bytes inbox_pk = 4; repeated string relays = 5;
@@ -168,10 +170,11 @@ message EndpointInfo {
   bytes  log_head             = 8;      // SHA-256 over the sorted heads of the membership log
   uint32 endpoint             = 9;      // whose keys these are: app or one of its extensions
   bytes  dh_pk                = 10;     // ratchet identity of that extension; empty for the app
+  bool   want                 = 11;     // please answer with yours
 }
 message PushHandle {
   enum Class { CLASS_UNSPECIFIED = 0; LOCATION = 1; SILENT = 2; ALERT = 3; CRITICAL = 4; CALL = 5; }
-  Class  class    = 1;
+  repeated Class classes = 1;
   string gateway  = 2;
   bytes  sealed   = 3;                  // HPKE box only the gateway can open
   uint64 until_ms = 4;
@@ -192,13 +195,15 @@ message LocationBatch {                 // columns, delta-coded: 32 fixes take a
   uint32 source     = 11;
   uint32 keep_days  = 12;               // author's retention, honoured by every replica
   bool   coarse     = 13;               // city-level sharing: rounded to about 5 km
+  DeviceHealth health = 14;             // in slots only; a slot without positions means "paused"
 }
 message LiveControl { bool on = 1; uint32 interval_s = 2; uint32 for_s = 3; }
 message SeqRange    { uint64 from = 1; uint64 to = 2; }
 message HistoryWant { bytes author = 1; repeated SeqRange ranges = 2; uint64 from_ms = 3; uint64 to_ms = 4; }
 message HistoryHave { bytes author = 1; repeated SeqRange ranges = 2; }
 message HistoryPurge { uint64 up_to_seq = 1; }                    // author deletes; every copy must follow
-message SharingState { enum Mode { PRECISE = 0; CITY = 1; PAUSED = 2; } Mode mode = 1; uint64 until_ms = 2; }
+message SharingState { enum Mode { PRECISE = 0; CITY = 1; PAUSED = 2; } Mode mode = 1; uint64 until_ms = 2;
+                       bool bot = 3; }          // the family's Telegram bot may answer /where with this position
 
 message PlaceDef {
   bytes  place_id = 1; string name = 2; string icon = 3;
@@ -286,14 +291,17 @@ message FileEntry {
   uint32 width = 7; uint32 height = 8; uint32 length_ms = 9; bytes thumb = 10;
 }
 message CatalogPage    { repeated FileEntry entries = 1; bytes next_page = 2; string change_token = 3; }
-message FileOp         { enum Op { STAT = 0; RENAME = 1; DELETE = 2; MKDIR = 3; } Op op = 1; bytes handle = 2; string name = 3; }
+message FileOp         { enum Op { STAT = 0; RENAME = 1; DELETE = 2; MKDIR = 3; GET = 4; } Op op = 1; bytes handle = 2; string name = 3; }
 message FileOpResult   { bool ok = 1; string error = 2; FileEntry entry = 3; }
 message TransferOffer  {
   bytes  transfer_id = 1; bytes handle = 2; string name = 3; string mime = 4; uint64 bytes = 5;
   uint32 block_size = 6; bytes sha256 = 7; repeated bytes block_sha256 = 8;
+  bytes  group = 9; string folder = 10; uint32 group_files = 11;   // several files that belong together
+  bytes  into = 12;                     // handle of a shared folder of the receiver, with file.write
 }
 message TransferReply  { bytes transfer_id = 1; bool accept = 2; bytes have = 3; }
-message BlockRequest   { bytes transfer_id = 1; uint32 index = 2; uint32 offset = 3; uint32 length = 4; }
+message BlockRequest   { bytes transfer_id = 1; uint32 index = 2; uint32 offset = 3; uint32 length = 4;
+                         bytes handle = 5; }    // instead of a transfer: read a shared file in place, in blocks of 1 MiB
 message PreviewRequest { bytes handle = 1; uint32 edge_px = 2; uint32 from_ms = 3; uint32 max_kbps = 4; }
 message AppList        { message App { string package = 1; string label = 2; string version = 3; uint64 bytes = 4; }
                          repeated App apps = 1; }

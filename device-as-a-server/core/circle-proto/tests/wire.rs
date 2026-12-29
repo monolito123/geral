@@ -33,7 +33,7 @@ fn block_pieces_check_their_header() {
 #[test]
 fn an_invitation_opens_only_with_its_secret() {
     let i = pb::Invite { circle_id: vec![1; 16], circle_name: "Família".into(), inviter_name: "Ana".into(), user_pk: vec![2; 32], sign_pk: vec![3; 32],
-        relays: vec!["wss://relay.example".into()], lan: vec![], secret: ids::random::<32>().to_vec(), until_ms: 5, in_person: true };
+        relays: vec!["wss://relay.example".into()], lan: vec![], secret: ids::random::<32>().to_vec(), until_ms: 5, in_person: true, own_phone: false };
     let link = invite::to_link(&i);
     assert_eq!(invite::from_link(&link).unwrap(), i);
     assert!(link.len() < 300, "{} characters fit a QR code", link.len());

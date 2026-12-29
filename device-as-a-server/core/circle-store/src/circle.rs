@@ -190,7 +190,10 @@ pub fn save_endpoint_info(c: &Db, device: &Id, e: &pb::EndpointInfo, now: u64) -
     if e.dh_pk.len() == 32 && ep > 0 { clear_endpoint(c, device, "ratchet_pk", ep)?; set_endpoint(c, device, "ratchet_pk", &e.dh_pk, ep, 0, None)?; }
     if e.fallback_key.len() == 32 { clear_endpoint(c, device, "fallback_key", ep)?; set_endpoint(c, device, "fallback_key", &e.fallback_key, ep, 0, None)?; }
     if !e.one_time_keys.is_empty() { clear_endpoint(c, device, "one_time_key", ep)?; for k in e.one_time_keys.iter().filter(|k| k.len() == 32).take(20) { set_endpoint(c, device, "one_time_key", k, ep, 0, None)?; } }
-    if !e.handles.is_empty() { clear_endpoint(c, device, "push_handle", ep)?; for h in e.handles.iter().take(5) { set_endpoint(c, device, "push_handle", &h.encode_to_vec(), ep, h.class as i64, Some(h.until_ms))?; } }
+    if !e.handles.is_empty() {
+        clear_endpoint(c, device, "push_handle", ep)?;
+        for (h, k) in e.handles.iter().take(5).flat_map(|h| h.classes.iter().map(move |k| (h, *k))) { set_endpoint(c, device, "push_handle", &pb::PushHandle { classes: vec![k], ..h.clone() }.encode_to_vec(), ep, k as i64, Some(h.until_ms))?; }
+    }
     Ok(())
 }
 /// A handle for this class of push, with the process it wakes.

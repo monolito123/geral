@@ -69,7 +69,7 @@ fn the_file_is_useless_without_its_key() {
 fn a_message_is_sealed_once_and_arrives_once() {
     let (mut a, mut b, _) = pair();
     let env = note("https://example.org");
-    a.db.write(|t| queue::push(t, &queue::To::Device(b.id), &env, queue::NORMAL, None, NOW)).unwrap();
+    a.db.write(|t| queue::push(t, &queue::To::Device(b.id), &env, queue::NORMAL, None, 0, NOW)).unwrap();
     let due = a.db.read(|c| queue::due(c, NOW, 10)).unwrap();
     let f1 = a.db.write_sync(|t| queue::seal(t, &a.id, &due[0], NOW)).unwrap();
     a.restart();                                                                 // killed between sealing and sending
@@ -88,12 +88,21 @@ fn a_message_is_sealed_once_and_arrives_once() {
         assert_eq!(text(&to.db.write(|t| ratchets::open(t, 0, &f, NOW + i)).unwrap().1), i.to_string());
     }
     // One relay is not enough, two are; a direct link is.
-    assert!(!a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://one", NOW)).unwrap());
-    assert!(!a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://one", NOW)).unwrap());
-    assert!(a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://two", NOW)).unwrap());
-    let id = a.db.write(|t| queue::push(t, &queue::To::Device(b.id), &note("x"), queue::NORMAL, None, NOW)).unwrap();
-    assert!(a.db.write(|t| queue::delivered(t, &id, "lan", NOW)).unwrap());
+    assert!(!a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://one", 2, NOW)).unwrap());
+    assert!(!a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://one", 2, NOW)).unwrap());
+    assert!(a.db.write(|t| queue::delivered(t, &due[0].msg_id, "wss://two", 2, NOW)).unwrap());
+    let id = a.db.write(|t| queue::push(t, &queue::To::Device(b.id), &note("x"), queue::NORMAL, None, 0, NOW)).unwrap();
+    assert!(a.db.write(|t| queue::delivered(t, &id, "lan", 2, NOW)).unwrap());
     assert_eq!(a.db.read(queue::waiting).unwrap(), 0);
+}
+
+#[test]
+fn a_push_that_overtakes_the_mail_does_no_harm() {
+    let (a, b, _) = pair();
+    let f: Vec<_> = (0..60).map(|i| a.db.write(|t| ratchets::seal(t, 0, &a.id, &b.id, 0, &note(&i.to_string()), NOW)).unwrap()).collect();
+    // The push brings the newest message first. Opened for good, it would cost the keys of the oldest ones.
+    for _ in 0..2 { assert_eq!(text(&b.db.write(|t| ratchets::peek(t, 0, &f[59], NOW)).unwrap().1), "59"); }
+    for (i, f) in f.iter().enumerate() { assert_eq!(text(&b.db.write(|t| ratchets::open(t, 0, f, NOW)).unwrap().1), i.to_string()); }
 }
 
 #[test]
@@ -138,8 +147,8 @@ fn broadcasts_reach_only_those_who_got_the_key() {
 fn the_queue_merges_backs_off_and_expires() {
     let (a, b, _) = pair();
     let to = queue::To::Device(b.id);
-    let ids: Vec<Id> = ["1", "2", "3"].iter().map(|s| a.db.write(|t| queue::push(t, &to, &note(s), queue::NORMAL, Some("pos"), NOW)).unwrap()).collect();
-    let sos = a.db.write(|t| queue::push(t, &to, &note("sos"), queue::SOS, None, NOW)).unwrap();
+    let ids: Vec<Id> = ["1", "2", "3"].iter().map(|s| a.db.write(|t| queue::push(t, &to, &note(s), queue::NORMAL, Some("pos"), 0, NOW)).unwrap()).collect();
+    let sos = a.db.write(|t| queue::push(t, &to, &note("sos"), queue::SOS, None, 0, NOW)).unwrap();
     let due = a.db.read(|c| queue::due(c, NOW, 10)).unwrap();
     assert_eq!(due.iter().map(|o| o.msg_id).collect::<Vec<_>>(), [sos, ids[2]], "emergencies first, then only the newest position");
     for _ in 0..12 { a.db.write(|t| queue::retry(t, &sos, NOW)).unwrap(); }

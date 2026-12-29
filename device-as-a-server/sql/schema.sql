@@ -70,6 +70,7 @@ CREATE TABLE member (
   verified_at   INTEGER,                                         -- safety number compared in person
   sharing       TEXT    NOT NULL DEFAULT 'precise' CHECK (sharing IN ('precise','city','paused')),
   sharing_until INTEGER,
+  bot_where     INTEGER NOT NULL DEFAULT 0 CHECK (bot_where IN (0,1)),  -- the Telegram bot may show the position
   blocked_at    INTEGER,                                         -- by the owner of this phone
   removed_at    INTEGER,
   PRIMARY KEY (circle_id, user_id)
@@ -551,6 +552,7 @@ CREATE TABLE outbox (
   body          BLOB,                                            -- plaintext until first send
   frame         BLOB,                                            -- ciphertext, resent byte for byte
   merge_key     TEXT,                                            -- newest unsent message wins
+  wake          INTEGER NOT NULL DEFAULT 0 CHECK (wake BETWEEN 0 AND 5),  -- push class if the phone sleeps
   state         TEXT    NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','sent','acked','dead')),
   tries         INTEGER NOT NULL DEFAULT 0,
   next_try_at   INTEGER NOT NULL,

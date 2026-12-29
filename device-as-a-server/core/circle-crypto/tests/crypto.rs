@@ -55,12 +55,12 @@ fn relay_events_open_only_for_the_receiver() {
     let (seal_key, inbox, other) = (Keys::generate(), Keys::generate(), Keys::generate());
     let (f, now) = (frame(b"cipher text"), nostr::prelude::Timestamp::now().as_secs());
     let e = relaybox::mail(&seal_key, &inbox.public_key(), &f, now).unwrap();
-    assert_eq!((relaybox::open(&inbox, &e), relaybox::open(&other, &e)), (Some(f.clone()), None));
+    assert_eq!((relaybox::open(&inbox, &e).map(|x| x.0), relaybox::open(&other, &e)), (Some(f.clone()), None));
     assert!(e.pubkey != seal_key.public_key() && e.created_at.as_secs() <= now && e.created_at.as_secs() + relaybox::BACKDATE_S > now);
     let expires: u64 = e.tags.iter().find(|t| t.as_slice()[0] == "expiration").unwrap().as_slice()[1].parse().unwrap();
     assert!(expires >= now + 7 * 86_400, "at least seven days remain");
     let l = relaybox::live(&seal_key, &inbox.public_key(), &f, now).unwrap();
-    assert_eq!((l.kind.as_u16(), relaybox::open(&inbox, &l)), (21059, Some(f.clone())));
+    assert_eq!((l.kind.as_u16(), relaybox::open(&inbox, &l).map(|x| x.0)), (21059, Some(f.clone())));
     let keys = EpochKeys::new(&[1; 32], &[2; 16]);
     let k = keys.slot(&[3; 16], day(1_798_500_000_000));
     let s = relaybox::slot(&k, &keys.slot_name(&[3; 16], 20816), &f, now).unwrap();

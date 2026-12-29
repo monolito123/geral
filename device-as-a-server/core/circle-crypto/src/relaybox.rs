@@ -38,14 +38,14 @@ pub fn mail(from: &Keys, to: &PublicKey, frame: &Frame, now_s: u64) -> Option<Ev
 /// Passed on at once or not at all.
 pub fn live(from: &Keys, to: &PublicKey, frame: &Frame, now_s: u64) -> Option<Event> { wrap(LIVE, from, to, frame, now_s) }
 
-/// Opens both kinds. The library's own function refuses the live one.
-pub fn open(inbox: &Keys, e: &Event) -> Option<Frame> {
+/// Opens both kinds and tells when the message was written. The library's own function refuses the live one.
+pub fn open(inbox: &Keys, e: &Event) -> Option<(Frame, u64)> {
     if !matches!(e.kind.as_u16(), MAILBOX | LIVE) || e.verify().is_err() { return None }
     let seal = Event::from_json(nip44::decrypt(inbox.secret_key(), &e.pubkey, &e.content).ok()?).ok()?;
     if seal.kind.as_u16() != SEAL || seal.verify().is_err() { return None }
     let rumor = UnsignedEvent::from_json(nip44::decrypt(inbox.secret_key(), &seal.pubkey, &seal.content).ok()?).ok()?;
     if rumor.kind.as_u16() != RUMOR || rumor.pubkey != seal.pubkey { return None }
-    Frame::decode(B64.decode(rumor.content.as_bytes()).ok()?.as_slice()).ok()
+    Some((Frame::decode(B64.decode(rumor.content.as_bytes()).ok()?.as_slice()).ok()?, rumor.created_at.as_secs()))
 }
 
 /// The last known position: one event that replaces itself.

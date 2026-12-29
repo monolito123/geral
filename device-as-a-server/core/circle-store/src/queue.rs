@@ -12,10 +12,11 @@ pub const BULK: i64 = 3;
 pub enum To { Device(Id), Circle(Id) }
 
 #[derive(Clone, Debug)]
-pub struct Out { pub msg_id: Id, pub to: To, pub kind: u32, pub prio: i64, pub sealed: bool, pub tries: u32, pub expires_at: u64 }
+pub struct Out { pub msg_id: Id, pub to: To, pub kind: u32, pub prio: i64, pub sealed: bool, pub tries: u32, pub expires_at: u64, pub wake: u8 }
 
 /// `merge`: a newer message with the same key replaces one that has not been sealed yet.
-pub fn push(c: &Db, to: &To, env: &pb::Envelope, prio: i64, merge: Option<&str>, now: u64) -> Result<Id> {
+/// `wake`: class of the push that wakes a sleeping phone, 0 for none.
+pub fn push(c: &Db, to: &To, env: &pb::Envelope, prio: i64, merge: Option<&str>, wake: u8, now: u64) -> Result<Id> {
     let id = env.id().ok_or(StoreError::Damaged("message id"))?;
     let (dev, cir) = match to { To::Device(d) => (Some(d), None), To::Circle(k) => (None, Some(k)) };
     if let Some(m) = merge {
@@ -23,14 +24,14 @@ pub fn push(c: &Db, to: &To, env: &pb::Envelope, prio: i64, merge: Option<&str>,
     }
     let body = env.body.as_ref().ok_or(StoreError::Damaged("empty message"))?;
     let life = if env.ttl_s == 0 { 7 * 86_400_000 } else { env.ttl_s as u64 * 1000 };
-    c.prepare_cached("INSERT INTO outbox (msg_id, to_dev, to_circle, kind, prio, body, merge_key, next_try_at, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")?
-        .execute(params![id, dev, cir, kind(body), prio, env.encode_to_vec(), merge, now as i64, (now + life) as i64, now as i64])?;
+    c.prepare_cached("INSERT INTO outbox (msg_id, to_dev, to_circle, kind, prio, body, merge_key, wake, next_try_at, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")?
+        .execute(params![id, dev, cir, kind(body), prio, env.encode_to_vec(), merge, wake, now as i64, (now + life) as i64, now as i64])?;
     Ok(id)
 }
 
 pub fn due(c: &Db, now: u64, limit: u32) -> Result<Vec<Out>> {
-    rows(c, "SELECT msg_id, to_dev, to_circle, kind, prio, frame IS NOT NULL, tries, expires_at FROM outbox WHERE state = 'queued' AND next_try_at <= ? ORDER BY prio, next_try_at LIMIT ?", params![now as i64, limit], |r| Ok(Out {
-        msg_id: r.get(0)?, to: match r.get::<_, Option<Id>>(1)? { Some(d) => To::Device(d), None => To::Circle(r.get(2)?) }, kind: r.get(3)?, prio: r.get(4)?, sealed: r.get(5)?, tries: r.get(6)?, expires_at: r.get::<_, i64>(7)? as u64 }))
+    rows(c, "SELECT msg_id, to_dev, to_circle, kind, prio, frame IS NOT NULL, tries, expires_at, wake FROM outbox WHERE state = 'queued' AND next_try_at <= ? ORDER BY prio, next_try_at LIMIT ?", params![now as i64, limit], |r| Ok(Out {
+        msg_id: r.get(0)?, to: match r.get::<_, Option<Id>>(1)? { Some(d) => To::Device(d), None => To::Circle(r.get(2)?) }, kind: r.get(3)?, prio: r.get(4)?, sealed: r.get(5)?, tries: r.get(6)?, expires_at: r.get::<_, i64>(7)? as u64, wake: r.get(8)? }))
 }
 pub fn next_due(c: &Db) -> Result<Option<u64>> { Ok(c.query_row("SELECT min(next_try_at) FROM outbox WHERE state = 'queued'", [], |r| r.get::<_, Option<i64>>(0))?.map(|t| t as u64)) }
 pub fn waiting(c: &Db) -> Result<u32> { Ok(c.query_row("SELECT count(*) FROM outbox WHERE state = 'queued'", [], |r| r.get(0))?) }
@@ -48,11 +49,11 @@ pub fn body(c: &Db, id: &Id) -> Result<Option<pb::Envelope>> {
     Ok(opt(c.query_row("SELECT body FROM outbox WHERE msg_id = ?", [id], |r| r.get::<_, Option<Vec<u8>>>(0)))?.flatten().and_then(|b| pb::Envelope::decode(b.as_slice()).ok()))
 }
 
-/// One route accepted the message. Two relays, or one direct link, count as sent. Returns true when that is reached.
-pub fn delivered(c: &Db, id: &Id, route: &str, now: u64) -> Result<bool> {
+/// One route accepted the message. `need` relays, or one direct link, count as sent. Returns true when that is reached.
+pub fn delivered(c: &Db, id: &Id, route: &str, need: u32, now: u64) -> Result<bool> {
     if c.prepare_cached("INSERT OR IGNORE INTO outbox_receipt (msg_id, route, ok_at) SELECT msg_id, ?2, ?3 FROM outbox WHERE msg_id = ?1")?.execute(params![id, route, now as i64])? == 0 { return Ok(false) }
     let (direct, relays): (u32, u32) = c.query_row("SELECT coalesce(sum(route IN ('lan','p2p')), 0), coalesce(sum(route NOT IN ('lan','p2p')), 0) FROM outbox_receipt WHERE msg_id = ?", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    if direct == 0 && relays < 2 { return Ok(false) }
+    if direct == 0 && relays < need { return Ok(false) }
     Ok(c.execute("UPDATE outbox SET state = 'sent' WHERE msg_id = ? AND state = 'queued'", [id])? == 1)
 }
 pub fn routes(c: &Db, id: &Id) -> Result<Vec<String>> { rows(c, "SELECT route FROM outbox_receipt WHERE msg_id = ?", [id], |r| r.get(0)) }

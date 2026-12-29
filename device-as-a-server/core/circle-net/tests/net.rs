@@ -34,7 +34,7 @@ async fn mail_waits_live_messages_do_not() {
     assert!(a.publish(&urls, &live2).await.iter().any(|r| r.1 == Sent::Ok));
     let e = next_event(&mut rb).await;
     assert_eq!(e.id, live2.id);
-    assert_eq!(relaybox::open(&inbox, &e).unwrap().ct.len(), 201);
+    assert_eq!(relaybox::open(&inbox, &e).unwrap().0.ct.len(), 201);
     tokio::time::sleep(S / 4).await;
     while let Ok(i) = rb.try_recv() { assert!(!matches!(i, Incoming::Event { .. }), "a copy got through"); }
     // Read mail is deleted by its owner.

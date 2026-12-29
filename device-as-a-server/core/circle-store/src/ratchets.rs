@@ -36,6 +36,15 @@ pub fn seal(c: &Db, mine: u32, my_id: &Id, to: &Id, ep: u32, env: &pb::Envelope,
     Ok(pb::Frame { version: VERSION, from_dev: my_id.to_vec(), endpoint: mine | ep << 4, session: p.id(), cipher: cipher as i32, ct })
 }
 
+/// Opens a frame without moving the ratchet. A push may arrive ahead of older mail that still waits on the relays;
+/// opening it for good would throw away the keys of that mail.
+pub fn peek(c: &rusqlite::Connection, mine: u32, f: &pb::Frame, now: u64) -> Result<(Id, pb::Envelope)> {
+    c.execute_batch("SAVEPOINT peek")?;
+    let r = open(c, mine, f, now);
+    c.execute_batch("ROLLBACK TO peek; RELEASE peek")?;
+    r
+}
+
 /// Opens a frame from a known phone. The error `NotFound` means: ask that phone to start a new session.
 pub fn open(c: &Db, mine: u32, f: &pb::Frame, now: u64) -> Result<(Id, pb::Envelope)> {
     let from = ids::id(&f.from_dev).ok_or(CryptoError::Open)?;
