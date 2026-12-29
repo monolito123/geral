@@ -5,7 +5,7 @@ use circle_net::link::{self, Inbox, Lan, Link, LinkIn};
 use circle_proto::{frame::{Bulk, BULK_DATA}, ids, pb, pb::Cipher, Body, Id, Message};
 use circle_store::circle;
 use parking_lot::Mutex;
-use std::{collections::{HashMap, HashSet}, net::SocketAddr, sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, Arc}, time::{Duration, Instant}};
+use std::{collections::{HashMap, HashSet}, net::SocketAddr, sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc}, time::{Duration, Instant}};
 use tokio::{sync::{oneshot, Notify}, time::{sleep, timeout}};
 
 pub(crate) const SERVICE: &str = "_circle1._udp";
@@ -15,24 +15,25 @@ const FULL: usize = 1 << 20;
 const ROOM: usize = 256 << 10;
 
 /// Data channels of one WebRTC connection. The library lives in the app; bytes go through the host.
-pub(crate) struct Channels { pub session: Id, host: Arc<dyn Host>, open: AtomicBool, waiting: Mutex<HashMap<i32, usize>>, room: Notify, asks: Mutex<HashMap<u32, Piece>> }
+pub(crate) struct Channels { pub session: Id, host: Arc<dyn Host>, open: AtomicBool, /** interrupted for the moment */ paused: AtomicBool, waiting: Mutex<HashMap<i32, usize>>, room: Notify, asks: Mutex<HashMap<u32, Piece>> }
 struct Piece { buf: Vec<u8>, got: usize, whole: Option<usize>, done: oneshot::Sender<Option<Vec<u8>>> }
 
 impl Channels {
-    pub fn new(session: Id, host: Arc<dyn Host>) -> Self { Self { session, host, open: AtomicBool::new(true), waiting: Mutex::default(), room: Notify::new(), asks: Mutex::default() } }
+    pub fn new(session: Id, host: Arc<dyn Host>) -> Self { Self { session, host, open: AtomicBool::new(true), paused: AtomicBool::new(false), waiting: Mutex::default(), room: Notify::new(), asks: Mutex::default() } }
     /// Waits while the library still holds a megabyte of this channel.
     async fn send(&self, channel: i32, data: Vec<u8>) -> Res<()> {
         let mut paused = false;
         loop {
             if !self.open.load(Ordering::Relaxed) { return Err(Fail::Offline) }
             let ready = self.room.notified();
-            { let mut w = self.waiting.lock(); let n = w.entry(channel).or_default(); if *n < if paused { ROOM } else { FULL } { *n += data.len(); break } }
+            if !self.paused.load(Ordering::Relaxed) { let mut w = self.waiting.lock(); let n = w.entry(channel).or_default(); if *n < if paused { ROOM } else { FULL } { *n += data.len(); break } }
             paused = true;
             let _ = timeout(Duration::from_secs(1), ready).await;
         }
         self.host.event(Event::Rtc { session: hex(&self.session), step: Rtc::Send { channel, data } });
         Ok(())
     }
+    pub fn pause(&self, on: bool) { self.paused.store(on, Ordering::Relaxed); if !on { self.waiting.lock().clear(); self.room.notify_waiters(); } }
     /// The library says how much it still holds.
     pub fn buffered(&self, channel: i32, bytes: usize) { self.waiting.lock().insert(channel, bytes); if bytes <= ROOM { self.room.notify_waiters(); } }
     /// One piece of a block that this phone asked for.
@@ -70,7 +71,10 @@ impl Conn {
     pub fn rtc(me: Id, peer: Id, binding: [u8; 32], c: Arc<Channels>, number: u64) -> Self { Self { peer, binding, wire: Wire::Rtc(c), me, used: AtomicU64::new(millis()), number } }
     pub fn route(&self) -> &'static str { match self.wire { Wire::Lan(_) => "lan", Wire::Rtc(_) => "p2p" } }
     pub fn channels(&self) -> Option<&Arc<Channels>> { match &self.wire { Wire::Rtc(c) => Some(c), _ => None } }
-    pub fn is_open(&self) -> bool { match &self.wire { Wire::Lan(l) => l.is_open(), Wire::Rtc(c) => c.open.load(Ordering::Relaxed) } }
+    /// Usable right now.
+    pub fn is_open(&self) -> bool { match &self.wire { Wire::Lan(l) => l.is_open(), Wire::Rtc(c) => c.open.load(Ordering::Relaxed) && !c.paused.load(Ordering::Relaxed) } }
+    /// Closed for good.
+    pub fn is_over(&self) -> bool { match &self.wire { Wire::Lan(l) => !l.is_open(), Wire::Rtc(c) => !c.open.load(Ordering::Relaxed) } }
     pub fn close(&self) { match &self.wire { Wire::Lan(l) => l.close(), Wire::Rtc(c) => { c.open.store(false, Ordering::Relaxed); c.room.notify_waiters(); c.asks.lock().clear(); } } }
     pub fn idle_ms(&self) -> u64 { millis().saturating_sub(self.used.load(Ordering::Relaxed)) }
     pub fn touch(&self) { self.used.store(millis(), Ordering::Relaxed); }
@@ -184,7 +188,7 @@ impl Node {
         Some(c)
     }
     pub(crate) fn add_conn(&self, c: &Arc<Conn>) {
-        { let mut m = self.mem.lock(); let v = m.conns.entry(c.peer).or_default(); v.retain(|x| x.is_open()); v.push(c.clone()); }
+        { let mut m = self.mem.lock(); let v = m.conns.entry(c.peer).or_default(); v.retain(|x| !x.is_over() && x.number != c.number); v.push(c.clone()); }
         let _ = self.write(|t, fx| { circle::seen(t, &c.peer, self.now())?; circle_store::queue::try_now(t, &c.peer, self.now())?; fx.pump = true; fx.changed(What::People); Ok(()) });
         self.conn_up(c);
     }
@@ -279,4 +283,3 @@ impl Node {
 }
 /// Fixed, so a phone that hosts the hotspot can be found at its gateway address.
 const PORT: u16 = 47_321;
-pub(crate) type Count = AtomicUsize;

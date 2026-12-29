@@ -115,6 +115,68 @@ impl TestPhone {
     /// How this phone sees another one.
     pub fn spot(&self, of: &TestPhone) -> Option<Spot> { let d = of.device(); self.node.map(self.circle().id).unwrap().into_iter().find(|s| s.device == d) }
 }
+/// A stand-in for the WebRTC library: joins the data channels of two phones in memory, in order.
+pub struct Wires { pub cut: Arc<std::sync::atomic::AtomicBool>, pub relayed: Arc<std::sync::atomic::AtomicBool>, pub made: Arc<Mutex<Vec<String>>> }
+pub fn wires(phones: &[&TestPhone]) -> Wires {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    struct End { offer: (usize, String), answer: Option<(usize, String)>, up: bool }
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(usize, String, Rtc)>();
+    for (i, p) in phones.iter().enumerate() { let tx = tx.clone(); *p.os.wire.lock() = Some(Arc::new(move |e: &Event| if let Event::Rtc { session, step } = e { let _ = tx.send((i, session.clone(), step.clone())); })); }
+    let w = Wires { cut: Arc::new(AtomicBool::new(false)), relayed: Arc::new(AtomicBool::new(false)), made: Arc::default() };
+    let (cut, relayed, made, oss) = (w.cut.clone(), w.relayed.clone(), w.made.clone(), phones.iter().map(|p| p.os.clone()).collect::<Vec<_>>());
+    let sdp = || format!("v=0\r\na=fingerprint:sha-256 {}\r\n", circle_proto::ids::random::<32>().iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"));
+    tokio::spawn(async move {
+        let mut ends: HashMap<String, End> = HashMap::new();
+        while let Some((who, s, step)) = rx.recv().await {
+            let node = |i: usize| oss[i].node.lock().upgrade();
+            let Some(n) = node(who) else { continue };
+            match step {
+                Rtc::Offer { restart, .. } => {
+                    let e = ends.entry(s.clone()).or_insert_with(|| End { offer: (who, sdp()), answer: None, up: false });
+                    e.up = false;
+                    if !restart { made.lock().push(s.clone()); }
+                    let _ = n.rtc_candidate(s.clone(), format!("candidate {who}"));                  // some libraries are faster with these
+                    let _ = n.rtc_local(s.clone(), e.offer.1.clone());
+                }
+                Rtc::Answer { sdp: theirs, .. } => {
+                    let Some(e) = ends.get_mut(&s) else { continue };
+                    assert_eq!(theirs, e.offer.1, "the offer arrived unchanged");
+                    let mine = e.answer.get_or_insert_with(|| (who, sdp())).1.clone();
+                    let _ = n.rtc_local(s.clone(), mine);
+                    let _ = n.rtc_candidate(s.clone(), String::new());
+                }
+                Rtc::Accept { sdp: theirs } => {
+                    let Some(e) = ends.get_mut(&s) else { continue };
+                    let (b, want) = e.answer.clone().unwrap();
+                    assert_eq!(theirs, want, "the answer arrived unchanged");
+                    if cut.load(Relaxed) { continue }
+                    e.up = true;
+                    for i in [b, e.offer.0] { if let Some(n) = node(i) { let _ = n.rtc_state(s.clone(), RtcState::Connected { relayed: relayed.load(Relaxed) }); } }
+                }
+                Rtc::Send { channel, data } => {
+                    let Some(e) = ends.get(&s).filter(|e| e.up && !cut.load(Relaxed)) else { continue };
+                    let other = if e.offer.0 == who { e.answer.as_ref().unwrap().0 } else { e.offer.0 };
+                    if let Some(o) = node(other) { let _ = o.rtc_message(s.clone(), channel, data); }
+                    n.rtc_buffered(s.clone(), channel, 0);
+                }
+                Rtc::Close => if let Some(e) = ends.remove(&s) { for i in [Some(e.offer.0), e.answer.map(|a| a.0)].into_iter().flatten().filter(|i| *i != who) { if let Some(o) = node(i) { let _ = o.rtc_state(s.clone(), RtcState::Closed); } } },
+                Rtc::Candidate { .. } => {}
+            }
+        }
+    });
+    w
+}
+impl TestPhone {
+    pub fn events<T>(&self, f: impl Fn(&Event) -> Option<T>) -> Vec<T> { self.os.events.lock().iter().filter_map(f).collect() }
+    pub async fn wait_event<T>(&self, what: &str, f: impl Fn(&Event) -> Option<T>) -> T { until(what, || self.os.events.lock().iter().rev().find_map(&f)).await }
+    /// Gives a standing permission, signed by the hardware key.
+    pub fn grant(&self, to: &TestPhone, rights: Vec<Right>) {
+        for r in &rights { self.node.set_scope(r.scope.clone(), true).unwrap(); }
+        let d = self.node.prepare_grant(vec![to.device()], rights, 90).unwrap();
+        self.node.finish_grant(d.id, d.to_sign.iter().map(|m| self.co_sign(m)).collect()).unwrap();
+    }
+}
+pub fn right(scope: &str) -> Right { Right { scope: scope.into(), ..Default::default() } }
 struct Print;
 impl log::Log for Print {
     fn enabled(&self, m: &log::Metadata) -> bool { m.target().starts_with("circle") }

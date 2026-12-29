@@ -174,7 +174,16 @@ impl Node {
         if circle::is_blocked(t, &p.user_id)? { return Ok(()) }
         let family = !shared.is_empty();
         match body {
+            // These may also come from a guest in a support session.
+            Body::SessionRequest(r) => self.on_session_request(t, fx, &m, r, family),
             Body::SessionGrant(g) => self.on_grant(t, fx, &m, g),
+            Body::SessionOpen(o) => self.on_session_open(t, fx, &m, o),
+            Body::SessionReady(r) => self.on_session_ready(t, fx, &m, r),
+            Body::SessionEnd(e) => self.on_session_end(t, fx, &m, e),
+            Body::Signal(s) => self.on_signal(fx, &m, s, family),
+            Body::Input(e) => self.on_input(fx, &m, e),
+            Body::Stroke(s) => self.on_stroke(fx, &m, s),
+            Body::MediaControl(c) => self.on_media_control(fx, &m, c),
             _ if !family => Err(denied("not in a circle")),
             Body::GroupKey(k) => { ratchets::add_group_key(t, &m.circle()?, m.dev(), k, now)?; fx.then(|n| n.retry_waiting()); Ok(()) }
             // Everything below is about the sender itself, or a place of the circle.
@@ -194,6 +203,8 @@ impl Node {
             Body::CheckIn(c) => self.on_check_in(t, fx, &m, c),
             Body::Escort(e) => self.on_escort(t, fx, &m, e),
             Body::IceCard(c) => self.on_ice(t, fx, &m, c),
+            Body::AuditHead(h) => self.on_audit_head(t, fx, &m, h),
+            Body::BlockRequest(r) => { let (c, id, r) = (m.conn.clone().ok_or(denied("outside a link"))?, m.env.msg_id.clone(), r.clone()); fx.then(move |n| n.answer_block(&c, &id, r)); Ok(()) }
             b => { log::debug!("nothing to do for message {}", circle_proto::kind(b)); Ok(()) }
         }
     }

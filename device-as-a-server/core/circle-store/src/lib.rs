@@ -12,9 +12,9 @@ pub mod safety;
 pub mod track;
 
 use circle_crypto::CryptoError;
-use parking_lot::Mutex;
+use parking_lot::{Mutex, MutexGuard};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
-use std::path::Path;
+use std::{path::Path, sync::atomic::{AtomicUsize, Ordering}};
 
 pub use rusqlite;
 pub type Db = Connection;
@@ -35,7 +35,11 @@ const VERSION: i64 = 1;
 /// Entry n upgrades version n + 1 to n + 2. Each runs in one transaction.
 const MIGRATIONS: &[&str] = &[];
 
-pub struct Store { conn: Mutex<Connection> }
+pub struct Store { conn: Mutex<Connection>, /** the thread that is using it */ busy: AtomicUsize }
+
+fn this_thread() -> usize { thread_local!(static HERE: u8 = const { 0 }); HERE.with(|h| h as *const u8 as usize) }
+struct Held<'a> { conn: MutexGuard<'a, Connection>, busy: &'a AtomicUsize }
+impl Drop for Held<'_> { fn drop(&mut self) { self.busy.store(0, Ordering::Release); } }
 
 impl Store {
     /// `salt` is given only for the small files of iPhone extensions: they keep 32 readable header bytes, or iOS
@@ -53,7 +57,7 @@ impl Store {
         conn.query_row("PRAGMA secure_delete = ON", [], |r| r.get::<_, i64>(0))?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.set_prepared_statement_cache_capacity(128);
-        let s = Self { conn: Mutex::new(conn) };
+        let s = Self { conn: Mutex::new(conn), busy: AtomicUsize::new(0) };
         s.migrate()?;
         Ok(s)
     }
@@ -72,13 +76,21 @@ impl Store {
         }
     }
 
-    pub fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> { f(&self.conn.lock()) }
+    /// A call from inside a transaction would wait for itself for ever. A loud mistake is better than a frozen app.
+    fn held(&self) -> Held<'_> {
+        assert!(self.busy.load(Ordering::Acquire) != this_thread(), "the database was used inside its own transaction");
+        let conn = self.conn.lock();
+        self.busy.store(this_thread(), Ordering::Release);
+        Held { conn, busy: &self.busy }
+    }
+    pub fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> { f(&self.held().conn) }
 
     /// One transaction. `sync` is for ratchet steps: the new key state must be on the disk before the message
     /// leaves the phone.
     pub fn tx<T, E: From<StoreError>>(&self, sync: bool, f: impl FnOnce(&Transaction) -> std::result::Result<T, E>) -> std::result::Result<T, E> {
         let sql = StoreError::Sql;
-        let mut c = self.conn.lock();
+        let mut held = self.held();
+        let c = &mut held.conn;
         if sync { c.execute_batch("PRAGMA synchronous = FULL;").map_err(sql)?; }
         let r = (|| { let t = c.transaction_with_behavior(TransactionBehavior::Immediate).map_err(sql)?; let r = f(&t)?; t.commit().map_err(sql)?; Ok(r) })();
         if sync { c.execute_batch("PRAGMA synchronous = NORMAL;").map_err(sql)?; }
@@ -89,7 +101,8 @@ impl Store {
 
     /// Replaces the database key, for example after the hardware key changed.
     pub fn rekey(&self, key: &[u8; 32]) -> Result<()> {
-        let c = self.conn.lock();
+        let held = self.held();
+        let c = &held.conn;
         c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
         Ok(c.execute_batch(&format!("PRAGMA rekey = \"x'{}'\";", hex::encode(key)))?)
     }

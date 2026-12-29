@@ -429,7 +429,7 @@ impl Node {
     }
 
     // -------------------------------------------------------------- push handles
-    fn handles(&self, c: &Db) -> Res<Vec<pb::PushHandle>> {
+    pub(crate) fn handles(&self, c: &Db) -> Res<Vec<pb::PushHandle>> {
         let (Some(tokens), Some(pk)) = (misc::get::<Vec<PushToken>>(c, "push")?, misc::get::<String>(c, "gateway")?.and_then(|h| ids::key32(&hex::decode(h).ok()?))) else { return Ok(vec![]) };
         let until_ms = self.now() + handle::HANDLE_DAYS * DAY;
         Ok(tokens.iter().filter(|t| t.endpoint == 0).filter_map(|t| self.handle(&pk, t, until_ms)).collect())

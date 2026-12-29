@@ -208,6 +208,7 @@ async fn a_crash_a_check_in_and_two_escorts() {
     ana.node.sos_close(CloseReason::Safe).unwrap();
 
     // And once her phone is dead: Ben's own clock raises the alarm.
+    until("the old one is over", || then(ben.node.escorts().unwrap().is_empty())).await;
     ben.forget_events();
     ana.node.escort_start(ana.circle().id, None, None, 10).unwrap();
     until("Ben sees the escort", || ben.node.escorts().unwrap().into_iter().find(|e| e.who == "Ana")).await;

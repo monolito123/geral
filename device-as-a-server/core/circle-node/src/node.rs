@@ -2,10 +2,10 @@
 //!
 //! Order of locks: database first, then `follow`, then `mem`. The database is never touched while one of the others
 //! is held, and the phone is never called while any is held, because its answer may come from another thread that waits for them.
-use crate::{api::*, links::Conn, position::{Follow, Watcher}, recv::Late, safety::OwnSos};
+use crate::{api::*, links::Conn, position::{Follow, Watcher}, recv::Late, rtc::Dial, safety::OwnSos, sessions::Session};
 use circle_crypto::nostr::prelude::{EventId, Keys};
 use circle_net::{dial::Web, relay::{Incoming, Pool}};
-use circle_proto::Id;
+use circle_proto::{token::Claims, Id};
 use circle_store::{grants, me, misc, queue, Db, Store, StoreError};
 use ed25519_dalek::SigningKey;
 use parking_lot::{Mutex, RwLock};
@@ -36,6 +36,7 @@ pub(crate) enum Timer {
     Pump, Sort, Shred, Daily, Join, Relays, Forget, Advert, Gateway,
     Heartbeat, History, Blind, SharingEnd, Watching, LiveEnd,
     SosCount, SosUpdate, /** nobody has answered */ SosQuiet, Escort(Id),
+    /** unused connections */ Idle, Session(Id),
 }
 impl Timer {
     /// For these the phone must be woken at the exact time.
@@ -54,6 +55,7 @@ pub(crate) struct Mem {
     pub conns: HashMap<Id, Vec<Arc<Conn>>>, pub lan: Option<Arc<circle_net::link::Lan>>, pub near: HashMap<String, (Id, Vec<std::net::SocketAddr>)>, pub dialling: HashSet<Id>, pub trusted_net: bool, pub gateway: Option<String>,
     pub parts: HashMap<[u8; 8], BTreeMap<u32, circle_proto::pb::JoinReply>>,
     pub watchers: HashMap<Id, Watcher>, pub watching: HashSet<Id>, pub slot_soon: bool, pub slot_at: HashMap<Id, u64>, pub own_sos: Option<OwnSos>, pub sos_relayed: u64,
+    pub rtc: HashMap<Id, Dial>, pub early: HashMap<Id, Vec<String>>, pub turn: Option<(IceServer, u64)>, pub sessions: HashMap<Id, Session>, pub drafts: HashMap<Id, (Vec<Claims>, u64)>, pub monitor_until: u64, pub zone_min: i64,
 }
 impl Mem {
     /// Runs something at most once per `every` and phone.
@@ -199,6 +201,7 @@ impl Node {
             grants::tidy(t, now)?;
             self.renew_keys(t, fx)?;
             self.basic_grants(t, fx)?;
+            self.review(t, fx)?;
             self.forget_left_circles(t)
         })
     }
@@ -224,6 +227,8 @@ impl Node {
             Timer::SosUpdate => self.sos_update(),
             Timer::SosQuiet => self.sos_unanswered(),
             Timer::Escort(k) => self.escort_due(&k),
+            Timer::Idle => { self.close_idle(); Ok(()) }
+            Timer::Session(k) => { self.session_timer(&k); Ok(()) }
         };
         if let Err(e) = r { log::warn!("{t:?}: {e}"); }
     }

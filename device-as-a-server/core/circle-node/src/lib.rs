@@ -11,7 +11,9 @@ mod people;
 mod places;
 mod position;
 mod recv;
+mod rtc;
 mod safety;
+mod sessions;
 mod send;
 
 pub use api::*;
@@ -20,4 +22,7 @@ pub use node::{Mode, Node};
 pub use people::*;
 pub use places::*;
 pub use position::*;
+pub use consent::*;
+pub use rtc::RtcState;
 pub use safety::*;
+pub use sessions::{PastSession, SessionInfo, SessionPhase};

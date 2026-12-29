@@ -319,6 +319,7 @@ impl Node {
         let n = Notice { what: name.into(), reference: hex(&k), ..self.about(t, m, NoticeKind::SosOpen, level, format!("sos:{}", hex(&k)))? };
         if s.phase == 2 {
             if known.is_none() { db::open_sos(t, &k, m.dev(), name, false, Some(m.env.sent_ms), m.now)?; }
+            for e in db::running_escorts(t)?.iter().filter(|e| e.device == *m.dev() && e.state == "overdue") { db::escort_state(t, &e.id, "escalated")?; }
             if db::close_sos(t, &k, m.user(), if s.close_reason == "false_alarm" { "false_alarm" } else { "safe" }, m.now)? { fx.notify(Notice { kind: NoticeKind::SosClosed, level: Level::Normal, text: s.close_reason.clone(), ..n }); }
             return Ok(())
         }
@@ -434,6 +435,8 @@ impl Node {
         if old.as_ref().is_some_and(|e| e.device != *m.dev()) { return Err(denied("escort of someone else")) }
         if w.due_ms > m.now + 2 * DAY || w.grace_s > 3_600 { return Err(input("escort")) }
         let (state, kind, level) = match w.state { 1 => ("extended", NoticeKind::EscortStarted, Level::Quiet), 2 => ("arrived", NoticeKind::EscortArrived, Level::Normal), 3 => ("overdue", NoticeKind::EscortOverdue, Level::Critical), 4 => ("cancelled", NoticeKind::EscortCancelled, Level::Normal), _ => ("running", NoticeKind::EscortStarted, Level::Normal) };
+        // One at a time: a new one ends whatever was left of the last.
+        for e in db::running_escorts(t)?.iter().filter(|e| e.device == *m.dev() && e.id != k) { db::escort_state(t, &e.id, "cancelled")?; }
         let e = db::Escort { id: k, circle, device: *m.dev(), place: ids::id(&w.dest_place), lat_e7: (w.lat_e7 != 0).then_some(w.lat_e7), lon_e7: (w.lon_e7 != 0).then_some(w.lon_e7), started: old.map_or(m.env.sent_ms, |o| o.started), due: w.due_ms, grace_s: w.grace_s, state: state.into() };
         db::save_escort(t, &e)?;
         fx.changed(What::Safety);
