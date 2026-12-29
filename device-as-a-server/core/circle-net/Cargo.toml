@@ -1,0 +1,30 @@
+[package]
+name = "circle-net"
+description = "Relays, direct links between phones, push gateway, Telegram, BLE framing"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+circle-proto.workspace = true
+circle-crypto.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+futures-util.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+quinn.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+circle-lab.workspace = true
