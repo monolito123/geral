@@ -45,6 +45,9 @@ impl Store {
     /// `salt` is given only for the small files of iPhone extensions: they keep 32 readable header bytes, or iOS
     /// would kill the app for holding a lock on a file it does not recognise.
     pub fn open(path: &Path, key: &[u8; 32], salt: Option<&[u8; 16]>) -> Result<Self> {
+        // SQLCipher prepares itself during the first opening in a process, and a second one at that moment would fail.
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _turn = ONE_AT_A_TIME.lock();
         let new = !path.exists();
         let conn = Connection::open(path)?;
         conn.execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex::encode(key)))?;

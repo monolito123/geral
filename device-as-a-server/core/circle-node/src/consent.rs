@@ -1,9 +1,9 @@
 //! Permissions: what each phone may ask of this one, what this phone may ask of others, and the log of all of it.
-use crate::{api::*, node::*, recv::Msg, send::Post};
+use crate::{api::*, links::Conn, node::*, recv::Msg, send::Post};
 use circle_proto::{ids, pb, sign, token::{self, Claims, Judge, Limits}, Body, Id, Message};
 use circle_store::{audit, circle, grants, me, misc, safety, track, Db};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Every member gives these when joining: see me on the map, see my battery, make my phone ring.
 pub(crate) const BASIC: [&str; 3] = ["loc.live", "health.read", "ring"];
@@ -26,7 +26,7 @@ pub struct AuditLine { pub seq: i64, pub at_ms: i64, /** empty: the owner */ pub
 const NIGHT: std::ops::Range<i64> = 6 * 60..23 * 60;
 
 fn limits(r: &Right) -> Res<Limits> {
-    Ok(Limits { folders: r.folders.iter().map(|f| Ok(id(f)?.to_vec())).collect::<Res<_>>()?, lan_only: r.lan_only, bytes_per_day: (r.mb_per_day > 0).then_some(r.mb_per_day as u64 * 1_000_000), minutes: (r.minutes > 0).then_some(r.minutes as u32) })
+    Ok(Limits { folders: r.folders.iter().map(|f| hex::decode(f).ok().filter(|b| b.len() == 8).ok_or(input("folder"))).collect::<Res<_>>()?, lan_only: r.lan_only, bytes_per_day: (r.mb_per_day > 0).then_some(r.mb_per_day as u64 * 1_000_000), minutes: (r.minutes > 0).then_some(r.minutes as u32) })
 }
 fn right(scope: &str, l: &Limits) -> Right { Right { scope: scope.into(), folders: l.folders.iter().map(|f| hex(f)).collect(), lan_only: l.lan_only, mb_per_day: l.bytes_per_day.map_or(0, |b| (b / 1_000_000) as i32), minutes: l.minutes.unwrap_or(0) as i32 } }
 
@@ -190,20 +190,31 @@ impl Node {
 
     // -------------------------------------------------------------- checks and the log
     /// May this phone do that now? With a standing permission, or inside a session that the owner has opened for it.
-    pub(crate) fn permit(&self, t: &Db, m: &Msg, scope: &str) -> Res<Limits> {
-        if let Some(l) = grants::allowed(t, m.dev(), scope, m.now)? {
-            if l.lan_only && m.conn.as_ref().is_none_or(|c| c.route() != "lan") { return Err(denied("only in the same network")) }
+    pub(crate) fn permit(&self, t: &Db, m: &Msg, scope: &str) -> Res<Limits> { self.permit_on(t, m.dev(), m.conn.as_ref(), scope, m.now) }
+    pub(crate) fn permit_on(&self, t: &Db, dev: &Id, conn: Option<&Arc<Conn>>, scope: &str, now: u64) -> Res<Limits> {
+        if let Some(l) = grants::allowed(t, dev, scope, now)? {
+            if l.lan_only && conn.is_none_or(|c| c.route() != "lan") { return Err(denied("only in the same network")) }
             return Ok(l)
         }
-        self.session_for(m, scope).map(|_| Limits::default()).ok_or_else(|| denied(scope))
+        self.session_on(dev, conn, scope).map(|_| Limits::default()).ok_or_else(|| denied(scope))
+    }
+    /// Says no: in the log, and to the phone that asked.
+    pub(crate) fn say_no(&self, t: &Db, fx: &mut Fx, m: &Msg, what: &str, why: Fail) -> Res<()> {
+        if self.mem.lock().once(m.dev(), "denied", MINUTE, m.now) { audit::append(t, m.now, Some(m.dev()), None, "denied", json!({ "what": what, "why": why.to_string() }))?; }
+        let b = m.back();
+        fx.then(move |n| n.reply(&b, Body::FileOpResult(pb::FileOpResult { ok: false, error: why.to_string(), entry: None })));
+        Ok(())
     }
     /// Writes down that something was used. Repeated use of the same kind within a minute is one entry.
     pub(crate) fn used(&self, t: &Db, fx: &mut Fx, m: &Msg, scope: &str, action: &'static str, detail: Value) -> Res<()> {
-        let session = self.session_for(m, scope);
         if !self.mem.lock().once(m.dev(), action, MINUTE, m.now) { return Ok(()) }
-        audit::append(t, m.now, Some(m.dev()), session.as_ref(), action, detail)?;
+        self.log_use(t, fx, m.from, m.conn.as_ref(), scope, action, detail)
+    }
+    pub(crate) fn log_use(&self, t: &Db, fx: &mut Fx, p: &circle::Peer, conn: Option<&Arc<Conn>>, scope: &str, action: &str, detail: Value) -> Res<()> {
+        let (now, session) = (self.now(), self.session_on(&p.device_id, conn, scope));
+        audit::append(t, now, Some(&p.device_id), session.as_ref(), action, detail)?;
         fx.changed(What::Sessions);
-        self.unusual(t, fx, m.from, scope, m.now)
+        self.unusual(t, fx, p, scope, now)
     }
     /// The first use from a phone, and access at night, are worth a notification.
     pub(crate) fn unusual(&self, t: &Db, fx: &mut Fx, p: &circle::Peer, scope: &str, now: u64) -> Res<()> {

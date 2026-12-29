@@ -305,7 +305,7 @@ fn a_transfer_remembers_its_blocks() {
     for bad in ["", ".hidden", "../x", "a/b", "C:\\x", "a\nb"] { assert!(files::safe_name(bad).is_none(), "{bad:?}"); }
     assert_eq!(files::safe_name(" Férias (1).jpg ").unwrap(), "Férias (1).jpg");
     let bytes = 3 * (1 << 20) + 17;
-    let t = files::Transfer { id: [1; 16], peer: [2; 16], sending: false, name: "a".into(), mime: "x/y".into(), bytes, block: 1 << 20, sha256: None, os_ref: "tmp".into(), have: vec![0], done: 0, state: "active".into(), via: None, created: NOW, error: None };
+    let t = files::Transfer { id: [1; 16], peer: [2; 16], sending: false, name: "a".into(), mime: "x/y".into(), bytes, block: 1 << 20, sha256: None, os_ref: "tmp".into(), have: vec![0], done: 0, state: "active".into(), via: None, created: NOW, error: None, group: None, folder: String::new(), group_files: 1, asked: false };
     p.db.write(|c| files::add_transfer(c, &t, &vec![vec![3; 32]; 4])).unwrap();
     for i in [0, 3, 3] { p.db.write(|c| files::have_block(c, &t.id, i)).unwrap(); }
     p.restart();

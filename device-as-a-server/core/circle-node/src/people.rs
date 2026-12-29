@@ -96,7 +96,7 @@ impl Node {
     }
     pub fn circles(&self) -> Res<Vec<CircleInfo>> {
         let me = self.me()?;
-        let links: BTreeMap<Id, &'static str> = self.mem.lock().conns.iter().filter_map(|(d, v)| Some((*d, v.iter().find(|c| c.is_open())?.route()))).collect();
+        let links: BTreeMap<Id, &'static str> = self.mem.lock().conns.iter().filter_map(|(d, v)| Some((*d, v.iter().filter(|c| c.is_open()).map(|c| c.route()).min()?))).collect();
         let now = self.now();
         Ok(self.store.read(|c| circle::circles(c)?.into_iter().map(|k| {
             let people = circle::members(c, &k.id)?.into_iter().map(|m| {

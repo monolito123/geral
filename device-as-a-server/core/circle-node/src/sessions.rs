@@ -165,9 +165,10 @@ impl Node {
         Ok(hex(&k))
     }
     /// The session, if any, in which this phone may do something right now.
-    pub(crate) fn session_for(&self, m: &Msg, scope: &str) -> Option<Id> {
-        let c = m.conn.as_ref()?;
-        self.mem.lock().sessions.iter().find(|(_, s)| s.viewed && s.phase == SessionPhase::Open && s.peer == *m.dev() && s.has(scope) && s.conn.as_ref().is_some_and(|x| x.binding == c.binding)).map(|s| *s.0)
+    pub(crate) fn session_for(&self, m: &Msg, scope: &str) -> Option<Id> { self.session_on(m.dev(), m.conn.as_ref(), scope) }
+    pub(crate) fn session_on(&self, dev: &Id, conn: Option<&Arc<Conn>>, scope: &str) -> Option<Id> {
+        let c = conn?;
+        self.mem.lock().sessions.iter().find(|(_, s)| s.viewed && s.phase == SessionPhase::Open && s.peer == *dev && s.has(scope) && s.conn.as_ref().is_some_and(|x| x.binding == c.binding)).map(|s| *s.0)
     }
     fn open_viewed(&self, f: impl Fn(&Session) -> bool) -> Vec<(Id, Session)> { self.mem.lock().sessions.iter().filter(|(_, s)| s.viewed && s.phase == SessionPhase::Open && f(s)).map(|s| (*s.0, s.1.clone())).collect() }
     pub(crate) fn end_sessions_using(&self, scope: &str) { let v: Vec<Id> = self.mem.lock().sessions.iter().filter(|s| s.1.viewed && s.1.has(scope)).map(|s| *s.0).collect(); for k in v { self.finish(&k, "owner_stop", true); } }

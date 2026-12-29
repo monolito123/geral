@@ -4,6 +4,7 @@ uniffi::setup_scaffolding!("circle");
 
 mod api;
 mod consent;
+mod files;
 mod later;
 mod links;
 mod node;
@@ -23,6 +24,7 @@ pub use people::*;
 pub use places::*;
 pub use position::*;
 pub use consent::*;
+pub use files::{FileItem, FileQuery, FolderKind, OutFile, RemoteFile, RemotePage, SharedFolder, TransferInfo, TransferState};
 pub use rtc::RtcState;
 pub use safety::*;
 pub use sessions::{PastSession, SessionInfo, SessionPhase};

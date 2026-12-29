@@ -162,21 +162,30 @@ impl Node {
     }
     /// An open link in the local network, made now if the phone is known to be near.
     pub(crate) async fn link_to(&self, dev: &Id) -> Option<Arc<Conn>> {
-        if let Some(c) = self.conn(dev) && c.route() == "lan" { return Some(c) }
-        let (lan, mut addrs) = {
-            let m = self.mem.lock();
-            let mut a: Vec<SocketAddr> = m.near.values().filter(|n| n.0 == *dev).flat_map(|n| n.1.iter().copied()).collect();
-            if let Some(g) = &m.gateway && let Ok(ip) = g.parse() { a.push(SocketAddr::new(ip, PORT)); }
-            (m.lan.clone()?, a)
-        };
         let (key, known) = self.store.read(|c| Ok((circle::peer(c, dev)?.map(|p| p.sign_pk), circle::endpoints(c, dev, "lan", 0, self.now())?))).ok()?;
-        addrs.extend(known.iter().filter_map(|a| std::str::from_utf8(a).ok()?.parse::<SocketAddr>().ok()));
-        addrs.dedup();
-        if addrs.is_empty() { return None }
-        if !self.mem.lock().dialling.insert(*dev) { for _ in 0..50 { sleep(Duration::from_millis(100)).await; if let Some(c) = self.conn(dev) { return Some(c) } } return None }
-        let r = lan.dial(&addrs, &key?).await;
-        self.mem.lock().dialling.remove(dev);
-        match r { Ok((l, inbox)) => self.linked(Arc::new(l), inbox), Err(e) => { log::debug!("no link in this network: {e}"); None } }
+        let key = key?;
+        let known: Vec<SocketAddr> = known.iter().filter_map(|a| std::str::from_utf8(a).ok()?.parse().ok()).collect();
+        let mut tried: HashSet<SocketAddr> = HashSet::new();
+        // Discovery may find a better address while an old one is still being tried.
+        for _ in 0..80 {
+            if let Some(c) = self.conn(dev) && c.route() == "lan" { return Some(c) }
+            let (lan, any, addrs) = {
+                let mut m = self.mem.lock();
+                let mut a: Vec<SocketAddr> = m.near.values().filter(|n| n.0 == *dev).flat_map(|n| n.1.iter().copied()).chain(known.iter().copied()).collect();
+                if let Some(g) = &m.gateway && let Ok(ip) = g.parse() { a.push(SocketAddr::new(ip, PORT)); }
+                a.retain(|x| !tried.contains(x));
+                let any = !a.is_empty();
+                a.retain(|x| m.dialling.insert(*x));                                    // nobody else is trying these
+                (m.lan.clone()?, any, a)
+            };
+            if !any { return None }
+            if addrs.is_empty() { sleep(Duration::from_millis(100)).await; continue }
+            let r = lan.dial(&addrs, &key).await;
+            { let mut m = self.mem.lock(); for a in &addrs { m.dialling.remove(a); } }
+            match r { Ok((l, inbox)) => return self.linked(Arc::new(l), inbox), Err(e) => log::debug!("no link in this network: {e}") }
+            tried.extend(addrs);
+        }
+        None
     }
     /// A finished handshake. The key decides who it is.
     fn linked(&self, l: Arc<Link>, inbox: Inbox) -> Option<Arc<Conn>> {
@@ -190,6 +199,7 @@ impl Node {
     pub(crate) fn add_conn(&self, c: &Arc<Conn>) {
         { let mut m = self.mem.lock(); let v = m.conns.entry(c.peer).or_default(); v.retain(|x| !x.is_over() && x.number != c.number); v.push(c.clone()); }
         let _ = self.write(|t, fx| { circle::seen(t, &c.peer, self.now())?; circle_store::queue::try_now(t, &c.peer, self.now())?; fx.pump = true; fx.changed(What::People); Ok(()) });
+        self.pull_if_any(&c.peer);
         self.conn_up(c);
     }
     pub(crate) fn drop_conn(&self, c: &Arc<Conn>) {

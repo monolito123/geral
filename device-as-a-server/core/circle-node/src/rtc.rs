@@ -14,11 +14,13 @@ pub enum RtcState { /** `relayed`: through a TURN server */ Connected { relayed:
 /// One connection, from the first thought of it to its end.
 pub(crate) struct Dial {
     pub peer: Id, /** This phone made the offer. */ pub first: bool, /** It belongs to a session. */ pub session: bool, relay_only: bool, send: Vec<Media>, receive: Vec<Media>,
-    generation: u32, offer: Option<String>, answer: Option<String>, /** candidates that came before the library could take them */ early: Vec<String>, ready: bool,
+    generation: u32, offer: Option<String>, answer: Option<String>, /** candidates that came before the library could take them */ early: Vec<String>, ready: bool, /** candidates of this phone, and how often the offer has gone out */ mine: Vec<String>, sent: u32,
     channels: Arc<Channels>, pub conn: Option<Arc<Conn>>, pub relayed: bool, since: u64,
 }
 const DIAL_MS: u64 = 20_000;
 const IDLE_MS: u64 = 60_000;
+/// So long without an answer means that the other phone did not hear the offer.
+const MUTE_MS: u64 = 3_000;
 
 #[uniffi::export]
 impl Node {
@@ -29,18 +31,21 @@ impl Node {
         let (peer, first, generation, early) = {
             let mut m = self.mem.lock();
             let d = m.rtc.get_mut(&k).ok_or(missing("connection"))?;
+            d.mine.clear();
+            d.sent = 1;
             let early = if d.first { d.offer = Some(sdp.clone()); vec![] } else { (d.answer, d.ready) = (Some(sdp.clone()), true); std::mem::take(&mut d.early) };
             (d.peer, d.first, d.generation, early)
         };
         for candidate in early { self.rtc(&k, Rtc::Candidate { candidate }); }
         let z = frame::deflate(&sdp);
-        self.signal(peer, &k, generation, if first { Kind::Offer(z) } else { Kind::Answer(z) }, first.then_some(Class::Silent));
+        self.signal(peer, &k, generation, if first { Kind::Offer(z) } else { Kind::Answer(z) }, None);
+        if first { self.set_timer(Timer::Offer(k), self.now() + MUTE_MS); }
         Ok(())
     }
     /// A way to reach this phone. Empty: there are no more.
     pub fn rtc_candidate(&self, session: String, candidate: String) -> Res<()> {
         let k = id(&session)?;
-        let (peer, generation) = { let m = self.mem.lock(); let d = m.rtc.get(&k).ok_or(missing("connection"))?; (d.peer, d.generation) };
+        let (peer, generation) = { let mut m = self.mem.lock(); let d = m.rtc.get_mut(&k).ok_or(missing("connection"))?; if d.mine.len() < 40 && !candidate.is_empty() { d.mine.push(candidate.clone()); } (d.peer, d.generation) };
         self.signal(peer, &k, generation, if candidate.is_empty() { Kind::NoMoreCandidates(true) } else { Kind::Candidate(candidate) }, None);
         Ok(())
     }
@@ -88,8 +93,19 @@ impl Node {
         let circle = self.store.read(|c| Ok(circle::shared_circles(c, &peer)?.first().copied())).ok().flatten();
         self.live_soon(peer, circle, Body::Signal(pb::Signal { session_id: k.to_vec(), generation, kind: Some(kind) }), wake);
     }
+    /// No answer yet. The other phone may be asleep, or its answer was lost: a push, and everything once more.
+    pub(crate) fn offer_again(&self, k: &Id) {
+        let now = self.now();
+        let again = { let mut m = self.mem.lock(); m.rtc.get_mut(k).filter(|d| d.first && !d.ready && d.sent < 6).and_then(|d| { d.sent += 1; Some((d.peer, d.generation, d.offer.clone()?, d.mine.clone(), d.sent)) }) };
+        let Some((peer, generation, offer, mine, sent)) = again else { return };
+        // On an iPhone an alert would show a message that means nothing to its owner.
+        let android = self.store.read(|c| Ok(circle::peer(c, &peer)?.is_some_and(|p| p.platform == "android"))).unwrap_or(false);
+        self.signal(peer, k, generation, Kind::Offer(frame::deflate(&offer)), (sent == 2).then_some(if android { Class::Alert } else { Class::Silent }));
+        for c in mine { self.signal(peer, k, generation, Kind::Candidate(c), None); }
+        self.set_timer(Timer::Offer(*k), now + MUTE_MS + 1_000 * sent as u64);
+    }
     fn new_dial(&self, peer: Id, first: bool, session: bool, k: &Id, relay_only: bool, send: Vec<Media>, receive: Vec<Media>) -> Dial {
-        Dial { peer, first, session, relay_only, send, receive, generation: 0, offer: None, answer: None, early: vec![], ready: false, channels: Arc::new(Channels::new(*k, self.host.clone())), conn: None, relayed: false, since: self.now() }
+        Dial { peer, first, session, relay_only, send, receive, generation: 0, offer: None, answer: None, early: vec![], ready: false, mine: vec![], sent: 0, channels: Arc::new(Channels::new(*k, self.host.clone())), conn: None, relayed: false, since: self.now() }
     }
     /// Starts a connection from this side.
     pub(crate) fn rtc_open(&self, k: Id, peer: Id, session: bool, relay_only: bool, send: Vec<Media>, receive: Vec<Media>) {
@@ -163,6 +179,12 @@ impl Node {
         Ok(())
     }
     fn rtc_answer(&self, k: Id, peer: Id, generation: u32, sdp: String, (session, relay_only, send, receive): (bool, bool, Vec<Media>, Vec<Media>)) {
+        // The same offer again: the answer got lost on its way.
+        let lost = self.mem.lock().rtc.get(&k).filter(|d| d.peer == peer && !d.first && d.generation == generation && d.offer.as_ref() == Some(&sdp)).map(|d| (d.answer.clone().filter(|_| d.ready), d.mine.clone()));
+        if let Some((answer, mine)) = lost {
+            if let Some(a) = answer { self.signal(peer, &k, generation, Kind::Answer(frame::deflate(&a)), None); for c in mine { self.signal(peer, &k, generation, Kind::Candidate(c), None); } }
+            return
+        }
         {
             let mut m = self.mem.lock();
             match m.rtc.get_mut(&k) {

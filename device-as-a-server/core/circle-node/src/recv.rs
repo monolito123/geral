@@ -204,6 +204,11 @@ impl Node {
             Body::Escort(e) => self.on_escort(t, fx, &m, e),
             Body::IceCard(c) => self.on_ice(t, fx, &m, c),
             Body::AuditHead(h) => self.on_audit_head(t, fx, &m, h),
+            Body::CatalogQuery(q) => self.on_catalog(t, fx, &m, q),
+            Body::FileOp(o) => self.on_file_op(t, fx, &m, o),
+            Body::PreviewRequest(r) => self.on_preview(t, fx, &m, r),
+            Body::TransferOffer(o) => self.on_offer(t, fx, &m, o),
+            Body::TransferReply(r) => self.on_transfer_reply(t, fx, &m, r),
             Body::BlockRequest(r) => { let (c, id, r) = (m.conn.clone().ok_or(denied("outside a link"))?, m.env.msg_id.clone(), r.clone()); fx.then(move |n| n.answer_block(&c, &id, r)); Ok(()) }
             b => { log::debug!("nothing to do for message {}", circle_proto::kind(b)); Ok(()) }
         }

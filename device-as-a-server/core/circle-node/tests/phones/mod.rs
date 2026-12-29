@@ -11,13 +11,13 @@ fn no(why: &str) -> HostError { HostError::Failed { why: why.into() } }
 impl Host for Os {
     fn wrap(&self, plain: Vec<u8>) -> Result<Vec<u8>, HostError> { Ok([&b"box"[..], &plain].concat()) }
     fn unwrap(&self, sealed: Vec<u8>) -> Result<Vec<u8>, HostError> { sealed.strip_prefix(b"box").map(|b| b.to_vec()).ok_or(no("not sealed here")) }
-    fn event(&self, event: Event) { if std::env::var("SHOW").is_ok() { eprintln!("{:?}", event); } let w = self.wire.lock().clone(); if let Some(w) = w { w(&event); } self.events.lock().push(event); }
+    fn event(&self, event: Event) { if std::env::var("SHOW").is_ok() { eprintln!("{:?}", event); } let w = self.wire.lock().clone(); if let Some(w) = w { w(&event); } if !matches!(event, Event::Rtc { step: Rtc::Send { .. }, .. }) { self.events.lock().push(event); } }
     fn open_file(&self, os_ref: String, write: bool) -> Result<i32, HostError> {
         use std::os::fd::IntoRawFd;
         std::fs::OpenOptions::new().read(true).write(write).open(&os_ref).map(|f| f.into_raw_fd()).map_err(|e| no(&e.to_string()))
     }
-    fn new_file(&self, name: String, _mime: String, folder: String) -> Result<String, HostError> {
-        let dir = format!("{}/in/{folder}", self.dir.lock());
+    fn new_file(&self, name: String, _mime: String, root: String, folder: String) -> Result<String, HostError> {
+        let dir = if root.is_empty() { format!("{}/in/{folder}", self.dir.lock()) } else { format!("{root}/{folder}") };
         std::fs::create_dir_all(&dir).map_err(|e| no(&e.to_string()))?;
         let p = format!("{dir}/.{name}.part");
         std::fs::File::create(&p).map_err(|e| no(&e.to_string()))?;
@@ -25,7 +25,8 @@ impl Host for Os {
     }
     fn finish_file(&self, os_ref: String, keep: bool) -> Result<String, HostError> {
         if !keep { let _ = std::fs::remove_file(&os_ref); return Ok(String::new()) }
-        let done = os_ref.replace("/.", "/").trim_end_matches(".part").to_string();
+        let (dir, name) = os_ref.rsplit_once('/').unwrap();
+        let done = format!("{dir}/{}", name.trim_start_matches('.').trim_end_matches(".part"));
         std::fs::rename(&os_ref, &done).map_err(|e| no(&e.to_string()))?;
         Ok(done)
     }
@@ -38,7 +39,7 @@ impl Host for Os {
         }.map_err(|e| no(&e.to_string()))
     }
     fn thumbnail(&self, os_ref: String, _mime: String, edge_px: i32) -> Result<Vec<u8>, HostError> { Ok(format!("thumb {edge_px} {}", os_ref.rsplit('/').next().unwrap()).into_bytes()) }
-    fn preview(&self, os_ref: String, from_ms: i64, edge_px: i32, max_kbps: i32) -> Result<Vec<u8>, HostError> { Ok(format!("{from_ms} {edge_px} {max_kbps} {os_ref}").into_bytes().repeat(2000)) }
+    fn preview(&self, os_ref: String, from_ms: i64, edge_px: i32, max_kbps: i32) -> Result<Vec<u8>, HostError> { Ok(format!("{from_ms} {edge_px} {max_kbps} {os_ref}").into_bytes().repeat(5000)) }
     fn apps(&self) -> Vec<AppInfo> { (0..300).map(|i| AppInfo { package: format!("com.example.app{i}"), label: format!("App {i}"), version: "1.0".into(), bytes: 1000 * i }).collect() }
     fn diagnose(&self) -> Diagnosis { Diagnosis { disk_free: 5 << 30, disk_total: 128 << 30, ram_free: 1 << 30, ram_total: 8 << 30, os: "Android 16".into(), model: "Test".into(), net: "Wi-Fi".into(), uptime_h: 7 } }
     fn change_setting(&self, setting: Setting, value: i32) -> Outcome { self.settings.lock().push((setting, value)); match setting { Setting::Brightness | Setting::Volume => Outcome::Done, _ => Outcome::PanelShown } }
@@ -116,14 +117,14 @@ impl TestPhone {
     pub fn spot(&self, of: &TestPhone) -> Option<Spot> { let d = of.device(); self.node.map(self.circle().id).unwrap().into_iter().find(|s| s.device == d) }
 }
 /// A stand-in for the WebRTC library: joins the data channels of two phones in memory, in order.
-pub struct Wires { pub cut: Arc<std::sync::atomic::AtomicBool>, pub relayed: Arc<std::sync::atomic::AtomicBool>, pub made: Arc<Mutex<Vec<String>>> }
+pub struct Wires { pub cut: Arc<std::sync::atomic::AtomicBool>, pub relayed: Arc<std::sync::atomic::AtomicBool>, pub made: Arc<Mutex<Vec<String>>>, /** a slow line: about 3 MB/s */ pub slow: Arc<std::sync::atomic::AtomicBool> }
 pub fn wires(phones: &[&TestPhone]) -> Wires {
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     struct End { offer: (usize, String), answer: Option<(usize, String)>, up: bool }
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(usize, String, Rtc)>();
     for (i, p) in phones.iter().enumerate() { let tx = tx.clone(); *p.os.wire.lock() = Some(Arc::new(move |e: &Event| if let Event::Rtc { session, step } = e { let _ = tx.send((i, session.clone(), step.clone())); })); }
-    let w = Wires { cut: Arc::new(AtomicBool::new(false)), relayed: Arc::new(AtomicBool::new(false)), made: Arc::default() };
-    let (cut, relayed, made, oss) = (w.cut.clone(), w.relayed.clone(), w.made.clone(), phones.iter().map(|p| p.os.clone()).collect::<Vec<_>>());
+    let w = Wires { cut: Arc::new(AtomicBool::new(false)), relayed: Arc::new(AtomicBool::new(false)), made: Arc::default(), slow: Arc::new(AtomicBool::new(false)) };
+    let (cut, relayed, made, slow, oss) = (w.cut.clone(), w.relayed.clone(), w.made.clone(), w.slow.clone(), phones.iter().map(|p| p.os.clone()).collect::<Vec<_>>());
     let sdp = || format!("v=0\r\na=fingerprint:sha-256 {}\r\n", circle_proto::ids::random::<32>().iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"));
     tokio::spawn(async move {
         let mut ends: HashMap<String, End> = HashMap::new();
@@ -154,6 +155,7 @@ pub fn wires(phones: &[&TestPhone]) -> Wires {
                     for i in [b, e.offer.0] { if let Some(n) = node(i) { let _ = n.rtc_state(s.clone(), RtcState::Connected { relayed: relayed.load(Relaxed) }); } }
                 }
                 Rtc::Send { channel, data } => {
+                    if data.len() > 10_000 && slow.load(Relaxed) { tokio::time::sleep(Duration::from_millis(5)).await; }
                     let Some(e) = ends.get(&s).filter(|e| e.up && !cut.load(Relaxed)) else { continue };
                     let other = if e.offer.0 == who { e.answer.as_ref().unwrap().0 } else { e.offer.0 };
                     if let Some(o) = node(other) { let _ = o.rtc_message(s.clone(), channel, data); }
@@ -176,6 +178,23 @@ impl TestPhone {
         self.node.finish_grant(d.id, d.to_sign.iter().map(|m| self.co_sign(m)).collect()).unwrap();
     }
 }
+/// The phones share a Wi-Fi that their owners trust, and see each other's announcements.
+pub async fn same_wifi(phones: &[&TestPhone]) {
+    for p in phones { p.os.events.lock().retain(|e| !matches!(e, Event::Advertise { .. })); p.node.network(Net::Wifi, true, None); }
+    let mut ads = vec![];
+    for p in phones { ads.push(p.wait_event("announcement", |e| if let Event::Advertise { advert: Some(a) } = e { Some(a.clone()) } else { None }).await); }
+    for (i, p) in phones.iter().enumerate() { for (j, a) in ads.iter().enumerate() { if i != j { p.node.lan_found(Found { name: a.name.clone(), addresses: vec![format!("127.0.0.1:{}", a.port)], txt: a.txt.clone() }); } } }
+}
+impl TestPhone {
+    /// A file on this phone, with bytes that can be recognised.
+    pub fn file(&self, path: &str, bytes: usize, seed: u8) -> String {
+        let p = format!("{}/disk/{path}", self.cfg.dir);
+        std::fs::create_dir_all(p.rsplit_once('/').unwrap().0).unwrap();
+        std::fs::write(&p, content(bytes, seed)).unwrap();
+        p
+    }
+}
+pub fn content(bytes: usize, seed: u8) -> Vec<u8> { (0..bytes).map(|i| (i as u32).wrapping_mul(2_654_435_761).rotate_left(seed as u32 % 31).to_le_bytes()[1] ^ seed).collect() }
 pub fn right(scope: &str) -> Right { Right { scope: scope.into(), ..Default::default() } }
 struct Print;
 impl log::Log for Print {

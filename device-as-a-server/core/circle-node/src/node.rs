@@ -2,7 +2,7 @@
 //!
 //! Order of locks: database first, then `follow`, then `mem`. The database is never touched while one of the others
 //! is held, and the phone is never called while any is held, because its answer may come from another thread that waits for them.
-use crate::{api::*, links::Conn, position::{Follow, Watcher}, recv::Late, rtc::Dial, safety::OwnSos, sessions::Session};
+use crate::{api::*, files::Usage, links::Conn, position::{Follow, Watcher}, recv::Late, rtc::Dial, safety::OwnSos, sessions::Session};
 use circle_crypto::nostr::prelude::{EventId, Keys};
 use circle_net::{dial::Web, relay::{Incoming, Pool}};
 use circle_proto::{token::Claims, Id};
@@ -36,7 +36,7 @@ pub(crate) enum Timer {
     Pump, Sort, Shred, Daily, Join, Relays, Forget, Advert, Gateway,
     Heartbeat, History, Blind, SharingEnd, Watching, LiveEnd,
     SosCount, SosUpdate, /** nobody has answered */ SosQuiet, Escort(Id),
-    /** unused connections */ Idle, Session(Id),
+    /** unused connections */ Idle, /** unanswered */ Offer(Id), Session(Id), /** open files and previews */ Files, Transfers,
 }
 impl Timer {
     /// For these the phone must be woken at the exact time.
@@ -52,10 +52,11 @@ pub(crate) struct Mem {
     pub catching: HashSet<String>, pub caught: HashMap<String, u64>, pub late: Vec<Late>, pub waiting: VecDeque<Late>, pub read: Vec<(Keys, EventId)>,
     pub flying: usize, pub pushed: HashSet<Id>,
     pub acks: HashMap<Id, oneshot::Sender<()>>, pub asks: HashMap<Id, (Id, oneshot::Sender<circle_proto::Body>)>, pub asked: HashMap<(Id, &'static str), u64>,
-    pub conns: HashMap<Id, Vec<Arc<Conn>>>, pub lan: Option<Arc<circle_net::link::Lan>>, pub near: HashMap<String, (Id, Vec<std::net::SocketAddr>)>, pub dialling: HashSet<Id>, pub trusted_net: bool, pub gateway: Option<String>,
+    pub conns: HashMap<Id, Vec<Arc<Conn>>>, pub lan: Option<Arc<circle_net::link::Lan>>, pub near: HashMap<String, (Id, Vec<std::net::SocketAddr>)>, pub dialling: HashSet<std::net::SocketAddr>, pub trusted_net: bool, pub gateway: Option<String>,
     pub parts: HashMap<[u8; 8], BTreeMap<u32, circle_proto::pb::JoinReply>>,
     pub watchers: HashMap<Id, Watcher>, pub watching: HashSet<Id>, pub slot_soon: bool, pub slot_at: HashMap<Id, u64>, pub own_sos: Option<OwnSos>, pub sos_relayed: u64,
     pub rtc: HashMap<Id, Dial>, pub early: HashMap<Id, Vec<String>>, pub turn: Option<(IceServer, u64)>, pub sessions: HashMap<Id, Session>, pub drafts: HashMap<Id, (Vec<Claims>, u64)>, pub monitor_until: u64, pub zone_min: i64,
+    pub files: HashMap<String, (Arc<std::fs::File>, u64)>, /** previews waiting to be fetched: for whom, bytes, since when */ pub pieces: HashMap<Id, (Id, Arc<Vec<u8>>, u64)>, pub usage: HashMap<Id, Usage>, pub wanted: HashMap<(Id, Vec<u8>), u64>, pub pulling: HashSet<Id>, pub pulls: u32, pub hashing: bool, pub shown: u64, pub space: Option<(u64, u64)>,
 }
 impl Mem {
     /// Runs something at most once per `every` and phone.
@@ -183,6 +184,7 @@ impl Node {
         self.daily()?;
         self.resume_safety()?;
         self.resume_joins()?;
+        self.resume_transfers();
         self.refresh_gateway(false);
         self.refresh_wants();
         self.refresh_lan();
@@ -228,7 +230,10 @@ impl Node {
             Timer::SosQuiet => self.sos_unanswered(),
             Timer::Escort(k) => self.escort_due(&k),
             Timer::Idle => { self.close_idle(); Ok(()) }
+            Timer::Offer(k) => { self.offer_again(&k); Ok(()) }
             Timer::Session(k) => { self.session_timer(&k); Ok(()) }
+            Timer::Files => { self.tidy_files(); Ok(()) }
+            Timer::Transfers => { self.resume_transfers(); Ok(()) }
         };
         if let Err(e) = r { log::warn!("{t:?}: {e}"); }
     }
@@ -249,6 +254,11 @@ impl Node {
     pub(crate) fn go(&self, f: impl Future<Output = ()> + Send + 'static) {
         let mut over = self.over.subscribe();
         self.rt.spawn(async move { tokio::select! { _ = over.wait_for(|x| *x) => {}, _ = f => {} } });
+    }
+    /// Work that may take a while, away from the threads that serve everything else.
+    pub(crate) async fn blocking<T: Send + 'static>(&self, f: impl FnOnce(&Node) -> Res<T> + Send + 'static) -> Res<T> {
+        let n = self.arc();
+        self.rt.spawn_blocking(move || f(&n)).await.map_err(|e| Fail::Storage { why: e.to_string() })?
     }
     pub(crate) fn enter(&self) -> tokio::runtime::EnterGuard<'_> { self.rt.enter() }
     pub(crate) fn kick(&self) { self.pump.notify_one(); }

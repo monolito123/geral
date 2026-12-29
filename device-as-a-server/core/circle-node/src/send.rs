@@ -24,6 +24,11 @@ impl Post {
     pub fn ttl(mut self, s: u32) -> Self { self.ttl_s = s; self }
 }
 
+/// Where an answer goes when the work goes on after the message has been handled.
+#[derive(Clone)]
+pub(crate) struct Back { pub to: Id, circle: Option<Id>, question: Vec<u8>, conn: Option<Arc<Conn>> }
+impl Msg<'_> { pub fn back(&self) -> Back { Back { to: *self.dev(), circle: self.circle, question: self.env.msg_id.clone(), conn: self.conn.clone() } } }
+
 /// A message on its way, with the copy for the process that a push wakes.
 struct Parcel { out: Out, frame: pb::Frame, push: Option<(pb::PushHandle, Class, Vec<u8>)> }
 
@@ -165,9 +170,10 @@ impl Node {
         r
     }
     /// Answers a question on the way it came, or through the relays.
-    pub(crate) fn answer(&self, m: &Msg, body: Body) {
-        let env = pb::Envelope { reply_to: m.env.msg_id.clone(), ..pb::Envelope::new(m.circle, m.now, 90, body) };
-        let (n, to, conn) = (self.arc(), *m.dev(), m.conn.clone());
+    pub(crate) fn answer(&self, m: &Msg, body: Body) { self.reply(&m.back(), body); }
+    pub(crate) fn reply(&self, b: &Back, body: Body) {
+        let env = pb::Envelope { reply_to: b.question.clone(), ..pb::Envelope::new(b.circle, self.now(), 90, body) };
+        let (n, to, conn) = (self.arc(), b.to, b.conn.clone());
         self.go(async move { if let Some(c) = conn && c.envelope(&env).await.is_ok() { return } n.live_env(&to, env, None).await; });
     }
     /// Passed on at once or not at all. With `wake`, a sleeping phone is woken and the message repeated.

@@ -540,7 +540,11 @@ CREATE TABLE transfer (
   via           TEXT    CHECK (via IN ('lan','p2p','turn')),
   created_at    INTEGER NOT NULL,
   finished_at   INTEGER,
-  error         TEXT
+  error         TEXT,
+  group_id      BLOB    CHECK (group_id IS NULL OR length(group_id) = 16),  -- files that were sent together
+  folder        TEXT    NOT NULL DEFAULT '',                     -- place inside the destination, without '..'
+  group_files   INTEGER NOT NULL DEFAULT 1,
+  asked         INTEGER NOT NULL DEFAULT 0                       -- 1 = made by the other side, with a permission
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE transfer_block (                                    -- expected hash of each block

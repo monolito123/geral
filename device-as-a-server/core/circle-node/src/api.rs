@@ -219,8 +219,9 @@ pub trait Host: Send + Sync {
     fn event(&self, event: Event);
     /// A file descriptor that belongs to the core from then on.
     fn open_file(&self, os_ref: String, write: bool) -> Result<i32, HostError>;
-    /// A new hidden file for something that is about to arrive. Returns its reference.
-    fn new_file(&self, name: String, mime: String, folder: String) -> Result<String, HostError>;
+    /// A new hidden file for something that is about to arrive, in one of the shared folders (`root`) or, if that is
+    /// empty, where received files go. `folder` is a path below it. Returns the reference.
+    fn new_file(&self, name: String, mime: String, root: String, folder: String) -> Result<String, HostError>;
     /// Makes a received file visible, or throws it away. Returns the final reference.
     fn finish_file(&self, os_ref: String, keep: bool) -> Result<String, HostError>;
     /// May ask the owner on the screen before it returns. A new folder is made inside `os_ref`; returns the new reference.
