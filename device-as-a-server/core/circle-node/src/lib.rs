@@ -4,6 +4,7 @@ uniffi::setup_scaffolding!("circle");
 
 mod api;
 mod consent;
+mod device;
 mod files;
 mod later;
 mod links;
@@ -15,6 +16,7 @@ mod recv;
 mod rtc;
 mod safety;
 mod sessions;
+mod share;
 mod send;
 
 pub use api::*;
@@ -24,7 +26,9 @@ pub use people::*;
 pub use places::*;
 pub use position::*;
 pub use consent::*;
+pub use device::{RemoteDiagnosis, WipeOrder};
 pub use files::{FileItem, FileQuery, FolderKind, OutFile, RemoteFile, RemotePage, SharedFolder, TransferInfo, TransferState};
 pub use rtc::RtcState;
 pub use safety::*;
 pub use sessions::{PastSession, SessionInfo, SessionPhase};
+pub use share::*;

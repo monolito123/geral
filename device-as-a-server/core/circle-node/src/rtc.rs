@@ -98,9 +98,8 @@ impl Node {
         let now = self.now();
         let again = { let mut m = self.mem.lock(); m.rtc.get_mut(k).filter(|d| d.first && !d.ready && d.sent < 6).and_then(|d| { d.sent += 1; Some((d.peer, d.generation, d.offer.clone()?, d.mine.clone(), d.sent)) }) };
         let Some((peer, generation, offer, mine, sent)) = again else { return };
-        // On an iPhone an alert would show a message that means nothing to its owner.
-        let android = self.store.read(|c| Ok(circle::peer(c, &peer)?.is_some_and(|p| p.platform == "android"))).unwrap_or(false);
-        self.signal(peer, k, generation, Kind::Offer(frame::deflate(&offer)), (sent == 2).then_some(if android { Class::Alert } else { Class::Silent }));
+        let class = self.urgent_class(&peer);
+        self.signal(peer, k, generation, Kind::Offer(frame::deflate(&offer)), (sent == 2).then_some(class));
         for c in mine { self.signal(peer, k, generation, Kind::Candidate(c), None); }
         self.set_timer(Timer::Offer(*k), now + MUTE_MS + 1_000 * sent as u64);
     }

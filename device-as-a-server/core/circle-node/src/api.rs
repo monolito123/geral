@@ -78,7 +78,7 @@ pub enum NoticeKind {
     EscortStarted, EscortArrived, EscortDue, EscortOverdue, EscortCancelled,
     ClipArrived, LinkArrived, SettingChanged, Rang, Locked, WipeAsked,
     FileOffered, FileArrived, FileSent, FileFailed,
-    AccessGranted, AccessEnded, AccessExpires, SessionRefused, SessionEnded, FirstUse, NightUse, BulkCopy, WrongCode, WeeklySummary, AuditBroken,
+    AccessGranted, AccessEnded, AccessExpires, SessionRefused, SessionEnded, FirstUse, NightUse, BulkCopy, WrongCode, WeeklySummary, AuditBroken, /** someone else still receives this phone's notifications */ StillMirrored,
 }
 
 /// One notification. `key` replaces an older one with the same key; `gone` removes it.
@@ -167,6 +167,8 @@ pub enum Event {
     /// Names of those who watch the live position.
     Watched { by: Vec<String> },
     Mirror { notif: Mirrored },
+    /// Put this on the clipboard: it was copied on the owner's other phone.
+    Paste { clip: crate::share::ClipInfo },
     Ring { on: bool, seconds: i32, flash: bool, by: String },
     Lock { message: String, by: String },
     /// Destroy the hardware key first, then the files.

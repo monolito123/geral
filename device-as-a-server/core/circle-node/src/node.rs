@@ -57,6 +57,7 @@ pub(crate) struct Mem {
     pub watchers: HashMap<Id, Watcher>, pub watching: HashSet<Id>, pub slot_soon: bool, pub slot_at: HashMap<Id, u64>, pub own_sos: Option<OwnSos>, pub sos_relayed: u64,
     pub rtc: HashMap<Id, Dial>, pub early: HashMap<Id, Vec<String>>, pub turn: Option<(IceServer, u64)>, pub sessions: HashMap<Id, Session>, pub drafts: HashMap<Id, (Vec<Claims>, u64)>, pub monitor_until: u64, pub zone_min: i64,
     pub files: HashMap<String, (Arc<std::fs::File>, u64)>, /** previews waiting to be fetched: for whom, bytes, since when */ pub pieces: HashMap<Id, (Id, Arc<Vec<u8>>, u64)>, pub usage: HashMap<Id, Usage>, pub wanted: HashMap<(Id, Vec<u8>), u64>, pub pulling: HashSet<Id>, pub pulls: u32, pub hashing: bool, pub shown: u64, pub space: Option<(u64, u64)>,
+    /** own notifications that were mirrored: the phone's key and when */ pub notes: HashMap<Id, (String, u64)>, pub notes_at: Vec<u64>, pub last_clip: [u8; 32],
 }
 impl Mem {
     /// Runs something at most once per `every` and phone.

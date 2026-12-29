@@ -26,6 +26,16 @@ pub(crate) struct Late { at: u64, frame: pb::Frame, mail: Option<(Keys, EventId)
 #[derive(PartialEq, Debug)]
 enum Taken { Done, /** The key or the sender is not known yet. */ Wait, Bad }
 
+#[uniffi::export]
+impl Node {
+    /// The sealed message inside a push, as it came (base64). Notices follow as events. Call `sync` afterwards if there is time.
+    pub fn on_push(&self, message: String) {
+        use base64::Engine;
+        let Some(f) = base64::engine::general_purpose::STANDARD.decode(message).ok().and_then(|b| pb::Frame::decode(b.as_slice()).ok()) else { return };
+        self.take(&f, &Via::Push);
+    }
+}
+
 const SORT_MS: u64 = 3_000;
 const WAITING: usize = 200;
 
@@ -204,6 +214,18 @@ impl Node {
             Body::Escort(e) => self.on_escort(t, fx, &m, e),
             Body::IceCard(c) => self.on_ice(t, fx, &m, c),
             Body::AuditHead(h) => self.on_audit_head(t, fx, &m, h),
+            Body::Clip(c) => self.on_clip(t, fx, &m, c),
+            Body::Url(u) => self.on_url(t, fx, &m, u),
+            Body::Notif(n) => self.on_notif(t, fx, &m, n),
+            Body::NotifAction(a) => self.on_notif_action(t, fx, &m, a),
+            Body::SmsPage(q) => self.on_sms_page(t, fx, &m, q),
+            Body::SmsSend(s) => self.on_sms_send(t, fx, &m, s),
+            Body::Ring(r) => self.on_ring(t, fx, &m, r),
+            Body::Lock(l) => self.on_lock(t, fx, &m, l),
+            Body::VaultWipe(w) => self.on_wipe(t, fx, &m, w),
+            Body::Setting(s) => self.on_setting(t, fx, &m, s),
+            Body::Diag(_) => self.on_diag(t, fx, &m),
+            Body::AppList(_) => self.on_app_list(t, fx, &m),
             Body::CatalogQuery(q) => self.on_catalog(t, fx, &m, q),
             Body::FileOp(o) => self.on_file_op(t, fx, &m, o),
             Body::PreviewRequest(r) => self.on_preview(t, fx, &m, r),

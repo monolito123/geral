@@ -267,7 +267,7 @@ impl Node {
     // -------------------------------------------------------------- the membership log
     fn change(&self, circle: &str, op: Op) -> Res<()> { let (me, k) = (self.me()?, id(circle)?); self.write_sync(|t, fx| self.enact(t, fx, &me, &k, op)) }
     /// Writes one entry and tells everyone, first of all those it removes.
-    fn enact(&self, t: &Db, fx: &mut Fx, me: &Me, circle: &Id, op: Op) -> Res<()> {
+    pub(crate) fn enact(&self, t: &Db, fx: &mut Fx, me: &Me, circle: &Id, op: Op) -> Res<()> {
         let mut all = circle::entries(t, circle)?;
         let (e, next) = log::append(&me.sign, &all, self.now(), op)?;
         for p in circle::peers_of_circle(t, circle)?.iter().filter(|p| !next.devices.contains_key(&p.device_id)) {

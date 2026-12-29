@@ -246,6 +246,11 @@ impl Node {
             let Some(p) = circle::peer(t, &g.holder)? else { continue };
             fx.notify(Notice { who: circle::name_of(t, &p.user_id)?.unwrap_or_default().0, user: hex(&p.user_id), device: hex(&g.holder), what: g.scopes.keys().cloned().collect::<Vec<_>>().join(" "), number: g.expires_at as i64, ..Notice::new(NoticeKind::AccessExpires, Level::Quiet, format!("expires:{}", hex(&g.id)), now) });
         }
+        // Notifications carry other people's words, so sharing them with somebody else is called to mind every day.
+        for d in grants::holders(t, "notif.read", now)? {
+            let Some(p) = circle::peer(t, &d)?.filter(|p| p.user_id != me.user) else { continue };
+            fx.notify(Notice { who: circle::name_of(t, &p.user_id)?.unwrap_or_default().0, user: hex(&p.user_id), device: hex(&d), ..Notice::new(NoticeKind::StillMirrored, Level::Quiet, format!("mirrored:{}", hex(&d)), now) });
+        }
         let since = misc::get::<u64>(t, "summary")?.unwrap_or(0);
         if since + 7 * DAY <= now {
             misc::set(t, "summary", &now)?;
