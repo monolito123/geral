@@ -1,7 +1,7 @@
 # The shared core, the push gateway and the test lab. The apps in android/ and ios/ build on core/circle-ffi.
 [workspace]
 resolver = "3"
-members = ["core/circle-proto", "core/circle-crypto", "core/circle-store"]
+members = ["core/circle-proto", "core/circle-crypto", "core/circle-store", "core/circle-engine"]
 exclude = ["stack", "boundary", "message-size"]
 
 [workspace.package]
@@ -56,6 +56,9 @@ zeroize = "1.9"
 
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.dev.package.circle-engine]
+opt-level = 2
 
 [profile.dev.package."*"]
 opt-level = 2

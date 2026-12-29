@@ -53,21 +53,23 @@ def padded(fixes):
 
 def engine(fixes, wifi_on=True):
     s, since, good, n, delays, true_change, run = fixes[0][5], None, 0, 0, [], None, 0
-    prev, moved_at, track = fixes[0][5], -1e9, Track()
+    prev, moved, proof, track = fixes[0][5], [], -1e9, Track()
     for t, d, acc, still, wifi, tr, z in fixes:
         if tr != prev: true_change, prev = t, tr
         run = 0 if still else run + 1 if t else 1
-        if run >= 2: moved_at = t                                                          # two readings in a row = real motion
+        if not still: moved = moved[-3:] + [t]
+        if len(moved) == 4 and t - moved[0] < 300: proof = t                               # four moving readings in five minutes = real motion
         d = float(np.hypot(*track.update(t, z, acc, 'still' if run < 2 else 'car')))       # fence sees the filtered position
+        if track.moved: proof, track.moved = t, False                                      # the position itself proves it
         if acc > 100: continue                                                             # gate 1: too vague to judge
         if s:
-            want = d - acc > R + PAD and not (wifi_on and wifi) and t - moved_at < 300       # leaving needs motion and no home Wi-Fi
+            want = d - acc > R + PAD and not (wifi_on and wifi); fresh = 300
             need = EXIT_S
         else:
-            want = d + 0.5 * acc < R or (wifi_on and wifi); need = 0 if (wifi_on and wifi) else ENTER_S
+            want = d + 0.5 * acc < R or (wifi_on and wifi); need = 0 if (wifi_on and wifi) else ENTER_S; fresh = 1800
         if not want: since, good = None, 0; continue
         good += 1; since = t if since is None else since
-        if t - since >= need and good >= (1 if need == 0 else 3):
+        if t - since >= need and good >= (1 if need == 0 else 3) and (need == 0 or t - proof < fresh):   # nobody arrives or leaves without moving
             s, since, good, n = not s, None, 0, n + 1
             if true_change is not None: delays.append(t - true_change); true_change = None
     return n, delays

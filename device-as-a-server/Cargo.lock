@@ -364,6 +364,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "circle-engine"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "circle-proto"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,12 @@
+[package]
+name = "circle-engine"
+description = "Decides what positions, movements and sensor readings mean. No I/O, no clock of its own"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -7,7 +7,7 @@ class Track:
     GATE = 13.8                                    # chi-square, 2 degrees of freedom, 99.9 %
     Q = {"still": 0.02, "walk": 0.6, "bike": 1.2, "car": 3.0}   # process noise, m/s^2
 
-    def __init__(s): s.x = None; s.odd = []; s.anchor = None; s.w = 0.0; s.shown = None
+    def __init__(s): s.x = None; s.odd = []; s.far = []; s.moved = False; s.anchor = None; s.w = 0.0; s.shown = None
 
     def publish(s, t, z, acc, activity):
         """What the circle sees: a parked phone does not twitch on the map."""
@@ -20,7 +20,11 @@ class Track:
         r = max(acc, 3.0) ** 2 / 2.3               # 68 % radius -> per-axis variance
         if activity == "still":                    # stationary lock: weighted mean, no drift
             if s.anchor is None: s.anchor, s.w = (np.array(s.x[:2]) if s.x is not None else z.copy()), 1 / r
-            if np.linalg.norm(z - s.anchor) < 3 * math.sqrt(2 * r): s.w += 1 / r; s.anchor = s.anchor + (z - s.anchor) / (r * s.w)
+            near = 3 * math.sqrt(2 * r)
+            if np.linalg.norm(z - s.anchor) < near: s.w += 1 / r; s.anchor = s.anchor + (z - s.anchor) / (r * s.w); s.far = []
+            else:                                  # moved while switched off: agreeing fixes far away, or a quarter of an hour of them
+                s.far = [o for o in s.far if np.linalg.norm(z - o[1]) < near] + [(t, z)]
+                if len(s.far) >= 3 and (np.linalg.norm(z - s.anchor) > 500 or t - s.far[0][0] > 900): s.anchor, s.w, s.far, s.moved = z.copy(), 1 / r, [], True
             s.t = t; return s.anchor
         if s.x is None or s.anchor is not None:    # first fix, or movement starts from the anchor
             p0 = s.anchor if s.anchor is not None else z
