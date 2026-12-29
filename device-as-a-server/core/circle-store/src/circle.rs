@@ -66,7 +66,8 @@ pub fn save_state(c: &Db, s: &State, me: (&Id, &Id), now: u64) -> Result<Change>
         c.execute("INSERT INTO peer_device (device_id, user_id, label, platform, sign_pk, dh_pk, hw_pk, cert, features) VALUES (?,?,?,?,?,?,?,?,?)
                    ON CONFLICT DO UPDATE SET revoked_at = NULL",
             params![d, k.user_id, k.label, k.platform, k.sign_pk, k.dh_pk, k.hw_pk, k.signed.encode_to_vec(), k.features as i64])?;
-        if known.is_none() {
+        if known != Some(true) {
+            for t in ["ratchet_session", "peer_endpoint"] { c.execute(&format!("DELETE FROM {t} WHERE device_id = ?"), [d])?; }
             if x.fallback_key.len() == 32 { set_endpoint(c, d, "fallback_key", &x.fallback_key, 0, 0, None)?; }
             if x.inbox_pk.len() == 32 { set_endpoint(c, d, "inbox_pk", &x.inbox_pk, 0, 0, None)?; }
         }
@@ -108,10 +109,15 @@ pub fn choose_secret(c: &Db, circle: &Id, entry: &[u8; 32], author: &Id) -> Resu
     c.execute("UPDATE circle SET epoch_secret = ? WHERE circle_id = ?", params![best.unwrap_or([0; 32]), circle])?;
     Ok(best.is_some())
 }
-/// The secret of the epoch and recent earlier ones: a phone that has not heard of the change still reports under the old one.
-pub fn recent_secrets(c: &Db, circle: &Id) -> Result<Vec<[u8; 32]>> {
+/// The secret of the epoch, and for two days the one before it: a phone that has not heard of the change still reports
+/// under the old one. The first is the one to use for sending, even if the newest has not arrived yet.
+pub fn recent_secrets(c: &Db, circle: &Id, now: u64) -> Result<Vec<[u8; 32]>> {
     let mut v: Vec<[u8; 32]> = rows(c, "SELECT epoch_secret FROM circle WHERE circle_id = ? AND epoch_secret <> zeroblob(32)", [circle], |r| r.get(0))?;
-    for s in rows(c, "SELECT secret FROM epoch_secret WHERE circle_id = ? ORDER BY received_at DESC LIMIT 3", [circle], |r| r.get(0))? { if !v.contains(&s) { v.push(s); } }
+    let mut newer = i64::MAX;
+    for (s, at) in rows(c, "SELECT secret, received_at FROM epoch_secret WHERE circle_id = ? ORDER BY received_at DESC LIMIT 5", [circle], |r| Ok((r.get(0)?, r.get::<_, i64>(1)?)))? {
+        if !v.contains(&s) && (v.is_empty() || newer > now as i64 - 2 * 86_400_000) { v.push(s); }
+        newer = at;
+    }
     Ok(v)
 }
 
@@ -126,14 +132,26 @@ pub fn name_of(c: &Db, user: &Id) -> Result<Option<(String, bool)>> {
 pub fn set_verified(c: &Db, user: &Id, at: Option<u64>) -> Result<()> { c.execute("UPDATE member SET verified_at = ? WHERE user_id = ?", params![at.map(|a| a as i64), user])?; Ok(()) }
 pub fn set_blocked(c: &Db, user: &Id, at: Option<u64>) -> Result<()> { c.execute("UPDATE member SET blocked_at = ? WHERE user_id = ?", params![at.map(|a| a as i64), user])?; Ok(()) }
 pub fn is_blocked(c: &Db, user: &Id) -> Result<bool> { Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM member WHERE user_id = ? AND blocked_at IS NOT NULL)", [user], |r| r.get(0))?) }
-pub fn set_sharing(c: &Db, user: &Id, mode: &str, until: Option<u64>) -> Result<()> {
-    c.execute("UPDATE member SET sharing = ?, sharing_until = ? WHERE user_id = ?", params![mode, until.map(|u| u as i64), user])?;
+/// What a person shares with one circle: "precise", "city" or "paused".
+pub fn set_sharing(c: &Db, circle: &Id, user: &Id, mode: &str, until: Option<u64>, bot: bool) -> Result<()> {
+    c.execute("UPDATE member SET sharing = ?, sharing_until = ?, bot_where = ? WHERE circle_id = ? AND user_id = ?", params![mode, until.map(|u| u as i64), bot, circle, user])?;
     Ok(())
 }
-/// The mode of a person right now; a temporary one ends by itself.
-pub fn sharing(c: &Db, user: &Id, now: u64) -> Result<(String, Option<i64>)> {
-    let r: Option<(String, Option<i64>)> = opt(c.query_row("SELECT sharing, sharing_until FROM member WHERE user_id = ? AND removed_at IS NULL LIMIT 1", [user], |r| Ok((r.get(0)?, r.get(1)?))))?;
-    Ok(match r { Some((m, Some(u))) if u <= now as i64 && m != "precise" => ("precise".into(), None), Some(x) => x, None => ("precise".into(), None) })
+const MODE: &str = "CASE WHEN sharing <> 'precise' AND sharing_until <= ?1 THEN 'precise' ELSE sharing END";
+/// The mode right now; a temporary one ends by itself.
+pub fn sharing(c: &Db, circle: &Id, user: &Id, now: u64) -> Result<(String, Option<u64>, bool)> {
+    Ok(opt(c.prepare_cached(&format!("SELECT {MODE}, CASE WHEN sharing_until > ?1 THEN sharing_until END, bot_where FROM member WHERE circle_id = ?2 AND user_id = ?3"))?
+        .query_row(params![now as i64, circle, user], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?.map(|u| u as u64), r.get(2)?))))?.unwrap_or(("precise".into(), None, false)))
+}
+/// What `viewer` may see of `me`: the most open mode of the circles both belong to. "paused" if there is none.
+pub fn mode_towards(c: &Db, me: &Id, viewer: &Id, now: u64) -> Result<String> {
+    let v: Vec<String> = rows(c, &format!("SELECT {MODE} FROM member WHERE user_id = ?2 AND removed_at IS NULL AND circle_id IN
+        (SELECT m.circle_id FROM member m JOIN circle k USING (circle_id) WHERE m.user_id = ?3 AND m.removed_at IS NULL AND k.left_at IS NULL)"), params![now as i64, me, viewer], |r| r.get(0))?;
+    Ok(["precise", "city"].into_iter().find(|m| v.iter().any(|x| x == m)).unwrap_or("paused").into())
+}
+/// When the next temporary mode of a person ends.
+pub fn sharing_ends(c: &Db, user: &Id, now: u64) -> Result<Option<u64>> {
+    Ok(c.query_row("SELECT min(sharing_until) FROM member WHERE user_id = ? AND sharing <> 'precise' AND sharing_until > ?", params![user, now as i64], |r| r.get::<_, Option<i64>>(0))?.map(|t| t as u64))
 }
 
 fn peer_row(r: &rusqlite::Row) -> rusqlite::Result<Peer> {
@@ -207,13 +225,15 @@ pub fn relays(c: &Db) -> Result<Vec<(String, u64)>> { rows(c, "SELECT DISTINCT r
 pub fn circle_relays(c: &Db, circle: &Id) -> Result<Vec<String>> { rows(c, "SELECT url FROM relay WHERE circle_id = ? ORDER BY url", [circle], |r| r.get(0)) }
 pub fn relay_read(c: &Db, url: &str, newest_s: u64) -> Result<()> { c.execute("UPDATE relay SET since = max(since, ?), ok_streak = ok_streak + 1 WHERE url = ?", params![newest_s as i64, url])?; Ok(()) }
 
-pub struct OpenInvite { pub secret: [u8; 32], pub circle: Id, pub role: String, pub in_person: bool, pub expires_at: u64 }
+#[derive(Clone, Debug)]
+pub struct OpenInvite { pub secret: [u8; 32], pub circle: Id, pub role: String, pub in_person: bool, pub own_phone: bool, pub expires_at: u64, pub used_by: Option<Id> }
 pub fn add_invite(c: &Db, i: &OpenInvite) -> Result<()> {
-    c.execute("INSERT INTO invite (secret, circle_id, role, in_person, expires_at) VALUES (?,?,?,?,?)", params![i.secret, i.circle, i.role, i.in_person, i.expires_at as i64])?;
+    c.execute("INSERT INTO invite (secret, circle_id, role, in_person, own_phone, expires_at) VALUES (?,?,?,?,?,?)", params![i.secret, i.circle, i.role, i.in_person, i.own_phone, i.expires_at as i64])?;
     Ok(())
 }
+/// Used ones stay listed until they expire, because the new phone may ask again if the answer got lost.
 pub fn open_invites(c: &Db, now: u64) -> Result<Vec<OpenInvite>> {
-    rows(c, "SELECT secret, circle_id, role, in_person, expires_at FROM invite WHERE expires_at > ? AND used_by IS NULL", [now as i64], |r| Ok(OpenInvite { secret: r.get(0)?, circle: r.get(1)?, role: r.get(2)?, in_person: r.get(3)?, expires_at: r.get::<_, i64>(4)? as u64 }))
+    rows(c, "SELECT secret, circle_id, role, in_person, own_phone, expires_at, used_by FROM invite WHERE expires_at > ?", [now as i64], |r| Ok(OpenInvite { secret: r.get(0)?, circle: r.get(1)?, role: r.get(2)?, in_person: r.get(3)?, own_phone: r.get(4)?, expires_at: r.get::<_, i64>(5)? as u64, used_by: r.get(6)? }))
 }
 /// False if someone else used the invitation first.
 pub fn use_invite(c: &Db, secret: &[u8; 32], by: &Id) -> Result<bool> { Ok(c.execute("UPDATE invite SET used_by = ? WHERE secret = ? AND used_by IS NULL", params![by, secret])? == 1) }

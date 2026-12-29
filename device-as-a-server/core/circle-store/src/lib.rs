@@ -74,22 +74,18 @@ impl Store {
 
     pub fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> { f(&self.conn.lock()) }
 
-    pub fn write<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
+    /// One transaction. `sync` is for ratchet steps: the new key state must be on the disk before the message
+    /// leaves the phone.
+    pub fn tx<T, E: From<StoreError>>(&self, sync: bool, f: impl FnOnce(&Transaction) -> std::result::Result<T, E>) -> std::result::Result<T, E> {
+        let sql = StoreError::Sql;
         let mut c = self.conn.lock();
-        let t = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let r = f(&t)?;
-        t.commit()?;
-        Ok(r)
-    }
-
-    /// For ratchet steps: the new key state must be on the disk before the message leaves the phone.
-    pub fn write_sync<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> {
-        let mut c = self.conn.lock();
-        c.execute_batch("PRAGMA synchronous = FULL;")?;
-        let r = (|| { let t = c.transaction_with_behavior(TransactionBehavior::Immediate)?; let r = f(&t)?; t.commit()?; Ok(r) })();
-        c.execute_batch("PRAGMA synchronous = NORMAL;")?;
+        if sync { c.execute_batch("PRAGMA synchronous = FULL;").map_err(sql)?; }
+        let r = (|| { let t = c.transaction_with_behavior(TransactionBehavior::Immediate).map_err(sql)?; let r = f(&t)?; t.commit().map_err(sql)?; Ok(r) })();
+        if sync { c.execute_batch("PRAGMA synchronous = NORMAL;").map_err(sql)?; }
         r
     }
+    pub fn write<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> { self.tx(false, f) }
+    pub fn write_sync<T>(&self, f: impl FnOnce(&Transaction) -> Result<T>) -> Result<T> { self.tx(true, f) }
 
     /// Replaces the database key, for example after the hardware key changed.
     pub fn rekey(&self, key: &[u8; 32]) -> Result<()> {

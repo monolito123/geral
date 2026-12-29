@@ -1,0 +1,31 @@
+[package]
+name = "circle-node"
+description = "The app logic: what a phone does with every message, reading and tap"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+circle-proto.workspace = true
+circle-crypto.workspace = true
+circle-store.workspace = true
+circle-engine.workspace = true
+circle-net.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+circle-gateway.workspace = true
+circle-lab.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+p256.workspace = true
+tempfile = "3"

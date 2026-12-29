@@ -143,16 +143,16 @@ message JoinRequest {
   bytes  one_time_key = 3; bytes fallback_key = 4; bytes inbox_pk = 5;
 }
 message JoinReply {
-  repeated CircleEntry log = 1;         // the whole history, checked from the first entry
-  repeated bytes frames = 2;            // first sealed messages: epoch secret, addresses, places
-  string denied = 3;
-  uint32 part = 4; uint32 parts = 5;    // cut to fit a relay event
+  repeated CircleEntry log = 1;         // the whole history, checked from the first entry; the circle's secret and
+                                        // places follow as sealed messages
+  string denied = 2;
+  uint32 part = 3; uint32 parts = 4;    // cut to fit a relay event
 }
 message SupportHello {                  // after SPAKE2, both sides
   SignedCert cert = 1; string display_name = 2; bytes one_time_key = 3; bytes inbox_pk = 4; repeated string relays = 5;
 }
 message GroupKey    { bytes session_id = 1; bytes session_key = 2; uint32 epoch = 3; }
-message Receipt     { repeated bytes msg_ids = 1; }
+message Receipt     { repeated bytes frames = 1; }         // first 16 bytes of SHA-256(ct); names a frame without opening it again
 message TelegramLink {                  // inside the circle only
   string bot_token = 1; sint64 chat_id = 2; repeated sint64 allowed_users = 3;
   bytes  poller = 4; uint64 lease_until_ms = 5; bool unlinked = 6;

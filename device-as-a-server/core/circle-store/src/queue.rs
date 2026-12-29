@@ -62,6 +62,11 @@ pub fn retry(c: &Db, id: &Id, now: u64) -> Result<()> {
     c.execute("UPDATE outbox SET tries = tries + 1, next_try_at = ?1 + min(1800000, 5000 << min(tries, 9)) WHERE msg_id = ?2 AND state = 'queued'", params![now as i64, id])?;
     Ok(())
 }
+/// A message is on its way: nobody else picks it up until then.
+pub fn lease(c: &Db, id: &Id, until: u64) -> Result<()> { c.prepare_cached("UPDATE outbox SET next_try_at = ? WHERE msg_id = ? AND state = 'queued'")?.execute(params![until as i64, id])?; Ok(()) }
+/// New keys or addresses of a phone arrived: what waits for it may go now.
+pub fn try_now(c: &Db, to: &Id, now: u64) -> Result<()> { c.execute("UPDATE outbox SET next_try_at = ? WHERE to_dev = ? AND state = 'queued'", params![now as i64, to])?; Ok(()) }
+pub fn waiting_for(c: &Db, to: &Id) -> Result<u32> { Ok(c.query_row("SELECT count(*) FROM outbox WHERE to_dev = ? AND state = 'queued'", [to], |r| r.get(0))?) }
 /// The network is back: everything may be tried again at once.
 pub fn try_all_now(c: &Db, now: u64) -> Result<()> { c.execute("UPDATE outbox SET next_try_at = ? WHERE state = 'queued'", [now as i64])?; Ok(()) }
 pub fn acked(c: &Db, ids: &[Id]) -> Result<()> { for i in ids { c.prepare_cached("UPDATE outbox SET state = 'acked' WHERE msg_id = ? AND state IN ('queued','sent')")?.execute([i])?; } Ok(()) }

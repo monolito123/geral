@@ -21,16 +21,17 @@ fn ratchet_pk(c: &Db, peer: &Id, ep: u32, now: u64) -> Result<Vec<u8>> {
     circle::endpoints(c, peer, "ratchet_pk", ep, now)?.pop().ok_or(StoreError::NotFound("extension key"))
 }
 
+fn fresh(c: &Db, to: &Id, ep: u32, now: u64) -> Result<Pair> {
+    let key = match circle::take_one_time_key(c, to, ep)? { Some(k) => k, None => circle::endpoints(c, to, "fallback_key", ep, now)?.pop().ok_or(StoreError::NotFound("key of that phone"))? };
+    Ok(Pair::start(&me::account(c)?, &ratchet_pk(c, to, ep, now)?, &key)?)
+}
+/// After a failed decryption: the next message starts from fresh keys. The old sessions stay for what is still on its way.
+pub fn renew(c: &Db, to: &Id, ep: u32, now: u64) -> Result<()> { let p = fresh(c, to, ep, now)?; save(c, to, ep, &p, now, true) }
+
 /// Encrypts for one process of another phone. Starts a session from a one-time or fallback key if there is none.
 pub fn seal(c: &Db, mine: u32, my_id: &Id, to: &Id, ep: u32, env: &pb::Envelope, now: u64) -> Result<pb::Frame> {
     let state: Option<Vec<u8>> = opt(c.prepare_cached("SELECT state FROM ratchet_session WHERE device_id = ? AND endpoint = ? ORDER BY updated_at DESC LIMIT 1")?.query_row(params![to, ep], |r| r.get(0)))?;
-    let mut p = match state {
-        Some(s) => Pair::load(&s)?,
-        None => {
-            let key = match circle::take_one_time_key(c, to, ep)? { Some(k) => k, None => circle::endpoints(c, to, "fallback_key", ep, now)?.pop().ok_or(StoreError::NotFound("key of that phone"))? };
-            Pair::start(&me::account(c)?, &ratchet_pk(c, to, ep, now)?, &key)?
-        }
-    };
+    let mut p = match state { Some(s) => Pair::load(&s)?, None => fresh(c, to, ep, now)? };
     let (cipher, ct) = p.seal(&env.encode_to_vec())?;
     save(c, to, ep, &p, now, false)?;
     Ok(pb::Frame { version: VERSION, from_dev: my_id.to_vec(), endpoint: mine | ep << 4, session: p.id(), cipher: cipher as i32, ct })
@@ -82,7 +83,6 @@ pub fn open(c: &Db, mine: u32, f: &pb::Frame, now: u64) -> Result<(Id, pb::Envel
     Ok((from, pb::Envelope::decode(plain.as_slice()).map_err(|_| CryptoError::Open)?))
 }
 pub fn has_session(c: &Db, peer: &Id, ep: u32) -> Result<bool> { Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM ratchet_session WHERE device_id = ? AND endpoint = ?)", params![peer, ep], |r| r.get(0))?) }
-/// After a failed decryption: the next message starts from fresh keys.
 pub fn forget_sessions(c: &Db, peer: &Id, ep: u32) -> Result<()> { c.execute("DELETE FROM ratchet_session WHERE device_id = ? AND endpoint = ?", params![peer, ep])?; Ok(()) }
 
 // ------------------------------------------------------------------ broadcasts

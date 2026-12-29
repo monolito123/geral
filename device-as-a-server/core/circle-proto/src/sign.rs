@@ -51,11 +51,20 @@ pub struct Cert {
 }
 
 pub fn make_cert(user: &SigningKey, device: &SigningKey, dh_pk: [u8; 32], hw_pk: &[u8], platform: &str, label: &str, features: u64, now_ms: u64) -> pb::SignedCert {
+    let half = half_cert(&user.verifying_key().to_bytes(), device, dh_pk, hw_pk, platform, label, features, now_ms);
+    pb::SignedCert { user_sig: sign(user, CERT, &half.cert), ..half }
+}
+/// What a further phone of the same person sends to the first one, which adds the person's signature with `vouch`.
+pub fn half_cert(user_pk: &[u8; 32], device: &SigningKey, dh_pk: [u8; 32], hw_pk: &[u8], platform: &str, label: &str, features: u64, now_ms: u64) -> pb::SignedCert {
     let cert = pb::DeviceCert {
-        user_pk: user.verifying_key().to_bytes().to_vec(), sign_pk: device.verifying_key().to_bytes().to_vec(),
+        user_pk: user_pk.to_vec(), sign_pk: device.verifying_key().to_bytes().to_vec(),
         dh_pk: dh_pk.to_vec(), hw_pk: hw_pk.to_vec(), platform: platform.into(), label: label.into(), at_ms: now_ms, features,
     }.encode_to_vec();
-    pb::SignedCert { user_sig: sign(user, CERT, &cert), device_sig: sign(device, CERT, &cert), cert }
+    pb::SignedCert { user_sig: vec![], device_sig: sign(device, CERT, &cert), cert }
+}
+pub fn vouch(user: &SigningKey, half: &pb::SignedCert) -> Option<pb::SignedCert> {
+    let whole = pb::SignedCert { user_sig: sign(user, CERT, &half.cert), ..half.clone() };
+    check_cert(&whole).filter(|c| c.user_pk == user.verifying_key().to_bytes()).map(|c| c.signed)
 }
 
 pub fn check_cert(c: &pb::SignedCert) -> Option<Cert> {

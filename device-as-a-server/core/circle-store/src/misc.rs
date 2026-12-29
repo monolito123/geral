@@ -34,6 +34,7 @@ pub fn purge(c: &Db, now: u64) -> Result<()> {
     c.execute("DELETE FROM quiet_time WHERE to_at < ? - 90 * 86400000", [n])?;
     c.execute("DELETE FROM invite WHERE expires_at < ? - 86400000", [n])?;
     c.execute("DELETE FROM crash_event WHERE at < ? - 30 * 86400000", [n])?;
+    c.execute("DELETE FROM sos_incident WHERE closed_at < ? - 90 * 86400000", [n])?;
     c.execute("DELETE FROM thumb WHERE used_at < ? - (SELECT keep_days FROM retention WHERE data_class = 'previews') * 86400000", [n])?;
     c.execute("DELETE FROM transfer WHERE finished_at < ? - 7 * 86400000", [n])?;
     Ok(())

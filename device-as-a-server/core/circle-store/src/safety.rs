@@ -72,6 +72,17 @@ pub fn delivery(c: &Db, sos: &Id, channel: &str, target: &[u8], state: &str, now
 pub fn deliveries(c: &Db, sos: &Id) -> Result<Vec<Delivery>> { rows(c, "SELECT channel, target, state, at, error, remote_ref FROM sos_delivery WHERE sos_id = ? ORDER BY at", [sos], |r| Ok(Delivery { channel: r.get(0)?, target: r.get(1)?, state: r.get(2)?, at: r.get::<_, i64>(3)? as u64, error: r.get(4)?, remote_ref: r.get(5)? })) }
 pub fn is_answered(c: &Db, sos: &Id) -> Result<bool> { Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM sos_delivery WHERE sos_id = ? AND state IN ('seen','answered'))", [sos], |r| r.get(0))?) }
 
+/// The sound around an SOS arrives in pieces. Returns the whole recording once the last piece is there.
+pub fn add_clip(c: &Db, sos: &Id, index: u32, count: u32, data: &[u8]) -> Result<Option<Vec<u8>>> {
+    if index >= count || count > 64 { return Ok(None) }
+    c.execute("INSERT OR IGNORE INTO sos_clip (sos_id, idx, total, data) SELECT sos_id, ?2, ?3, ?4 FROM sos_incident WHERE sos_id = ?1", params![sos, index, count, data])?;
+    clip(c, sos)
+}
+pub fn clip(c: &Db, sos: &Id) -> Result<Option<Vec<u8>>> {
+    let parts: Vec<(u32, Vec<u8>)> = rows(c, "SELECT total, data FROM sos_clip WHERE sos_id = ? ORDER BY idx", [sos], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok((!parts.is_empty() && parts.len() == parts[0].0 as usize).then(|| parts.into_iter().flat_map(|p| p.1).collect()))
+}
+
 // ------------------------------------------------------------------ check-ins and escorts
 #[derive(Clone, Debug)]
 pub struct CheckIn { pub id: Id, pub circle: Id, pub device: Id, pub at: u64, pub lat_e7: Option<i32>, pub lon_e7: Option<i32>, pub note: String }

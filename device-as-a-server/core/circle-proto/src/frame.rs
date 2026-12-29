@@ -8,6 +8,9 @@ pub const MAX_DIRECT: usize = 256 * 1024;
 pub const MAX_RELAY_BODY: usize = 5_200;
 pub const MAX_PUSH: usize = 2_800;
 
+/// Short name of a sealed frame. The same bytes arrive again on every retry, but can be opened only once.
+pub fn mark(f: &pb::Frame) -> crate::Id { crate::ids::sha256(&[&f.ct])[..16].try_into().unwrap() }
+
 /// QUIC control stream: 4-byte big-endian length, then the frame.
 pub fn with_len(f: &pb::Frame) -> Vec<u8> {
     let mut out = (f.encoded_len() as u32).to_be_bytes().to_vec();

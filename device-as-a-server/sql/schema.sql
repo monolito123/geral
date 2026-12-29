@@ -57,6 +57,7 @@ CREATE TABLE invite (                                            -- open invitat
   circle_id     BLOB    NOT NULL REFERENCES circle ON DELETE CASCADE,
   role          TEXT    NOT NULL CHECK (role IN ('admin','member','minor')),
   in_person     INTEGER NOT NULL,
+  own_phone     INTEGER NOT NULL DEFAULT 0,                      -- for a further phone of the inviter
   expires_at    INTEGER NOT NULL,
   used_by       BLOB                                             -- the device that joined; NULL = still open
 ) STRICT, WITHOUT ROWID;
@@ -425,6 +426,14 @@ CREATE TABLE sos_delivery (
   error         TEXT,
   remote_ref    TEXT,                                            -- Telegram message id, to move or end the live pin
   PRIMARY KEY (sos_id, channel, target)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE sos_clip (                                          -- the sound around an SOS, in pieces
+  sos_id        BLOB    NOT NULL REFERENCES sos_incident ON DELETE CASCADE,
+  idx           INTEGER NOT NULL,
+  total         INTEGER NOT NULL,
+  data          BLOB    NOT NULL CHECK (length(data) <= 4096),
+  PRIMARY KEY (sos_id, idx)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE check_in (
