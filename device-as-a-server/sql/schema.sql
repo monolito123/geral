@@ -43,6 +43,24 @@ CREATE TABLE circle_log (                                        -- signed membe
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX circle_log_order ON circle_log(circle_id, lamport, entry_hash);
 
+CREATE TABLE epoch_secret (                                      -- every secret received for an epoch
+  circle_id     BLOB    NOT NULL REFERENCES circle ON DELETE CASCADE,
+  entry_hash    BLOB    NOT NULL CHECK (length(entry_hash) = 32),-- the log entry that opened the epoch
+  issuer_dev    BLOB    NOT NULL,                                -- the entry's author wins, then the lowest id
+  secret        BLOB    NOT NULL CHECK (length(secret) = 32),
+  received_at   INTEGER NOT NULL,
+  PRIMARY KEY (circle_id, entry_hash, issuer_dev)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE invite (                                            -- open invitations of this phone
+  secret        BLOB    PRIMARY KEY CHECK (length(secret) = 32),
+  circle_id     BLOB    NOT NULL REFERENCES circle ON DELETE CASCADE,
+  role          TEXT    NOT NULL CHECK (role IN ('admin','member','minor')),
+  in_person     INTEGER NOT NULL,
+  expires_at    INTEGER NOT NULL,
+  used_by       BLOB                                             -- the device that joined; NULL = still open
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE member (
   circle_id     BLOB    NOT NULL REFERENCES circle ON DELETE CASCADE,
   user_id       BLOB    NOT NULL CHECK (length(user_id) = 16),
@@ -52,8 +70,16 @@ CREATE TABLE member (
   verified_at   INTEGER,                                         -- safety number compared in person
   sharing       TEXT    NOT NULL DEFAULT 'precise' CHECK (sharing IN ('precise','city','paused')),
   sharing_until INTEGER,
+  blocked_at    INTEGER,                                         -- by the owner of this phone
   removed_at    INTEGER,
   PRIMARY KEY (circle_id, user_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quiet_time (                                        -- when a person saw no exact position:
+  user_id       BLOB    NOT NULL CHECK (length(user_id) = 16),   -- history of these hours never reaches them
+  from_at       INTEGER NOT NULL,
+  to_at         INTEGER,                                         -- NULL = still running
+  PRIMARY KEY (user_id, from_at)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE peer_device (
@@ -73,8 +99,10 @@ CREATE INDEX peer_device_user ON peer_device(user_id);
 
 CREATE TABLE peer_endpoint (
   device_id     BLOB    NOT NULL REFERENCES peer_device ON DELETE CASCADE,
-  kind          TEXT    NOT NULL CHECK (kind IN ('lan','relay','inbox_pk','push_handle')),
+  kind          TEXT    NOT NULL CHECK (kind IN ('lan','relay','inbox_pk','push_handle',
+                                               'one_time_key','fallback_key','ratchet_pk')),
   value         BLOB    NOT NULL,
+  endpoint      INTEGER NOT NULL DEFAULT 0 CHECK (endpoint IN (0,1,2)),  -- app, location ext, notif ext
   prio          INTEGER NOT NULL DEFAULT 0,
   valid_until   INTEGER,
   last_ok_at    INTEGER,
@@ -106,6 +134,15 @@ CREATE TABLE sender_session (                                    -- one-to-many 
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX sender_session_live ON sender_session(circle_id)
   WHERE dir = 'out' AND retired_at IS NULL;                      -- exactly one live outgoing session
+
+CREATE TABLE relay_key (                                         -- own secp256k1 keys, renewed weekly
+  pk            BLOB    PRIMARY KEY CHECK (length(pk) = 32),
+  use           TEXT    NOT NULL CHECK (use IN ('inbox','seal')),
+  sk            BLOB    NOT NULL CHECK (length(sk) = 32),
+  created_at    INTEGER NOT NULL,
+  retired_at    INTEGER                                          -- read until the last mail to it has expired
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX relay_key_live ON relay_key(use) WHERE retired_at IS NULL;
 
 ------------------------------------------------------------------ C. Permissions
 
@@ -191,6 +228,13 @@ JOIN scope_def        d ON d.scope = s.scope AND d.enabled = 1
 JOIN peer_device      p ON p.device_id = g.holder_dev AND p.revoked_at IS NULL
 JOIN self_device      m ON m.device_id = g.target_dev AND m.revoke_epoch = g.epoch
 WHERE g.revoked_at IS NULL AND (g.uses_left IS NULL OR g.uses_left > 0);
+
+CREATE TABLE held_token (                                        -- what others allow this phone to do
+  grant_id      BLOB    PRIMARY KEY CHECK (length(grant_id) = 16),
+  issuer_dev    BLOB    NOT NULL REFERENCES peer_device ON DELETE CASCADE,
+  token         BLOB    NOT NULL,
+  expires_at    INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
 
 ------------------------------------------------------------------ D. Location, trips, places
 
@@ -550,6 +594,14 @@ CREATE TABLE relay (
   ok_streak     INTEGER NOT NULL DEFAULT 0
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE carried_frame (                                     -- sealed messages of others, carried over BLE
+  frame_hash    BLOB    PRIMARY KEY CHECK (length(frame_hash) = 32),
+  to_dev        BLOB    NOT NULL,
+  frame         BLOB    NOT NULL CHECK (length(frame) <= 4096),
+  hops          INTEGER NOT NULL CHECK (hops BETWEEN 0 AND 3),
+  expires_at    INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE telegram_link (
   one           INTEGER PRIMARY KEY CHECK (one = 1),
   bot_token_box BLOB    NOT NULL,                                -- wrapped by the hardware key
@@ -644,5 +696,10 @@ CREATE TABLE retention (
   CHECK (data_class <> 'location' OR keep_days IN (7, 30, 90))
 ) STRICT, WITHOUT ROWID;
 INSERT INTO retention VALUES ('location', 30), ('alerts', 30), ('clipboard', 1), ('previews', 30);
+
+CREATE TABLE setting (                                           -- small choices of the owner, as JSON
+  key           TEXT    PRIMARY KEY,
+  value         TEXT    NOT NULL CHECK (json_valid(value))
+) STRICT, WITHOUT ROWID;
 
 PRAGMA user_version = 1;

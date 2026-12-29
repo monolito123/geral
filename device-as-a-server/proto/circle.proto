@@ -6,12 +6,13 @@ package circle.v1;
 enum Cipher {
   CIPHER_UNSPECIFIED = 0; OLM_PREKEY = 1; OLM = 2; MEGOLM = 3;
   DIRECT = 4;                   // plain Envelope: valid only inside an authenticated QUIC or DTLS link
+  INVITE = 5;                   // ChaCha20-Poly1305 under a key from a scanned invitation or a support code
 }
 
 message Frame {
   uint32 version  = 1;          // 1
   bytes  from_dev = 2;          // 16-byte device id, visible only to the receiver
-  uint32 endpoint = 3;          // 0 app, 1 location extension, 2 notification extension
+  uint32 endpoint = 3;          // sender + 16 x receiver: 0 app, 1 location extension, 2 notification extension
   bytes  session  = 4;          // first 8 bytes of the ratchet session id
   Cipher cipher   = 5;
   bytes  ct       = 6;          // ratchet ciphertext of an Envelope
@@ -30,6 +31,8 @@ message Envelope {
     Receipt        receipt         = 13;
     AuditHead      audit_head      = 14;
     TelegramLink   telegram        = 15;
+    JoinRequest    join_request    = 16;   // cipher INVITE only
+    JoinReply      join_reply      = 17;   // cipher INVITE only
 
     LocationBatch  location        = 20;
     LiveControl    live            = 21;
@@ -56,6 +59,7 @@ message Envelope {
     SessionReady   session_ready   = 43;
     SessionEnd     session_end     = 44;
     Signal         signal          = 45;
+    SupportHello   support_hello   = 46;   // cipher INVITE only
 
     CatalogQuery   catalog_query   = 50;
     CatalogPage    catalog_page    = 51;
@@ -88,7 +92,63 @@ message Envelope {
 }
 
 // ------------------------------------------------------------------ circle and keys
-message CircleEntry { bytes signed = 1; bytes sig = 2; }          // exact bytes, Ed25519
+message CircleEntry {                   // one entry of the membership log
+  bytes  signed = 1;                    // exact bytes of a LogBody
+  bytes  sig = 2;                       // Ed25519, label "circle/1 log"
+  bytes  epoch_secret = 3;              // 32 bytes, only inside a pair session, only to phones that stay
+}
+message DeviceCert {                    // what one phone is and whose it is
+  bytes  user_pk = 1; bytes sign_pk = 2; bytes dh_pk = 3; bytes hw_pk = 4;
+  string platform = 5; string label = 6; uint64 at_ms = 7; uint64 features = 8;
+}
+message SignedCert {                    // label "circle/1 cert"
+  bytes  cert = 1;                      // exact bytes of a DeviceCert
+  bytes  user_sig = 2;                  // the person vouches for the phone
+  bytes  device_sig = 3;                // the phone vouches for its ratchet and hardware keys
+}
+message LogBody {
+  bytes  circle_id = 1;                 // empty in the first entry
+  repeated bytes parents = 2;           // SHA-256 of the entries this one follows
+  uint64 lamport = 3; uint64 at_ms = 4; bytes author_dev = 5;
+  message Genesis   { bytes salt = 1; string name = 2; SignedCert cert = 3; string display_name = 4; repeated string relays = 5; }
+  message MemberAdd { SignedCert cert = 1; string display_name = 2; Role role = 3; bytes fallback_key = 4; bytes inbox_pk = 5; }
+  message DeviceAdd { SignedCert cert = 1; bytes fallback_key = 2; bytes inbox_pk = 3; }
+  message RoleSet   { bytes user_id = 1; Role role = 2; }
+  message RelaySet  { repeated string relays = 1; }
+  oneof op {
+    Genesis   genesis       = 10;
+    MemberAdd member_add    = 11;       // a person and their first phone
+    bytes     member_remove = 12;       // user id; anyone may remove themselves
+    RoleSet   role          = 13;
+    DeviceAdd device_add    = 14;       // a further phone of an existing member
+    bytes     device_revoke = 15;       // device id
+    RelaySet  relays        = 16;
+    string    rename        = 17;
+  }
+}
+enum Role { ROLE_UNSPECIFIED = 0; ADMIN = 1; MEMBER = 2; MINOR = 3; }
+
+message Invite {                        // the content of the QR code or link
+  bytes  circle_id = 1; string circle_name = 2; string inviter_name = 3;
+  bytes  user_pk = 4;                   // must be an admin in the log that comes back
+  bytes  sign_pk = 5;                   // pinned on a direct link
+  repeated string relays = 6; repeated string lan = 7;
+  bytes  secret = 8;                    // 32 bytes, single use
+  uint64 until_ms = 9; bool in_person = 10;
+}
+message JoinRequest {
+  SignedCert cert = 1; string display_name = 2;
+  bytes  one_time_key = 3; bytes fallback_key = 4; bytes inbox_pk = 5;
+  bytes  member_sig = 6;                // set when a phone joins as a further device of a member
+}
+message JoinReply {
+  repeated CircleEntry log = 1;         // the whole history, checked from the first entry
+  repeated bytes frames = 2;            // first sealed messages: epoch secret, addresses, places
+  string denied = 3;
+}
+message SupportHello {                  // after SPAKE2, both sides
+  SignedCert cert = 1; string display_name = 2; bytes one_time_key = 3; bytes inbox_pk = 4; repeated string relays = 5;
+}
 message GroupKey    { bytes session_id = 1; bytes session_key = 2; uint32 epoch = 3; }
 message Receipt     { repeated bytes msg_ids = 1; }
 message TelegramLink {                  // inside the circle only
@@ -105,6 +165,9 @@ message EndpointInfo {
   repeated bytes one_time_keys = 5;     // X25519, for new ratchet sessions
   repeated string lan         = 6;      // "192.168.1.20:47321", for routers that filter multicast
   bytes  fallback_key         = 7;      // X25519, renewed weekly, used when no one-time key is left
+  bytes  log_head             = 8;      // SHA-256 over the sorted heads of the membership log
+  uint32 endpoint             = 9;      // whose keys these are: app or one of its extensions
+  bytes  dh_pk                = 10;     // ratchet identity of that extension; empty for the app
 }
 message PushHandle {
   enum Class { CLASS_UNSPECIFIED = 0; LOCATION = 1; SILENT = 2; ALERT = 3; CRITICAL = 4; CALL = 5; }

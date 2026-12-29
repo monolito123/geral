@@ -1,0 +1,29 @@
+[package]
+name = "circle-proto"
+description = "circle/1 messages, ids, signatures, capability tokens and the membership log"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+chacha20poly1305.workspace = true
+ciborium.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+miniz_oxide.workspace = true
+p256.workspace = true
+prost.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+prost-build.workspace = true
+protox.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
