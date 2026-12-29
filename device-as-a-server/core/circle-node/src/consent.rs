@@ -132,7 +132,7 @@ impl Node {
         Ok(self.store.read(|c| {
             Ok(audit::list(c, if before > 0 { before } else { i64::MAX }, limit.clamp(1, 500) as u32)?.into_iter().map(|a| {
                 let p = a.actor.and_then(|d| circle::peer(c, &d).ok().flatten());
-                let who = p.as_ref().and_then(|p| circle::name_of(c, &p.user_id).ok().flatten()).map(|n| n.0);
+                let who = a.actor.and_then(|d| circle::name_of_device(c, &d).ok().flatten()).map(|n| n.0);
                 AuditLine { seq: a.seq, at_ms: a.at, who: who.unwrap_or_else(|| if a.actor.is_some() { "?".into() } else { String::new() }), phone: p.map(|p| p.label).unwrap_or_default(), session: a.session.map(|s| hex(&s)).unwrap_or_default(), action: a.action, detail: a.detail }
             }).collect())
         })?)

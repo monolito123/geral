@@ -127,8 +127,18 @@ pub fn members(c: &Db, circle: &Id) -> Result<Vec<Member>> {
         user_id: r.get(0)?, user_pk: r.get(1)?, name: r.get(2)?, role: r.get(3)?, verified_at: r.get(4)?, sharing: r.get(5)?, sharing_until: r.get(6)?, blocked: r.get(7)? }))
 }
 pub fn name_of(c: &Db, user: &Id) -> Result<Option<(String, bool)>> {
-    opt(c.query_row("SELECT display_name, max(verified_at) IS NOT NULL FROM member WHERE user_id = ? AND removed_at IS NULL HAVING count(*) > 0", [user], |r| Ok((r.get(0)?, r.get(1)?))))
+    let member = opt(c.query_row("SELECT display_name, max(verified_at) IS NOT NULL FROM member WHERE user_id = ? AND removed_at IS NULL HAVING count(*) > 0", [user], |r| Ok((r.get(0)?, r.get(1)?))))?;
+    Ok(match member { None => crate::misc::get::<String>(c, &guest(user))?.map(|n| (n, false)), m => m })
 }
+/// The person behind a phone, for lists of what has been: also people who left, and guests.
+pub fn name_of_device(c: &Db, device: &Id) -> Result<Option<(String, bool)>> {
+    if let Some(p) = peer(c, device)? {
+        if let Some(n) = name_of(c, &p.user_id)? { return Ok(Some(n)) }
+        if let Some(n) = opt(c.query_row("SELECT display_name FROM member WHERE user_id = ? LIMIT 1", [p.user_id], |r| r.get(0)))? { return Ok(Some((n, false))) }
+    }
+    Ok(crate::misc::get::<String>(c, &guest(device))?.map(|n| (n, false)))
+}
+fn guest(id: &Id) -> String { format!("guest:{}", id.iter().map(|b| format!("{b:02x}")).collect::<String>()) }
 pub fn set_verified(c: &Db, user: &Id, at: Option<u64>) -> Result<()> { c.execute("UPDATE member SET verified_at = ? WHERE user_id = ?", params![at.map(|a| a as i64), user])?; Ok(()) }
 pub fn set_blocked(c: &Db, user: &Id, at: Option<u64>) -> Result<()> { c.execute("UPDATE member SET blocked_at = ? WHERE user_id = ?", params![at.map(|a| a as i64), user])?; Ok(()) }
 pub fn is_blocked(c: &Db, user: &Id) -> Result<bool> { Ok(c.query_row("SELECT EXISTS (SELECT 1 FROM member WHERE user_id = ? AND blocked_at IS NOT NULL)", [user], |r| r.get(0))?) }
@@ -173,14 +183,17 @@ pub fn seen(c: &Db, device: &Id, now: u64) -> Result<()> {
     c.prepare_cached("UPDATE peer_device SET last_seen_at = max(coalesce(last_seen_at, 0), ?) WHERE device_id = ?")?.execute(params![now as i64, device])?;
     Ok(())
 }
-/// A helper from outside the circle exists only for one session and never appears in a circle.
-pub fn add_guest(c: &Db, cert: &sign::Cert) -> Result<()> {
+/// Someone from outside who helps once and never appears in a circle. The name is what they call themselves, and
+/// stays for the list of past sessions.
+pub fn add_guest(c: &Db, cert: &sign::Cert, name: &str) -> Result<()> {
+    if peers_of_user(c, &cert.user_id)?.is_empty() { for k in [&cert.user_id, &cert.device_id] { crate::misc::set(c, &guest(k), &name)?; } }
     c.execute("INSERT INTO peer_device (device_id, user_id, label, platform, sign_pk, dh_pk, hw_pk, cert, features) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
         params![cert.device_id, cert.user_id, cert.label, cert.platform, cert.sign_pk, cert.dh_pk, cert.hw_pk, cert.signed.encode_to_vec(), cert.features as i64])?;
     Ok(())
 }
-pub fn remove_guest(c: &Db, device: &Id) -> Result<()> {
-    c.execute("DELETE FROM peer_device WHERE device_id = ? AND user_id NOT IN (SELECT user_id FROM member)", [device])?;
+/// `None`: all of them.
+pub fn remove_guest(c: &Db, device: Option<&Id>) -> Result<()> {
+    c.execute("DELETE FROM peer_device WHERE (?1 IS NULL OR device_id = ?1) AND user_id NOT IN (SELECT user_id FROM member)", [device])?;
     Ok(())
 }
 

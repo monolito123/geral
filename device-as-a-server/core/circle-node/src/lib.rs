@@ -17,6 +17,7 @@ mod rtc;
 mod safety;
 mod sessions;
 mod share;
+mod support;
 mod send;
 
 pub use api::*;
@@ -32,3 +33,4 @@ pub use rtc::RtcState;
 pub use safety::*;
 pub use sessions::{PastSession, SessionInfo, SessionPhase};
 pub use share::*;
+pub use support::SupportCode;

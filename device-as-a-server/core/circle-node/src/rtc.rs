@@ -211,7 +211,11 @@ impl Node {
         let known = self.mem.lock().turn.clone().filter(|t| t.1 > now + 10 * MINUTE);
         let turn = match known {
             Some(t) => Some(t.0),
-            None => match self.store.read(|c| Ok(self.handles(c).unwrap_or_default())).ok().and_then(|h| h.into_iter().next()) {
+            // Any handle of the family shows the gateway that a phone with this app is asking.
+            None => match self.store.read(|c| {
+                let own = self.handles(c).unwrap_or_default().into_iter().next();
+                Ok(match own { None => circle::peers(c)?.iter().find_map(|p| [Class::Alert, Class::Silent].iter().find_map(|k| circle::push_handle(c, &p.device_id, *k as i32, now).ok().flatten())).map(|h| h.0).filter(|h| h.gateway == self.cfg.gateway), h => h })
+            }).ok().flatten() {
                 Some(h) => match timeout(Duration::from_secs(3), gateway::turn(&self.web, &self.cfg.gateway, &h.sealed)).await {
                     Ok(Ok(t)) if !t.urls.is_empty() => { let s = IceServer { urls: t.urls, username: t.username, credential: t.credential }; self.mem.lock().turn = Some((s.clone(), now + t.ttl_s as u64 * 1000)); Some(s) }
                     r => { log::debug!("no TURN: {r:?}"); None }

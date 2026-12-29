@@ -128,7 +128,7 @@ impl Node {
 }
 
 fn clip_info(c: &Db, x: misc::Clip) -> ClipInfo {
-    let who = circle::peer(c, &x.from).ok().flatten().and_then(|p| circle::name_of(c, &p.user_id).ok().flatten()).unwrap_or_default().0;
+    let who = circle::name_of_device(c, &x.from).ok().flatten().unwrap_or_default().0;
     ClipInfo { id: hex(&x.id), device: hex(&x.from), who, kind: match x.kind.as_str() { "url" => ClipKind::Link, "secret" => ClipKind::Secret, _ => ClipKind::Text }, text: x.body, at_ms: x.at as i64, until_ms: x.expires_at as i64 }
 }
 

@@ -220,7 +220,7 @@ impl Node {
     }
     /// Someone whose key no circle knows: only a person with an invitation may stay, for a minute.
     fn stranger(&self, l: Arc<Link>, mut inbox: Inbox) {
-        let expected = self.store.read(|c| circle::open_invites(c, self.now())).is_ok_and(|i| !i.is_empty()) || self.expects_stranger();
+        let expected = self.store.read(|c| circle::open_invites(c, self.now())).is_ok_and(|i| !i.is_empty());
         if !expected { return l.close() }
         let n = self.arc();
         self.go(async move {

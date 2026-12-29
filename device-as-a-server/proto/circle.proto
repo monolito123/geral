@@ -148,8 +148,9 @@ message JoinReply {
   string denied = 2;
   uint32 part = 3; uint32 parts = 4;    // cut to fit a relay event
 }
-message SupportHello {                  // after SPAKE2, both sides
+message SupportHello {                  // both sides, under the key from the code; the helper first
   SignedCert cert = 1; string display_name = 2; bytes one_time_key = 3; bytes inbox_pk = 4; repeated string relays = 5;
+  repeated string scopes = 6;           // from the phone that needs help: what the helper may ask for
 }
 message GroupKey    { bytes session_id = 1; bytes session_key = 2; uint32 epoch = 3; }
 message Receipt     { repeated bytes frames = 1; }         // first 16 bytes of SHA-256(ct); names a frame without opening it again

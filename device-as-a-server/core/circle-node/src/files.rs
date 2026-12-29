@@ -132,7 +132,7 @@ impl Node {
         let (pulling, up) = { let m = self.mem.lock(); (m.pulling.clone(), m.conns.iter().filter(|c| c.1.iter().any(|c| c.is_open())).map(|c| *c.0).collect::<HashSet<Id>>()) };
         Ok(self.store.read(|c| {
             Ok(db::transfers(c, limit.clamp(1, 10_000) as u32)?.into_iter().map(|x| {
-                let who = circle::peer(c, &x.peer).ok().flatten().and_then(|p| circle::name_of(c, &p.user_id).ok().flatten()).unwrap_or_default().0;
+                let who = circle::name_of_device(c, &x.peer).ok().flatten().unwrap_or_default().0;
                 let state = match x.state.as_str() {
                     "offered" => TransferState::Waiting, "verifying" => TransferState::Checking, "done" => TransferState::Done, "failed" => TransferState::Failed, "cancelled" => TransferState::Cancelled,
                     "paused" => if x.sending { TransferState::Waiting } else { TransferState::Paused },

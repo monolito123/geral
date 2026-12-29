@@ -2,7 +2,7 @@
 //!
 //! Order of locks: database first, then `follow`, then `mem`. The database is never touched while one of the others
 //! is held, and the phone is never called while any is held, because its answer may come from another thread that waits for them.
-use crate::{api::*, files::Usage, links::Conn, position::{Follow, Watcher}, recv::Late, rtc::Dial, safety::OwnSos, sessions::Session};
+use crate::{api::*, files::Usage, links::Conn, position::{Follow, Watcher}, recv::Late, rtc::Dial, safety::OwnSos, sessions::Session, support::{Helped, Helping}};
 use circle_crypto::nostr::prelude::{EventId, Keys};
 use circle_net::{dial::Web, relay::{Incoming, Pool}};
 use circle_proto::{token::Claims, Id};
@@ -36,7 +36,7 @@ pub(crate) enum Timer {
     Pump, Sort, Shred, Daily, Join, Relays, Forget, Advert, Gateway,
     Heartbeat, History, Blind, SharingEnd, Watching, LiveEnd,
     SosCount, SosUpdate, /** nobody has answered */ SosQuiet, Escort(Id),
-    /** unused connections */ Idle, /** unanswered */ Offer(Id), Session(Id), /** open files and previews */ Files, Transfers,
+    /** unused connections */ Idle, /** unanswered */ Offer(Id), Session(Id), Guests, /** open files and previews */ Files, Transfers,
 }
 impl Timer {
     /// For these the phone must be woken at the exact time.
@@ -58,6 +58,7 @@ pub(crate) struct Mem {
     pub rtc: HashMap<Id, Dial>, pub early: HashMap<Id, Vec<String>>, pub turn: Option<(IceServer, u64)>, pub sessions: HashMap<Id, Session>, pub drafts: HashMap<Id, (Vec<Claims>, u64)>, pub monitor_until: u64, pub zone_min: i64,
     pub files: HashMap<String, (Arc<std::fs::File>, u64)>, /** previews waiting to be fetched: for whom, bytes, since when */ pub pieces: HashMap<Id, (Id, Arc<Vec<u8>>, u64)>, pub usage: HashMap<Id, Usage>, pub wanted: HashMap<(Id, Vec<u8>), u64>, pub pulling: HashSet<Id>, pub pulls: u32, pub hashing: bool, pub shown: u64, pub space: Option<(u64, u64)>,
     /** own notifications that were mirrored: the phone's key and when */ pub notes: HashMap<Id, (String, u64)>, pub notes_at: Vec<u64>, pub last_clip: [u8; 32],
+    /** a code is shown here */ pub helped: Option<Helped>, /** a code was typed here */ pub helping: Option<Helping>, /** people from outside: what they may ask for, and until when */ pub guests: HashMap<Id, (Vec<String>, u64)>,
 }
 impl Mem {
     /// Runs something at most once per `every` and phone.
@@ -165,6 +166,7 @@ impl Node {
         node.write(|t, _| {
             let now = node.now();
             misc::close_stale_sessions(t, now)?;
+            circle_store::circle::remove_guest(t, None)?;
             Ok(())
         })?;
         if node.load_me()? { node.start()?; }
@@ -233,6 +235,7 @@ impl Node {
             Timer::Idle => { self.close_idle(); Ok(()) }
             Timer::Offer(k) => { self.offer_again(&k); Ok(()) }
             Timer::Session(k) => { self.session_timer(&k); Ok(()) }
+            Timer::Guests => self.guests_leave(),
             Timer::Files => { self.tidy_files(); Ok(()) }
             Timer::Transfers => { self.resume_transfers(); Ok(()) }
         };

@@ -32,7 +32,6 @@ fn media(scopes: &[String]) -> Vec<Media> { scopes.iter().filter_map(|s| match s
 const ANSWER_MS: u64 = 60_000;
 const CONNECT_MS: u64 = 30_000;
 const LOST_MS: u64 = 30_000;
-const GUEST_MAY: [&str; 4] = ["screen.view", "screen.control", "annotate", "voice.call"];
 /// Reasons as they are stored. Everything else is an error.
 const REASONS: [&str; 8] = ["owner_stop", "kill_all", "peer_left", "expired", "screen_locked", "protected_app", "network", "error"];
 
@@ -97,6 +96,7 @@ impl Node {
     pub fn stop_all(&self) -> Res<()> {
         let v: Vec<Id> = { let mut m = self.mem.lock(); m.monitor_until = 0; m.sessions.keys().copied().collect() };
         for k in v { self.finish(&k, "kill_all", true); }
+        self.close_support();
         self.write(|t, fx| {
             let now = self.now();
             me::raise_revoke_epoch(t)?;
@@ -130,13 +130,13 @@ impl Node {
             Ok(v.iter().map(|(k, s)| {
                 let p = circle::peer(c, &s.peer).ok().flatten();
                 let (who, verified) = p.as_ref().and_then(|p| circle::name_of(c, &p.user_id).ok().flatten()).unwrap_or_default();
-                SessionInfo { id: hex(k), device: hex(&s.peer), user: p.map(|p| hex(&p.user_id)).unwrap_or_default(), who, verified: verified && !s.guest, guest: s.guest, viewed: s.viewed, scopes: s.scopes.clone(), phase: s.phase, since_ms: s.at as i64, until_ms: s.until as i64 }
+                SessionInfo { id: hex(k), device: hex(&s.peer), user: p.map(|p| hex(&p.user_id)).unwrap_or_default(), who, verified, guest: s.guest, viewed: s.viewed, scopes: s.scopes.clone(), phase: s.phase, since_ms: s.at as i64, until_ms: s.until as i64 }
             }).collect())
         })?)
     }
     pub fn past_sessions(&self, limit: i32) -> Res<Vec<PastSession>> {
         Ok(self.store.read(|c| Ok(misc::sessions(c, limit.clamp(1, 200) as u32)?.into_iter().map(|s| {
-            let who = circle::peer(c, &s.peer).ok().flatten().and_then(|p| circle::name_of(c, &p.user_id).ok().flatten()).unwrap_or_default().0;
+            let who = circle::name_of_device(c, &s.peer).ok().flatten().unwrap_or_default().0;
             PastSession { id: hex(&s.id), who, viewed: s.viewed, scopes: s.scopes, via: s.via, started_ms: s.started as i64, ended_ms: s.ended.unwrap_or(0) as i64, reason: s.reason.unwrap_or_default() }
         }).collect()))?)
     }
@@ -189,15 +189,17 @@ impl Node {
         if scopes.is_empty() || scopes.len() > 8 || r.reason.chars().count() > 300 || self.mem.lock().sessions.contains_key(&k) { return Err(input("request")) }
         let peer = *m.dev();
         let mut why = None;
-        for s in &scopes { match grants::scope(t, s)? { Some(d) if d.enabled => {} Some(_) => why = Some("off"), None => why = Some("unknown") } }
-        if !family && scopes.iter().any(|s| !GUEST_MAY.contains(&s.as_str())) { why = Some("guest"); }
+        // Whoever came with a code may ask for what the owner offered with it, and for nothing else.
+        let offered = self.offered_to(&peer);
+        if offered.is_none() && !family { return Err(denied("guest")) }
+        for s in &scopes { match (grants::scope(t, s)?, &offered) { (None, _) => why = Some("unknown"), (_, Some(o)) => if !o.contains(s) { why = Some("guest"); }, (Some(d), None) => if !d.enabled { why = Some("off"); } } }
         if audit::count_since(t, &peer, "session_request", m.now.saturating_sub(HOUR))? >= 12 { why = Some("too often"); }
         audit::append(t, m.now, Some(&peer), Some(&k), "session_request", json!({ "scopes": scopes, "refused": why }))?;
         fx.changed(What::Sessions);
         if let Some(why) = why { fx.then(move |n| n.refuse(&k, &peer, why)); return Ok(()) }
 
-        let mut s = self.new_session(peer, true, !family, scopes, r.reason.clone());
-        let mut standing = family;
+        let mut s = self.new_session(peer, true, offered.is_some(), scopes, r.reason.clone());
+        let mut standing = offered.is_none();
         for x in &s.scopes { match grants::allowed(t, &peer, x, m.now)? { Some(l) => if let Some(n) = l.minutes { s.minutes = s.minutes.min(n); }, None => standing = false } }
         s.standing = standing;
         let tap = s.scopes.iter().any(|x| x == "voice.call" || grants::scope(t, x).ok().flatten().is_none_or(|d| d.tap));
@@ -217,7 +219,7 @@ impl Node {
         self.store.read(|c| {
             let Some(p) = circle::peer(c, &s.peer)? else { return Ok(None) };
             let (who, verified) = circle::name_of(c, &p.user_id)?.unwrap_or_default();
-            Ok(Some(Ask { session: hex(k), user: hex(&p.user_id), who, verified: verified && !s.guest, guest: s.guest, phone: p.label, scopes: s.scopes.clone(), reason: s.reason.clone(), standing: s.standing, minutes: s.minutes as i32 }))
+            Ok(Some(Ask { session: hex(k), user: hex(&p.user_id), who, verified, guest: s.guest, phone: p.label, scopes: s.scopes.clone(), reason: s.reason.clone(), standing: s.standing, minutes: s.minutes as i32 }))
         }).ok().flatten()
     }
     /// The owner agreed: hand out a challenge, and a token that works once if there is no standing permission.
@@ -315,7 +317,7 @@ impl Node {
         let conn = m.conn.clone().ok_or(denied("outside a link"))?;
         let mut s = self.mem.lock().sessions.get(&k).filter(|s| s.viewed && s.phase == SessionPhase::Connecting && s.peer == *m.dev()).cloned().ok_or(missing("session"))?;
         let epoch = me::load(t)?.map_or(1, |m| m.revoke_epoch);
-        let enabled = |x: &str| grants::scope(t, x).ok().flatten().is_some_and(|s| s.enabled);
+        let enabled = |x: &str| s.guest || grants::scope(t, x).ok().flatten().is_some_and(|s| s.enabled);
         let tier = |x: &str| grants::scope(t, x).ok().flatten().map_or(3, |s| s.tier);
         let check = || -> Result<Claims, token::Refused> {
             let c = Judge { my_sign_pk: &me.sign.verifying_key().to_bytes(), my_hw_pk: &me.hw_pk, peer_pk: &m.from.sign_pk, now_s: now / 1000, epoch, wanted: &s.scopes, enabled: &enabled, tier: &tier, revoked: &|g| grants::is_revoked(t, g).unwrap_or(true) }.check(&o.token)?;
@@ -466,6 +468,7 @@ impl Node {
             }
             if own { n.rtc_close(&k); }
         });
+        if s.guest { self.guest_leaves(&s.peer); }
     }
     pub(crate) fn session_lost(&self, k: &Id) {
         let now = self.now();

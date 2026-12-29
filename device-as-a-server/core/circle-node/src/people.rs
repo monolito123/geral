@@ -41,7 +41,7 @@ const PART: usize = 4_400;
 fn role(s: &str) -> Role { match s { "admin" => Role::Admin, "minor" => Role::Minor, _ => Role::Member } }
 pub(crate) fn sharing_name(s: Sharing) -> &'static str { match s { Sharing::Precise => "precise", Sharing::City => "city", Sharing::Paused => "paused" } }
 pub(crate) fn sharing_from(s: &str) -> Sharing { match s { "city" => Sharing::City, "paused" => Sharing::Paused, _ => Sharing::Precise } }
-fn mailbox_keys(s: &Shared) -> Res<Keys> { SecretKey::from_slice(&s.mailbox()).map(Keys::new).map_err(|_| input("invitation")) }
+pub(crate) fn mailbox_keys(s: &Shared) -> Res<Keys> { SecretKey::from_slice(&s.mailbox()).map(Keys::new).map_err(|_| input("invitation")) }
 /// The phone that draws the circle's new secret: the author of the change if an admin, else the admin phone with the lowest id.
 fn issuer(s: &State, all: &[Entry]) -> Option<Id> {
     let (author, admins) = (all.iter().find(|e| e.hash == s.epoch_entry)?.author(), s.admin_devices());
@@ -463,7 +463,6 @@ impl Node {
 
     // -------------------------------------------------------------- joining
     fn joins(&self) -> Res<Vec<Joining>> { Ok(self.store.read(|c| misc::get(c, "joins"))?.unwrap_or_default()) }
-    pub(crate) fn expects_stranger(&self) -> bool { self.supporting() }
     /// Sends the request again: often at first, because both people are waiting, then rarely.
     pub(crate) fn resume_joins(&self) -> Res<()> {
         let now = self.now();
@@ -608,7 +607,7 @@ impl Node {
         self.support_wants(&mut relays, &mut boxes);
         let online = {
             let mut m = self.mem.lock();
-            let online = m.net != Net::Offline && (m.mode != Mode::Asleep || m.syncing > 0 || inviting || !joins.is_empty());
+            let online = m.net != Net::Offline && (m.mode != Mode::Asleep || m.syncing > 0 || inviting || !joins.is_empty() || m.helped.is_some() || m.helping.is_some());
             if !online { m.caught.clear(); m.catching.clear(); }
             m.boxes = boxes.clone();
             m.slots = slots.iter().map(|s| (s.0.public_key().to_bytes(), s.clone())).collect();
