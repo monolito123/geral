@@ -1,0 +1,21 @@
+[package]
+name = "circle-gateway"
+description = "Turns a sealed handle into a push or a TURN login and forgets it"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+circle-crypto.workspace = true
+aws-lc-rs = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+base64.workspace = true
+hex.workspace = true
+parking_lot.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+
+[dev-dependencies]
+circle-lab.workspace = true
